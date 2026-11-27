@@ -6,6 +6,7 @@ import HomeEventIcon from "@/components/home/HomeEventIcon";
 import HomeFeatureAction from "@/components/home/HomeFeatureAction";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
+import { readMembership } from "@/lib/client/membership";
 import {
   getPreviewQuestion,
   getPreviewQuestionIds,
@@ -141,10 +142,17 @@ function QuestionPreview({
     focusPrompt();
   }
 
-  function continueLearning() {
+  async function continueLearning() {
     if (!progress) return;
-    if (remainingCount) save({ ...progress, attempt: null });
-    router.push(remainingCount ? "/questionbank/handcrafted" : "/membership");
+    if (remainingCount) {
+      save({ ...progress, attempt: null });
+      router.push("/questionbank/handcrafted");
+      return;
+    }
+    const membership = await readMembership().catch(() => null);
+    router.push(
+      membership?.passDays ? "/questionbank/handcrafted" : "/membership",
+    );
   }
 
   return (
