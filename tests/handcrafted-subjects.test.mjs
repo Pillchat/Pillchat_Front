@@ -89,6 +89,7 @@ function setup(
     },
     {
       react: hooks,
+      "lucide-react": new Proxy({}, { get: () => () => null }),
       "@/hooks/queries/useHandcraftedSelectionQueries": {
         useHandcraftedSubjectsQuery: () => query,
         useHandcraftedAvailabilityQuery: (subjectId, topicId) =>
@@ -230,7 +231,9 @@ test("count options larger than the available pool cannot be selected; all uses 
     isPending: false,
     isError: false,
   });
-  const summary = h.find((node) => node.props?.["aria-label"] === "출제 전 문제 현황");
+  const summary = h.find(
+    (node) => node.props?.["aria-label"] === "출제 전 문제 현황",
+  );
   const summaryHtml = renderToStaticMarkup(summary);
   assert.match(summaryHtml, /남은 문제 8개/);
   assert.doesNotMatch(summaryHtml, /bg-|이미 풀어서 제외|약점공략|진행 중/);
@@ -248,12 +251,18 @@ test("count options larger than the available pool cannot be selected; all uses 
   );
   h.submit();
   assert.deepEqual(h.calls, [["biochemistry", "", 3]]);
-  h.find(
+  const countFieldset = h.find(
     (n) =>
-      n.type === "button" &&
-      n.props.children === "전체" &&
-      n.props.className?.includes("h-11"),
-  ).props.onClick();
+      n.type === "fieldset" &&
+      nodes(n).some(
+        (child) =>
+          child.type === "legend" &&
+          child.props.children === "몇 문제를 풀까요?",
+      ),
+  );
+  nodes(countFieldset)
+    .find((n) => n.type === "button" && n.props.children === "전체")
+    .props.onClick();
   h.render();
   h.submit();
   assert.deepEqual(h.calls[1], ["biochemistry", "", 8]);

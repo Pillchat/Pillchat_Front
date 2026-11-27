@@ -4,13 +4,14 @@ import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
 import { PUBLIC_ASSETS } from "@/constants/assets";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { BottomNavbar, AlarmHeader } from "@/components/molecules";
 import { AttendanceSummary } from "@/components/molecules/AttendanceSummary";
 import { Toast } from "@/components/atoms";
 import HomeLearningOverview from "./_components/HomeLearningOverview";
 import HomeNotice from "./_components/HomeNotice";
 import HomeQuestionPreview from "./_components/HomeQuestionPreview";
+import { ChevronRight } from "lucide-react";
+import { homeUI } from "@/components/home/styles";
 import { useRouter } from "@/lib/navigation";
 import { getValidAccessToken } from "@/lib/client/fetch";
 import { useAttendance } from "@/hooks/useAttendance";
@@ -488,68 +489,80 @@ const Home: FC = () => {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-app flex-col bg-white">
-      <AlarmHeader compact />
+    <div className="home-brand-palette mx-auto flex min-h-dvh w-full max-w-app flex-col bg-background text-foreground">
+      <AlarmHeader compact hideBottomBorder />
 
-      <main className="flex-1 pb-[var(--bottom-nav-height)] pt-3">
+      <main className="flex-1 px-6 pb-[var(--bottom-nav-height)] pt-1 md:px-10">
         <HomeNotice enabled={isAuthenticated === true} />
-        <section className="px-5 md:px-10" aria-label="국가고시 D-Day">
+        <section aria-label="국가고시 D-Day">
           <button
             type="button"
+            className={`flex min-h-[72px] w-full items-center justify-between gap-4 py-3 text-left ${homeUI.focus}`}
             onClick={() => setIsDdayEditorOpen(true)}
             aria-label={`${activeDday?.label ?? "국시"}, ${isDdayReady ? formatDday(dday) : "D-Day 계산 중"}, D-Day 관리 열기`}
-            className="flex min-h-16 w-full items-center justify-between gap-4 bg-transparent px-1 py-3 text-left transition-opacity focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-70"
           >
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="truncate text-base font-semibold leading-6 text-foreground">
+            <span className="min-w-0 break-words">
+              <span className={homeUI.entryTitle}>
                 {activeDday?.label ?? "국시"}
               </span>
-              <span className="shrink-0 whitespace-nowrap text-xs leading-5 text-muted-foreground">
+              <span className={homeUI.entryDetail}>
                 {activeDday ? formatExamDate(activeDday.date) : "날짜 미설정"}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
-              <span className="text-[1.75rem] font-bold tabular-nums leading-none tracking-tight text-primary">
+              <strong
+                className={`text-[28px] font-bold tabular-nums leading-9 tracking-[-0.8px] ${homeUI.accent}`}
+              >
                 {isDdayReady ? formatDday(dday) : "–"}
-              </span>
+              </strong>
               <ChevronRight
                 aria-hidden="true"
-                className="h-4 w-4 text-muted-foreground"
-                strokeWidth={1.6}
+                strokeWidth={1.7}
+                className="size-4 text-muted-foreground"
               />
             </span>
           </button>
         </section>
-
-        <AttendanceSummary
-          days={attendance.data?.totalDays}
-          completed={attendance.data?.todayChecked ?? false}
-          pending={attendance.isLoading || attendance.isCheckingIn}
-          onCheckIn={() => {
-            void attendance.checkIn().catch(() => {
-              showDdayToast("출석을 저장하지 못했어요. 다시 시도해 주세요.");
-            });
-          }}
-        />
-        {attendance.isError && (
-          <p role="alert" className="mt-2 px-5 text-sm text-destructive">
-            출석 정보를 불러오지 못했어요.
-            <button
-              className="ml-2 underline"
-              onClick={() => void attendance.refetch()}
-            >
-              다시 시도
-            </button>
-          </p>
-        )}
-
-        <HomeQuestionPreview />
 
         <HomeLearningOverview
           data={learning.data}
           pending={learning.isLoading}
           isError={learning.isError}
           onRetry={() => void learning.refetch()}
+          dailyActions={
+            <HomeQuestionPreview
+              attendance={
+                <>
+                  <AttendanceSummary
+                    days={attendance.data?.totalDays}
+                    completed={attendance.data?.todayChecked ?? false}
+                    pending={attendance.isLoading || attendance.isCheckingIn}
+                    onCheckIn={() => {
+                      void attendance.checkIn().catch(() => {
+                        showDdayToast(
+                          "출석을 저장하지 못했어요. 다시 시도해 주세요.",
+                        );
+                      });
+                    }}
+                  />
+                  {attendance.isError && (
+                    <p
+                      role="alert"
+                      className="mt-1 text-xs leading-5 text-destructive"
+                    >
+                      출석 정보를 불러오지 못했어요.
+                      <button
+                        className="ml-2 underline"
+                        onClick={() => void attendance.refetch()}
+                      >
+                        다시 시도
+                      </button>
+                    </p>
+                  )}
+                </>
+              }
+            />
+          }
         />
 
         {isDdayEditorOpen && (
@@ -577,11 +590,7 @@ const Home: FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className={`flex items-center justify-between rounded-lg border p-3 ${
-                        isActive
-                          ? "border-primary bg-primary-980"
-                          : "border-border"
-                      }`}
+                      className="flex items-center justify-between gap-2 py-3"
                     >
                       <div className="min-w-0 flex-1 text-left">
                         <p
@@ -607,7 +616,7 @@ const Home: FC = () => {
                       </div>
                       <div className="ml-3 flex shrink-0 items-center gap-2">
                         {item.source === "api" && (
-                          <span className="rounded-full bg-white px-2 py-1 text-label-small font-medium text-primary">
+                          <span className="px-1 py-1 text-label-small font-medium text-primary">
                             공식
                           </span>
                         )}
@@ -636,7 +645,7 @@ const Home: FC = () => {
                 })}
               </div>
 
-              <div className="mt-4 rounded-lg bg-primary-980 p-3">
+              <div className="mt-5">
                 <p className="text-label-medium text-muted-foreground">
                   새 D-Day 추가
                 </p>
@@ -652,7 +661,7 @@ const Home: FC = () => {
                     return (
                       <div
                         key={draft.id}
-                        className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-background px-3 py-2 transition-colors focus-within:border-primary-800 min-[360px]:grid-cols-[minmax(5rem,0.7fr)_minmax(7.5rem,1fr)_2.25rem] min-[360px]:gap-y-0"
+                        className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-x-2 gap-y-1 bg-background py-2 min-[360px]:grid-cols-[minmax(5rem,0.7fr)_minmax(7.5rem,1fr)_2.25rem] min-[360px]:gap-y-0"
                       >
                         <input
                           type="text"
@@ -666,7 +675,7 @@ const Home: FC = () => {
                           }
                           placeholder="제목(최대 10자)"
                           aria-label="D-Day 제목"
-                          className="col-start-1 row-start-1 h-7 min-w-0 border-b border-border bg-transparent pb-1 text-body-medium text-foreground outline-none placeholder:text-muted-foreground min-[360px]:border-b-0 min-[360px]:border-r min-[360px]:pb-0 min-[360px]:pr-2"
+                          className="col-start-1 row-start-1 h-7 min-w-0 bg-transparent pb-1 text-body-medium text-foreground outline-none placeholder:text-muted-foreground min-[360px]:pb-0 min-[360px]:pr-2"
                         />
                         <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-2 min-[360px]:col-start-2 min-[360px]:row-start-1">
                           <img
@@ -731,7 +740,7 @@ const Home: FC = () => {
         onClose={() => setDdayToast(null)}
       />
 
-      <BottomNavbar />
+      <BottomNavbar variant="minimal" />
     </div>
   );
 };

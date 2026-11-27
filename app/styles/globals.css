@@ -193,6 +193,14 @@ input.password-with-toggle::-ms-reveal {
   }
 }
 
+/* Home accents retain the brand hue/lightness with slightly lower saturation. */
+.home-brand-palette,
+.learning-brand-palette {
+  --brand: 6 88% 59%;
+  --brand-secondary: 6 88% 98%;
+  --primary-800: 6 88% 80%;
+}
+
 .login-page {
   display: flex;
   min-height: 100dvh;
