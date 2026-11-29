@@ -22,7 +22,6 @@ import {
 } from "react";
 import {
   ArrowLeft,
-  BookOpenCheck,
   Calculator,
   Check,
   ChevronLeft,
@@ -32,8 +31,6 @@ import {
   Columns2,
   Flag,
   ListChecks,
-  MonitorCheck,
-  Play,
   RotateCcw,
   Save,
   StickyNote,
@@ -41,6 +38,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
+import { BookOpen, Clock, Monitor, Play, Zap } from "@/components/home/icons";
 
 import {
   FlowPage,
@@ -1434,6 +1432,7 @@ function CbtPracticeContent({
             "시간이 종료되면 답안이 자동 제출됩니다.",
             "시험 중에는 정답과 해설이 보이지 않습니다.",
             "앱을 나가도 시험 시간은 계속 흐릅니다.",
+            "CBT는 학습용 모의 기능이며, 결과는 실제 국가시험 점수나 합격 여부를 보장하지 않습니다.",
             "문항과 자료를 외부에 무단 배포할 수 없습니다.",
           ].map((item) => (
             <li key={item} className="flex gap-2">
@@ -1566,11 +1565,11 @@ function CbtPracticeContent({
 
   if (stage === "review" && !result) {
     return (
-      <main className="min-h-dvh bg-white text-foreground">
+      <main className="learning-brand-palette min-h-dvh bg-white text-foreground">
         <PracticeHeader title="복습하기" backHref="/questionbank" />
         <section className="mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center">
-          <BookOpenCheck
-            className="h-10 w-10 text-primary"
+          <Monitor
+            className="h-10 w-10 text-brand"
             aria-hidden="true"
           />
           <h1 className="mt-5 text-xl font-semibold">
@@ -2301,7 +2300,7 @@ function HubPage({
       activeAttempt.status,
     );
   return (
-    <main className="min-h-dvh bg-white pb-8 text-foreground">
+    <main className="learning-brand-palette min-h-dvh bg-white pb-8 text-foreground">
       <PracticeHeader
         title="약사국시 CBT 실전 연습"
         rightSlot={
@@ -2341,26 +2340,26 @@ function HubPage({
         )}
         <div className="mt-5 flex flex-col gap-3">
           <ModeCard
-            icon={<BookOpenCheck className="h-7 w-7 text-primary" />}
+            icon={<BookOpen className="size-7 text-brand" />}
             title="교시별 연습"
             description="교시와 연습 시간 선택"
             onClick={onSession}
           />
           <ModeCard
-            icon={<MonitorCheck className="h-7 w-7 text-primary" />}
+            icon={<Monitor className="size-7 text-brand" />}
             title="조작 튜토리얼"
             description="예제 5문항으로 조작 익히기"
             onClick={onTutorial}
             disabled={tutorialDisabled}
           />
           <ModeCard
-            icon={<Clock3 className="h-7 w-7 text-primary" />}
+            icon={<Clock className="size-7 text-brand" />}
             title="전체 4교시 실전"
             description="350문항 · 쉬는 시간 포함"
             onClick={onFull}
           />
           <ModeCard
-            icon={<RotateCcw className="h-7 w-7 text-primary" />}
+            icon={<Zap className="size-7 text-brand" />}
             title="오답 복습"
             description="제출한 문제 모음의 오답·미응답 복습"
             onClick={onReview}

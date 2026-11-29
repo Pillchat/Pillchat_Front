@@ -18,7 +18,6 @@ import {
   FileUp,
   PenLine,
   Plus,
-  Sparkles,
   Square,
   X,
 } from "lucide-react";
@@ -1161,7 +1160,11 @@ function FlashcardLibraryApp() {
 
   if (!ready) {
     return (
-      <AppShell bottomNav={false} bottomSpacing="none">
+      <AppShell
+        className="learning-brand-palette"
+        bottomNav={false}
+        bottomSpacing="none"
+      >
         <PracticeHeader
           title="AI 플래시카드"
           backHref="/questionbank"
@@ -1176,7 +1179,11 @@ function FlashcardLibraryApp() {
   }
 
   return (
-    <AppShell bottomNav={false} bottomSpacing="none">
+    <AppShell
+      className="learning-brand-palette"
+      bottomNav={false}
+      bottomSpacing="none"
+    >
       <PracticeHeader
         title="AI 플래시카드"
         backHref="/questionbank"
@@ -1247,7 +1254,11 @@ export function FlashcardCreateApp({
   };
 
   return (
-    <AppShell bottomNav={false} bottomSpacing="none">
+    <AppShell
+      className="learning-brand-palette"
+      bottomNav={false}
+      bottomSpacing="none"
+    >
       <PracticeHeader
         title="카드 만들기"
         backHref="/flashcards"

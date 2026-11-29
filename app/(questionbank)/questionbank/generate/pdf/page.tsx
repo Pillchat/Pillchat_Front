@@ -2,6 +2,7 @@
 import { useUploadConfirmation } from "@/components/legal/useUploadConfirmation";
 import { startQuiz } from "@/lib/client/startQuiz";
 import Link from "next/link";
+import AiContentNotice from "@/components/learning/AiContentNotice";
 import FileIcon from "@/public/icons/file.svg";
 
 import { useState, useRef, useEffect } from "react";
@@ -251,6 +252,7 @@ const PdfGeneratePage = () => {
           variant={isFormValid && !isLoading ? "brand" : "disabled"}
           onClick={handleGenerate}
         />
+        <AiContentNotice />
       </div>
       {isLoading && <LoadingOverlay />}
     </div>

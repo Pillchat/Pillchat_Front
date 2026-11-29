@@ -59,6 +59,11 @@ export default function AiPracticeResult({
     <div className="min-h-dvh bg-white pb-8">
       <CustomHeader
         title={result.type === "REVIEW" ? "약점공략 결과" : "학습 결과"}
+        backHref={
+          result.type === "REVIEW"
+            ? "/learning/weakness"
+            : "/questionbank/generate"
+        }
       />
       <main className="space-y-6 px-6 py-6">
         <div className="flex justify-center">

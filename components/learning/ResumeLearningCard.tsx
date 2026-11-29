@@ -1,6 +1,6 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Play } from "@/components/home/icons";
 import EntryButton from "@/app/(questionbank)/questionbank/_components/EntryButton";
 import type { DashboardAttempt } from "@/lib/learning/dashboard";
 import {

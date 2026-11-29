@@ -7,7 +7,7 @@ import HomeFeatureAction from "@/components/home/HomeFeatureAction";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { readMembership } from "@/lib/client/membership";
-import { APP_BACKGROUND } from "@/lib/client/nativeApp";
+import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
   getPreviewQuestion,
   getPreviewQuestionIds,
@@ -49,9 +49,14 @@ function QuestionPreview({
   const router = useRouter();
   // shortcut: Progress is local to this device until preview questions have server catalog IDs.
   const storageKey = userId ? `pillchat:home-preview:v1:${userId}` : null;
+  // A display preference survives daily question resets without changing answers.
+  const expandedStorageKey = userId
+    ? `pillchat:home-preview:expanded:v1:${userId}`
+    : null;
   const [progress, setProgress] = useState<PreviewProgress | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const expandedPreference = useRef(true);
   const questionStart = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<HTMLHeadingElement>(null);
   const actionButton = useRef<HTMLButtonElement>(null);
@@ -66,13 +71,29 @@ function QuestionPreview({
       let stored: string | null = null;
       try {
         if (storageKey) stored = localStorage.getItem(storageKey);
+        if (expandedStorageKey)
+          expandedPreference.current =
+            localStorage.getItem(expandedStorageKey) !== "false";
       } catch {
         // The quiz stays available if storage is blocked.
       }
       const restored = readPreviewProgress(stored, today);
+      if (!restored.attempt) {
+        const questionIds = getPreviewQuestionIds(restored.submitted);
+        if (questionIds.length) {
+          restored.chapters = previewChapters;
+          restored.attempt = { questionIds, answers: [], position: 0 };
+        }
+      }
+      try {
+        if (storageKey)
+          localStorage.setItem(storageKey, JSON.stringify(restored));
+      } catch {
+        // Showing a question does not submit an answer; storage is optional.
+      }
       setProgress(restored);
       setSelected(null);
-      setExpanded(false);
+      setExpanded(expandedPreference.current);
       window.clearTimeout(timer);
       timer = window.setTimeout(
         restore,
@@ -80,34 +101,35 @@ function QuestionPreview({
       );
     };
     const sync = (event: StorageEvent) => {
-      if (storageKey && event.key === storageKey) restore();
+      if (expandedStorageKey && event.key === expandedStorageKey) {
+        expandedPreference.current = event.newValue !== "false";
+        setExpanded(expandedPreference.current);
+      } else if (storageKey && (event.key === storageKey || event.key === null)) {
+        restore();
+      }
+    };
+    const clearSelection = () => setSelected(null);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") clearSelection();
+      else restore();
     };
     restore();
     window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener(APP_RESUME, restore);
+    window.addEventListener("pagehide", clearSelection);
+    window.addEventListener(APP_BACKGROUND, clearSelection);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("storage", sync);
-    };
-  }, [storageKey]);
-
-  useEffect(() => {
-    // Expansion belongs to this visit, never to the saved learning progress.
-    const collapse = () => {
-      setExpanded(false);
-      setSelected(null);
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") collapse();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", collapse);
-    window.addEventListener(APP_BACKGROUND, collapse);
-    return () => {
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener(APP_RESUME, restore);
+      window.removeEventListener("pagehide", clearSelection);
+      window.removeEventListener(APP_BACKGROUND, clearSelection);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", collapse);
-      window.removeEventListener(APP_BACKGROUND, collapse);
     };
-  }, []);
+  }, [storageKey, expandedStorageKey]);
 
   function save(next: PreviewProgress) {
     if (next.studyDate !== previewStudyDate()) {
@@ -165,9 +187,27 @@ function QuestionPreview({
     openQuestion();
   }
 
+  function saveExpanded(next: boolean) {
+    expandedPreference.current = next;
+    setExpanded(next);
+    try {
+      if (expandedStorageKey)
+        localStorage.setItem(expandedStorageKey, String(next));
+    } catch {
+      // Keep the user's choice in memory when browser storage is unavailable.
+    }
+  }
+
   function openQuestion() {
-    setExpanded(true);
+    saveExpanded(true);
     focusPrompt();
+  }
+
+  function closeQuestion() {
+    saveExpanded(false);
+    requestAnimationFrame(() =>
+      actionButton.current?.focus({ preventScroll: true }),
+    );
   }
 
   async function continueLearning() {
@@ -185,6 +225,7 @@ function QuestionPreview({
 
   return (
     <>
+      {attendance}
       <section aria-label="오늘의 문제" aria-busy={!progress}>
         <HomeFeatureAction
           ref={actionButton}
@@ -218,7 +259,13 @@ function QuestionPreview({
           }
           disabled={!progress || (!attempt && !remainingCount)}
           onClick={
-            attempt ? (question ? openQuestion : continueLearning) : start
+            attempt
+              ? question
+                ? expanded
+                  ? closeQuestion
+                  : openQuestion
+                : continueLearning
+              : start
           }
           aria-controls={question ? quizId : undefined}
           aria-expanded={question ? expanded : undefined}
@@ -227,7 +274,11 @@ function QuestionPreview({
               ? "준비 중"
               : attempt
                 ? question
-                  ? "이어서"
+                  ? expanded
+                    ? "접기"
+                    : attempt.answers.length
+                      ? "이어서"
+                      : "풀어보기"
                   : "더 풀기"
                 : remainingCount
                   ? "풀어보기"
@@ -238,12 +289,10 @@ function QuestionPreview({
           {expanded && progress && attempt && question && userId ? (
             <LearningNoticeBoundary
               userId={userId}
+              deferDialog
               onCancel={() => {
-                setExpanded(false);
+                closeQuestion();
                 setSelected(null);
-                requestAnimationFrame(() =>
-                  actionButton.current?.focus({ preventScroll: true }),
-                );
               }}
             >
               <div className="mt-3">
@@ -396,7 +445,6 @@ function QuestionPreview({
           ) : null}
         </div>
       </section>
-      {attendance}
     </>
   );
 }
