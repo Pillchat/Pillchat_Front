@@ -1,8 +1,14 @@
+import { validSignupConsents } from "@/lib/legal/consents";
 import { NextResponse, NextRequest } from "next/server";
 import { isSignupGrade, isSignupSource } from "@/constants/signup";
 
 export const POST = async (request: NextRequest) => {
   const body = await request.json();
+  if (!validSignupConsents(body.consents))
+    return NextResponse.json(
+      { error: "필수 동의 내용을 확인해주세요." },
+      { status: 400 },
+    );
   const {
     nickname,
     password,
@@ -77,6 +83,7 @@ export const POST = async (request: NextRequest) => {
           email,
           emailVerificationToken,
           agreeToTerms,
+          consents: body.consents,
           realName,
           documentType,
           university,

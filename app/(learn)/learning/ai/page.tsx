@@ -1,5 +1,5 @@
 "use client";
-import { ConfusionToggle } from "@/components/learning/ConfusionToggle";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 import { useEffect, useRef, useState } from "react";
 import { fetchAPI } from "@/lib/client/fetch";
@@ -197,7 +197,7 @@ export default function AiSessionPage() {
                 {q.content}
               </h1>
               {quiz?.type !== "REVIEW" && (
-                <ConfusionToggle
+                <QuestionBookmark
                   key={`${q.questionId}:${!!answer}`}
                   source="AI"
                   questionId={q.questionId}
@@ -250,6 +250,7 @@ export default function AiSessionPage() {
             {answer && (
               <ReviewExplanation
                 correct={answer.isCorrect}
+                unanswered={!answer.userAnswer?.trim()}
                 correctAnswer={answer.correctAnswer ?? ""}
                 explanation={answer.explanation ?? ""}
               />

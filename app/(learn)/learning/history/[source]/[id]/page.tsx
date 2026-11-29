@@ -4,15 +4,18 @@ import { useSearchParams } from "next/navigation";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
 import { Button } from "@/components/ui/button";
 import {
-  HISTORY_FILTERS,
+  HISTORY_DETAIL_FILTERS,
   historyAccuracy,
   historyReturnHref,
-  type HistoryFilter,
+  type HistoryDetailFilter,
 } from "@/lib/learning/history";
 import { useLearningHistoryDetail } from "@/hooks/queries/useLearningHistory";
 import { historyAnswerLabel } from "@/lib/learning/answer-labels";
 import { learningDisplayTitle } from "@/lib/learning/attemptLabels";
-import { ConfusionToggle } from "@/components/learning/ConfusionToggle";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
+import { QuestionContent } from "@/components/learning/QuestionContent";
+import { useQuestionBookmarks } from "@/hooks/useQuestionBookmarks";
+import { isUnansweredOutcome } from "@/lib/learning/reviewClassification";
 import type { ReviewSource } from "@/types/review";
 export default function HistoryDetailPage({
   params,
@@ -34,8 +37,17 @@ function HistoryDetailContent({
 }) {
   const { source, id } = use(params);
   const searchParams = useSearchParams();
-  const [filter, setFilter] = useState<HistoryFilter>("all");
-  const query = useLearningHistoryDetail(source, id, filter);
+  const [filter, setFilter] = useState<HistoryDetailFilter>("all");
+  const query = useLearningHistoryDetail(source, id, "all");
+  const bookmarks = useQuestionBookmarks(source as ReviewSource);
+  const questions = query.data?.questions.filter(
+    (q) =>
+      filter === "all" ||
+      (filter === "correct" && q.outcome === "CORRECT") ||
+      (filter === "wrong" && q.outcome === "INCORRECT") ||
+      (filter === "unanswered" && isUnansweredOutcome(q.outcome)) ||
+      (filter === "bookmarked" && bookmarks.data?.has(q.questionId)),
+  );
   return (
     <div className="mx-auto min-h-dvh w-full max-w-app bg-white">
       <PracticeHeader
@@ -55,14 +67,28 @@ function HistoryDetailContent({
             <p className="mt-2 text-body-medium">
               총 {query.data.attempt.questionCount}문제 · 정답{" "}
               {query.data.attempt.correctCount} · 오답{" "}
-              {query.data.attempt.wrongCount} · 헷갈림{" "}
-              {query.data.attempt.confusedCount} · 정답률{" "}
-              {historyAccuracy(query.data.attempt)}%
+              {
+                query.data.questions.filter((q) => q.outcome === "INCORRECT")
+                  .length
+              }{" "}
+              · 미응답{" "}
+              {
+                query.data.questions.filter((q) =>
+                  isUnansweredOutcome(q.outcome),
+                ).length
+              }{" "}
+              · 북마크{" "}
+              {bookmarks.isError || !bookmarks.data
+                ? "–"
+                : query.data.questions.filter((q) =>
+                    bookmarks.data?.has(q.questionId),
+                  ).length}{" "}
+              · 정답률 {historyAccuracy(query.data.attempt)}%
             </p>
           </section>
         )}
         <div className="flex flex-wrap gap-2">
-          {Object.entries(HISTORY_FILTERS).map(([key, label]) => (
+          {Object.entries(HISTORY_DETAIL_FILTERS).map(([key, label]) => (
             <Button
               key={key}
               aria-pressed={filter === key}
@@ -70,7 +96,10 @@ function HistoryDetailContent({
               className={
                 filter === key ? undefined : "bg-gray-100 text-muted-foreground"
               }
-              onClick={() => setFilter(key as HistoryFilter)}
+              disabled={
+                key === "bookmarked" && (!bookmarks.data || bookmarks.isError)
+              }
+              onClick={() => setFilter(key as HistoryDetailFilter)}
             >
               {label}
             </Button>
@@ -87,12 +116,25 @@ function HistoryDetailContent({
             </button>
           </p>
         )}
-        {query.data?.questions.length === 0 && (
-          <p className="rounded-xl bg-accent p-4">
-            표시할 문제가 없어요. 다른 조건을 선택해주세요.
+        {bookmarks.isError && (
+          <p role="alert">
+            북마크를 확인하지 못했어요.{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => void bookmarks.refetch()}
+            >
+              다시 불러오기
+            </button>
           </p>
         )}
-        {query.data?.questions.map((q, index) => (
+        {questions?.length === 0 &&
+          !(filter === "bookmarked" && bookmarks.isError) && (
+            <p className="rounded-xl bg-accent p-4">
+              표시할 문제가 없어요. 다른 조건을 선택해주세요.
+            </p>
+          )}
+        {questions?.map((q, index) => (
           <article
             key={q.questionId}
             className="space-y-3 rounded-xl bg-gray-50 p-4"
@@ -100,10 +142,19 @@ function HistoryDetailContent({
             <p className="text-body-small text-primary">
               {[q.subject, q.topic].filter(Boolean).join(" · ")}
             </p>
-            <h2 className="whitespace-pre-wrap text-title-large">
-              {index + 1}. {q.content}
-            </h2>
-            {q.referenceContent && (
+            {source === "HANDCRAFTED" ? (
+              <QuestionContent
+                stem={`${index + 1}. ${q.content}`}
+                referenceContent={q.referenceContent}
+                referencePosition="after"
+                heading="h2"
+              />
+            ) : (
+              <h2 className="whitespace-pre-wrap text-title-large">
+                {index + 1}. {q.content}
+              </h2>
+            )}
+            {source !== "HANDCRAFTED" && q.referenceContent && (
               <p className="whitespace-pre-wrap rounded-xl bg-accent p-3 text-body-medium">
                 {q.referenceContent}
               </p>
@@ -125,9 +176,9 @@ function HistoryDetailContent({
                 : q.outcome === "INCORRECT"
                   ? "오답"
                   : q.outcome === "REVEALED"
-                    ? "정답 확인"
+                    ? "미응답 · 정답 확인"
                     : "미응답"}
-              {q.confused ? " · 헷갈림" : ""}
+              {bookmarks.data?.has(q.questionId) ? " · 북마크" : ""}
             </p>
             <div className="space-y-2">
               {q.choices.map((choice, n) => (
@@ -156,7 +207,7 @@ function HistoryDetailContent({
               <strong>전체 해설</strong>
               <p className="mt-2">{q.explanation || "등록된 해설이 없어요."}</p>
             </div>
-            <ConfusionToggle
+            <QuestionBookmark
               source={source as ReviewSource}
               questionId={q.questionId}
             />

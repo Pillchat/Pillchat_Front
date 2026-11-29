@@ -240,6 +240,15 @@ test("manual registration and password reset forward their distinct proof tokens
     grade: "3학년",
     signupSource: "학교",
     emailVerificationToken: "signup-proof",
+    consents: {
+      version: "2026-12-06",
+      age14: true,
+      terms: true,
+      privacy: true,
+      marketingPersonalInfo: false,
+      marketingPush: false,
+      marketingEmail: false,
+    },
   };
   const first = await load("app/api/auth/submit-manual/route.ts").POST(
     request("/api/auth/submit-manual", "POST", signup),

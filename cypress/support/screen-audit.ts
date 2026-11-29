@@ -5,6 +5,14 @@ export function mockScreenApis() {
     statusCode: 501,
     body: { message: "Unconfigured local screen-audit fixture" },
   });
+  cy.intercept("GET", "**/api/policy-preferences", {
+    userId: "layout-user",
+    learningAcknowledged: true,
+    uploadHideNotice: true,
+    marketingPersonalInfo: false,
+    marketingPush: false,
+    marketingEmail: false,
+  });
   cy.intercept("https://developers.kakao.com/**", { body: "" });
   cy.intercept("GET", "**/api/learning/weakness/questions/*/*/confusion", {
     confused: false,

@@ -7,12 +7,32 @@ import { CustomHeader } from "@/components/molecules/CustomHeader";
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 import { NoticeArticle } from "@/components/notices/NoticeArticle";
 import { useNoticeQuery } from "@/hooks/queries/useNoticesQuery";
+import { policyNotices } from "@/lib/legal/policy";
+import { PolicyNotice } from "@/components/legal/PolicyNotice";
 export default function NoticeDetail({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const policy = policyNotices.find((notice) => notice.id === id);
+  if (policy)
+    return (
+      <AppShell bottomNav={false} bottomSpacing="none">
+        <CustomHeader title="공지사항" titleAlign="left" />
+        <PolicyNotice notice={policy} />
+        <Link
+          href="/notices/policy-20261129"
+          className="mx-6 mb-6 inline-flex min-h-11 items-center text-sm underline"
+        >
+          정책 변경 안내로
+        </Link>
+      </AppShell>
+    );
+  return <RemoteNotice id={id} />;
+}
+
+function RemoteNotice({ id }: { id: string }) {
   const query = useNoticeQuery(id);
   return (
     <AppShell bottomNav={false} bottomSpacing="none">

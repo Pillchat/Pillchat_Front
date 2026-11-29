@@ -19,6 +19,11 @@ export function loader(globals = {}, overrides = {}) {
     const exports = {};
     cache.set(absolute, exports);
     const source = readFileSync(absolute, "utf8");
+    if (absolute.endsWith(".json")) {
+      const value = JSON.parse(source);
+      cache.set(absolute, value);
+      return value;
+    }
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
@@ -47,7 +52,10 @@ export function loader(globals = {}, overrides = {}) {
         clearTimeout,
         require(name) {
           if (name in overrides) return overrides[name];
-          if (name.startsWith("@/")) return load(`${name.slice(2)}.ts`);
+          if (name.startsWith("@/"))
+            return load(
+              `${name.slice(2)}${name.endsWith(".json") ? "" : ".ts"}`,
+            );
           if (name.startsWith("."))
             return load(path.resolve(path.dirname(absolute), `${name}.ts`));
           return require(name);

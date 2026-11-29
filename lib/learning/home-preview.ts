@@ -36,23 +36,21 @@ export function previewStudyDate(now = Date.now()) {
 }
 
 export function getPreviewQuestionIds(
-  chapters: PreviewChapter[],
   submitted: string[],
-  studyDate: string,
+  random: () => number = Math.random,
 ) {
-  const available = previewChapters
-    .filter((chapter) => chapters.includes(chapter))
-    .map((chapter) => previewQuestions[chapter]);
-  const ids = [0, 1, 2].flatMap((index) =>
-    available.flatMap((questions) =>
-      questions.slice(index, index + 1).map(({ id }) => id),
-    ),
+  const ids = Array.from(previewQuestionsById.keys()).filter(
+    (id) => !submitted.includes(id),
   );
-  const day = Math.floor(Date.parse(studyDate) / 86_400_000);
-  const offset = day % 2 ? DAILY_PREVIEW_LIMIT : 0;
-  return [...ids.slice(offset), ...ids.slice(0, offset)]
-    .filter((id) => !submitted.includes(id))
-    .slice(0, Math.max(0, DAILY_PREVIEW_LIMIT - new Set(submitted).size));
+  // Shuffle only when an attempt starts; the saved IDs retain its order on reload.
+  for (let index = ids.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [ids[index], ids[other]] = [ids[other], ids[index]];
+  }
+  return ids.slice(
+    0,
+    Math.max(0, DAILY_PREVIEW_LIMIT - new Set(submitted).size),
+  );
 }
 
 export function submitPreviewAnswer(

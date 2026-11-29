@@ -215,8 +215,7 @@ export const applyGradeResultAtom = atom(
       isCorrect: payload.isCorrect,
       correctAnswer: payload.correctAnswer,
       explanation: payload.explanation,
-      isBookmarked:
-        session.results[payload.questionId]?.isBookmarked || !payload.isCorrect, // 수동 북마크 유지, 오답은 자동 북마크
+      isBookmarked: session.results[payload.questionId]?.isBookmarked ?? false,
     };
 
     set(quizSessionAtom, {
@@ -315,7 +314,7 @@ export const skipQuestionAtom = atom(null, (get, set) => {
     selectedChoiceId: null,
     userAnswer: null,
     isCorrect: false,
-    isBookmarked: true,
+    isBookmarked: session.results[question.id]?.isBookmarked ?? false,
   };
 
   const newQuestions = [...session.questions];

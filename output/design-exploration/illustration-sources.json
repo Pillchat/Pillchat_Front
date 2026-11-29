@@ -1,0 +1,34 @@
+{
+  "checked_on": "2026-11-26",
+  "loopy_reference": "https://nexters.co.kr/_next/static/media/26-loopy.ddff113c.webp",
+  "loopy_asset_reuse": "The exact trophy illustration's author, original download page and commercial reuse license could not be verified. Do not treat the Nexters project showcase as permission to reuse the illustration.",
+  "candidates": [
+    {
+      "name": "ManyPixels",
+      "style_candidate": "Chromablue; a visual candidate, not a verified source for Loopy",
+      "url": "https://www.manypixels.co/gallery",
+      "license_url": "https://www.manypixels.co/gallery",
+      "conditions": "Official gallery license permits personal/commercial use and modification without attribution or fees. Do not redistribute asset packs or build a competing asset service."
+    },
+    {
+      "name": "Storyset",
+      "style_candidate": "Amico / Pana",
+      "url": "https://storyset.com/illustration/winners/pana",
+      "license_url": "https://storyset.com/terms",
+      "conditions": "Free personal/commercial use with attribution. Follow the specific resource restrictions. Official terms specify a qualifying Flaticon Premium subscription and download during its term for use without attribution."
+    },
+    {
+      "name": "Icons8 Ouch",
+      "url": "https://icons8.com/illustrations",
+      "license_url": "https://intercom.help/icons8-7fb7577e8170/en/articles/5534926-universal-multimedia-license-agreement-for-icons8",
+      "conditions": "Application-interface use is permitted within the license. Free use requires visible credit/link; mobile apps also credit in About/Settings and store descriptions. Free users may modify through Icons8 tools; broader derivative edits require paid terms. Review asset/format-specific access conditions."
+    },
+    {
+      "name": "unDraw",
+      "url": "https://undraw.co/illustrations",
+      "license_url": "https://undraw.co/license",
+      "conditions": "Free personal/commercial use and modification without attribution; excludes competing services, asset-pack redistribution, and AI/ML training or development."
+    }
+  ],
+  "implementation": "Home uses the real today solvedCount. The centered detail dialog contains a new provisional blue illustration followed by today/week solved counts, correct counts, accuracy and seven-day records. Original Loopy artwork was not copied into the product."
+}

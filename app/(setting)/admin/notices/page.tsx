@@ -132,13 +132,14 @@ export default function AdminNoticesPage() {
                     htmlFor="notice-pinned"
                     className="cursor-pointer text-base font-semibold"
                   >
-                    홈 상단에 표시
+                    중요 공지로 표시
                   </label>
                   <p
                     id="notice-pinned-help"
                     className="mt-1 text-sm leading-5 text-muted-foreground"
                   >
-                    홈에서 가장 먼저 보이는 공지로 게시해요.
+                    목록에 중요 표시를 붙여요. 홈에는 가장 최근 공지 한 건이
+                    표시돼요.
                   </p>
                 </div>
               </div>

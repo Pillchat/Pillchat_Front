@@ -1,4 +1,5 @@
 "use client";
+import { useUploadConfirmation } from "@/components/legal/useUploadConfirmation";
 import { startQuiz } from "@/lib/client/startQuiz";
 import Link from "next/link";
 import FileIcon from "@/public/icons/file.svg";
@@ -23,6 +24,7 @@ const PDF_ACCEPT = ".pdf,.PDF";
 
 const PdfGeneratePage = () => {
   const router = useRouter();
+  const uploadConfirmation = useUploadConfirmation();
   const [file, setFile] = useState<File | null>(null);
   const [questionCount, setQuestionCount] = useState<string>("10");
   const [isLoading, setIsLoading] = useState(false);
@@ -80,6 +82,7 @@ const PdfGeneratePage = () => {
     abortRef.current = false;
 
     try {
+      if (!(await uploadConfirmation.check())) return;
       // 1) PDF 업로드 (questionCount 포함)
       const formData = new FormData();
       formData.append("file", file);
@@ -186,6 +189,7 @@ const PdfGeneratePage = () => {
   return (
     <div className="flex h-dvh flex-col">
       <CustomHeader title="PDF로 문제 만들기" showIcon />
+      {uploadConfirmation.dialog}
 
       <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-6">
         <p className="mb-6 w-full text-body-medium text-muted-foreground">

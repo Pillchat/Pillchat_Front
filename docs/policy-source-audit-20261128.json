@@ -1,0 +1,45 @@
+{
+  "reviewedAt": "2026-11-29",
+  "authorizedDateChanges": {
+    "공고일": "2026-11-28 → 2026-11-29",
+    "시행일": "2026-12-05 → 2026-12-06"
+  },
+  "documents": {
+    "terms": {
+      "matchedWithAuthorizedDateChanges": true,
+      "sourceUrl": "https://app.notion.com/p/4264b9a7faae805ebe9fdef55a567a6f?pvs=204",
+      "characters": 10965,
+      "sha256": "a22285968ffed5ab36ff74c5d0da57c62c0b99d35433ce9642365e7e1586870c"
+    },
+    "privacy": {
+      "matchedWithAuthorizedDateChanges": true,
+      "sourceUrl": "https://app.notion.com/p/4264b9a7faae806b8eefe79b4f7b1489?pvs=204",
+      "characters": 5754,
+      "sha256": "9644a299fd7475771a27708293738a80061907f218eef53c63023233dd730197"
+    },
+    "termsNotice": {
+      "matchedWithAuthorizedDateChanges": true,
+      "sourceUrl": "https://app.notion.com/p/4264b9a7faae8098a985fc12030bf29a?pvs=204",
+      "characters": 1824,
+      "sha256": "95d2a3183693bab2a1c6a8b15a3c56aa1c186c05f3989233aea88ea1a27017a8"
+    },
+    "privacyNotice": {
+      "matchedWithAuthorizedDateChanges": true,
+      "sourceUrl": "https://app.notion.com/p/4264b9a7faae80a59229f9667654b50f?pvs=204",
+      "characters": 675,
+      "sha256": "95f6b1bb73452f606602ee852a177d12b0386c42d66d61c6004289a10cbf90da"
+    },
+    "learningNotice": {
+      "matchedWithAuthorizedDateChanges": true,
+      "sourceUrl": "https://app.notion.com/p/4264b9a7faae80abac71d31b4e52082e?pvs=204",
+      "characters": 404,
+      "sha256": "d560f9892cedcde30f530616176412c55d6012e62ca2f076ba81bf9a7581f80f"
+    },
+    "refund": {
+      "matchedWithAuthorizedDateChanges": true,
+      "sourceUrl": "https://app.notion.com/p/4264b9a7faae80219674dcc58fc6a505?pvs=204",
+      "characters": 5533,
+      "sha256": "8f672505c6c09f35fe0cf1a798fa3830950de729b29b68c12ab49e44d51803ca"
+    }
+  }
+}

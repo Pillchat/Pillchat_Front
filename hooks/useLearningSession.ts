@@ -5,6 +5,10 @@ import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { ApiError, fetchAPI } from "@/lib/client/fetch";
 import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
+  handcraftedSelectionCount,
+  handcraftedTopicFilter,
+} from "@/lib/learning/handcraftedScope";
+import {
   LearningCommands,
   type Attempt,
   type Catalog,
@@ -48,7 +52,9 @@ export function useLearningSession(source: Source) {
   const queryClient = useQueryClient();
   const userId = useAuthIdentity();
   const refreshReview = () =>
-    void queryClient.invalidateQueries({ queryKey: ["weakness-library", userId] });
+    void queryClient.invalidateQueries({
+      queryKey: ["weakness-library", userId],
+    });
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -464,13 +470,25 @@ export function useLearningSession(source: Source) {
       loadHistory(cursor ?? undefined).catch(() =>
         setError("응시 내역을 불러오지 못했어요."),
       ),
-    startHandcrafted: (subjectId: string, topicId: string, count: number) => {
+    startHandcrafted: (
+      subjectId: string,
+      topicIds: string[] | null,
+      count: number,
+    ) => {
       const subject = catalog?.subjects.find((s) => s.subjectId === subjectId);
-      const available = topicId
-        ? subject?.topics.find((t) => t.topicId === topicId)?.availableCount
-        : subject?.availableCount;
+      const filter = subject
+        ? handcraftedTopicFilter(
+            subject,
+            topicIds,
+            catalog?.capabilities?.handcraftedMultiTopic === true,
+          )
+        : null;
+      const available = subject
+        ? handcraftedSelectionCount(subject, topicIds)
+        : 0;
       if (
         !subject ||
+        !filter ||
         !Number.isInteger(count) ||
         count < 1 ||
         count > Math.min(30, available ?? 0)
@@ -479,7 +497,7 @@ export function useLearningSession(source: Source) {
       return command("/handcrafted/attempts", "POST", {
         sourceRevisions: subject.sourceRevisions,
         subjectId,
-        ...(topicId ? { topicId } : {}),
+        ...filter,
         questionCount: count,
       });
     },

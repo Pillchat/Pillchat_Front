@@ -103,36 +103,59 @@ const uiOverrides = {
   "lucide-react": new Proxy({}, { get: () => () => null }),
 };
 
-test("home shows only a pinned notice with no all-notices link and distinct loading or error states", () => {
-  let query = { data: { content: [notice] }, isLoading: false, isError: false };
+test("feed chooses newest across pinned pages, includes policy archive and rejects stalled pagination", async () => {
+  const requests = [];
+  const newest = {
+    ...notice,
+    id: "2",
+    pinned: false,
+    publishedAt: "2026-11-30T00:00:00Z",
+    title: "새로운 공지",
+  };
+  const api = client(async (_url, _method, query) => {
+    requests.push(query);
+    return query.page === 0
+      ? { content: [notice], last: false }
+      : { content: [newest], last: true };
+  });
+  const feed = await api.readNoticeFeed();
+  assert.deepEqual(plain(feed.map((n) => n.id)), [
+    "2",
+    "policy-20261129",
+    notice.id,
+  ]);
+  assert.deepEqual(plain(requests), [
+    { page: 0, size: 50 },
+    { page: 1, size: 50 },
+  ]);
+  await assert.rejects(
+    () =>
+      client(async () => ({ content: [notice], last: false })).readNoticeFeed(),
+    /끝까지/,
+  );
+});
+
+test("home shows one latest notice with an archive entry and keeps errors retryable", () => {
+  let query = { data: [notice], isPending: false, isError: false };
   const View = loader(
     {},
     {
       ...uiOverrides,
-      "@/hooks/queries/useNoticesQuery": {
-        useNoticesQuery: (page, size, enabled) => {
-          assert.deepEqual([page, size, enabled], [0, 1, true]);
-          return query;
-        },
-      },
+      "@/hooks/queries/useNoticesQuery": { useNoticeFeedQuery: () => query },
     },
   )("app/_components/HomeNotice.tsx").default;
-  let html = renderToStaticMarkup(createElement(View, { enabled: true }));
-  assert.ok(html.includes(`/notices/${notice.id}`));
-  assert.ok(html.includes(notice.title));
-  assert.ok(!html.includes("전체 공지 보기"));
-  for (const content of [[], [{ ...notice, pinned: false }]]) {
-    query = { ...query, data: { content } };
-    assert.equal(
-      renderToStaticMarkup(createElement(View, { enabled: true })),
-      "",
-    );
-  }
-  query = { isLoading: true };
-  assert.ok(
-    renderToStaticMarkup(createElement(View, { enabled: true })).includes(
-      "공지 불러오는 중",
-    ),
+  const html = renderToStaticMarkup(createElement(View, { enabled: true }));
+  assert.match(html, new RegExp(`/notices/${notice.id}`));
+  assert.match(html, /href="\/notices"/);
+  assert.doesNotMatch(html, /policy-20261129/);
+  assert.equal(
+    renderToStaticMarkup(createElement(View, { enabled: false })),
+    "",
+  );
+  query = { isPending: true };
+  assert.match(
+    renderToStaticMarkup(createElement(View, { enabled: true })),
+    /공지를 불러오는 중/,
   );
   let retried = false;
   query = {
@@ -142,7 +165,7 @@ test("home shows only a pinned notice with no all-notices link and distinct load
     },
   };
   const tree = View({ enabled: true });
-  assert.ok(renderToStaticMarkup(tree).includes('role="alert"'));
+  assert.match(renderToStaticMarkup(tree), /공지 불러오기 실패/);
   nodes(tree)
     .find((node) => node.type === "button")
     .props.onClick();

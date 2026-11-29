@@ -72,3 +72,23 @@ test("grading a correct AI answer preserves its manually saved bookmark", () => 
   store.set(api.toggleBookmarkAtom);
   assert.equal(store.get(api.isCurrentBookmarkedAtom), false);
 });
+
+test("wrong and unanswered AI results do not create a manual bookmark", () => {
+  for (const skip of [false, true]) {
+    const { api, store } = setup();
+    store.set(api.quizSessionAtom, {
+      ...store.get(api.quizSessionAtom),
+      results: {},
+    });
+    if (skip) store.set(api.skipQuestionAtom);
+    else
+      store.set(api.applyGradeResultAtom, {
+        questionId: 1,
+        isCorrect: false,
+        correctAnswer: "정답",
+        explanation: "해설",
+        userAnswer: "오답",
+      });
+    assert.equal(store.get(api.isCurrentBookmarkedAtom), false);
+  }
+});

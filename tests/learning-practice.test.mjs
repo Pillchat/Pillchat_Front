@@ -310,7 +310,9 @@ const componentLoad = (overrides = {}) =>
           get: () => (props) => React.createElement("svg", props),
         },
       ),
-      "@/components/learning/ConfusionToggle": { ConfusionToggle: () => null },
+      "@/components/learning/QuestionBookmark": {
+        QuestionBookmark: () => null,
+      },
       "@/hooks/queries/useWeaknessQuery": {
         useWeaknessQuery: () => ({ data: { questions: [] } }),
       },

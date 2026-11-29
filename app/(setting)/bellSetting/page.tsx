@@ -1,4 +1,5 @@
 "use client";
+import { MarketingPreferences } from "@/components/legal/MarketingPreferences";
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
@@ -269,30 +270,6 @@ const BellSetting: FC = () => {
     [],
   );
 
-  const marketingRows = useMemo(
-    () =>
-      [
-        {
-          field: "benefitNotificationEnabled",
-          title: "혜택성 푸시 알림",
-          description: "쿠폰정보, 이벤트, 특가상품 등 알림 설정",
-          ariaLabel: "혜택성 푸시 알림 토글",
-        },
-        {
-          field: "nightNotificationEnabled",
-          title: "야간 정보 수신 동의",
-          description: "22:00 ~ 08:00에도 알림을 수신",
-          ariaLabel: "야간 정보 수신 토글",
-        },
-      ] satisfies Array<{
-        field: keyof NotificationSetting;
-        title: string;
-        description?: string;
-        ariaLabel: string;
-      }>,
-    [],
-  );
-
   const handleChange = (field: keyof NotificationSetting) => (next: boolean) =>
     mutation.mutate({ [field]: next });
 
@@ -389,17 +366,7 @@ const BellSetting: FC = () => {
       <div id="line" className="mt-8 h-[1px] w-[90%] bg-muted" />
 
       <div className="mt-8 flex w-[90%] flex-col gap-7">
-        {marketingRows.map((row) => (
-          <SettingRow
-            key={row.field}
-            title={row.title}
-            description={row.description}
-            checked={settings[row.field]}
-            disabled={disabled}
-            ariaLabel={row.ariaLabel}
-            onChange={handleChange(row.field)}
-          />
-        ))}
+        <MarketingPreferences />
       </div>
 
       <div id="subject-line" className="mt-8 h-[1px] w-[90%] bg-muted" />

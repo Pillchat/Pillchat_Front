@@ -1,3 +1,4 @@
+import type { SignupConsents } from "@/lib/legal/consents";
 import { useState } from "react";
 import { useRouter } from "@/lib/navigation";
 import { useAuth } from "@/hooks"; // 기존 토큰 저장 훅 재사용
@@ -10,6 +11,7 @@ export interface ManualSignupFormData {
   email: string;
   emailVerificationToken: string;
   agreeToTerms: boolean;
+  consents: SignupConsents;
   realName: string;
   documentType: "student";
   university?: string;

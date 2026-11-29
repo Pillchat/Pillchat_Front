@@ -1,0 +1,68 @@
+{
+  "baseline": "develop 98a80a4",
+  "app_code_changed": false,
+  "sections": [
+    "header",
+    "notice",
+    "dday",
+    "attendance",
+    "daily-quiz",
+    "today-learning",
+    "weekly-report",
+    "resume-or-recommendation",
+    "learning-shortcuts",
+    "dday-management",
+    "bottom-navigation"
+  ],
+  "conditional_states": [
+    "pinned notice",
+    "no notice",
+    "notice loading/error/retry",
+    "attendance pending/completed/error/retry",
+    "D-Day add/select/delete",
+    "daily quiz random selection/answer/correct/wrong/explanation/next/result/daily limit",
+    "today statistics",
+    "weekly totals/accuracy/daily counts/zero state",
+    "latest attempt present/absent/loading/error",
+    "learning retry",
+    "authentication pending"
+  ],
+  "preview_only": [
+    "navigation destinations are announced locally",
+    "sample records and D-Day dates",
+    "server requests and persistence are not connected"
+  ],
+  "verified_in_browser": [
+    "all default home sections visible",
+    "attendance: 18 days to 19 days, completed action disabled",
+    "D-Day add, select representative, delete, return to home",
+    "quiz: choice, wrong answer and explanation, correct answer and explanation, next, 2 of 3 result",
+    "daily limit: additional problems targets membership",
+    "empty: notice absent, zero weekly totals, seven zero day values, recommendation fallback",
+    "error: notice, attendance and learning messages; each retry recovers",
+    "loading: placeholders and pending attendance; authentication pending hides home",
+    "browser console: no errors",
+    "compact random-start button opens question 1 of 3 with five choices",
+    "compact quiz loading action disabled and completion result preserved",
+    "event entries: attendance count increases, completion disables action, random quiz opens at 1/3, loading disables start",
+    "both shortcut icons match title vertical center exactly; descriptions render at 12px with 18px line height"
+  ],
+  "devil_review": {
+    "functional_omissions_found_after_correction": [],
+    "fixed_defect": "Mirrored preview state closed the D-Day editor; current-session state echoes now preserve active UI.",
+    "remaining_design_tradeoff": "Preserving every section produces a longer home screen; no section was removed to shorten it."
+  },
+  "user_requested_changes": [
+    "Replace subject/chapter selection with three random, nonduplicate questions.",
+    "Use an attendance-style compact row for starting the daily quiz.",
+    "Center shortcut icons vertically against the text block.",
+    "Show attendance and random quiz as two compact event entries with colored icons.",
+    "Reduce shortcut descriptions to 12px/18px and align icons with the title row."
+  ],
+  "random_selection_checks": [
+    "three unique questions",
+    "selection varies",
+    "submitted questions excluded",
+    "daily limit remains three"
+  ]
+}

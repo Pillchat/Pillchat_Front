@@ -1,4 +1,5 @@
 "use client";
+import { useUploadConfirmation } from "@/components/legal/useUploadConfirmation";
 import { CheckCircle2, CircleAlert, FileUp, FileText } from "lucide-react";
 import {
   flashcardErrorMessage,
@@ -32,6 +33,7 @@ export default function FlashcardGeneration({
   onSaved?: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
 }) {
+  const uploadConfirmation = useUploadConfirmation();
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [pack, setPack] = useState<Pack | null>(null);
@@ -520,6 +522,7 @@ export default function FlashcardGeneration({
           />
         </label>
       </div>
+      {uploadConfirmation.dialog}
       <Button
         disabled={
           inputDisabled ||
@@ -531,7 +534,11 @@ export default function FlashcardGeneration({
           file.size > 30 * 1024 * 1024 ||
           file.size === 0
         }
-        onClick={() => void run(generate)}
+        onClick={() =>
+          void run(async () => {
+            if (await uploadConfirmation.check()) await generate();
+          })
+        }
       >
         {(activity === "upload" || activity === "request" || processing) && (
           <PillLoader size={24} className="mr-2" />

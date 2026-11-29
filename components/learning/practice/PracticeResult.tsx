@@ -1,6 +1,9 @@
 "use client";
 import { useWeaknessQuery } from "@/hooks/queries/useWeaknessQuery";
-import { ConfusionToggle } from "@/components/learning/ConfusionToggle";
+import { useQuestionBookmarks } from "@/hooks/useQuestionBookmarks";
+import { isUnansweredOutcome } from "@/lib/learning/reviewClassification";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
+import { QuestionContent } from "@/components/learning/QuestionContent";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -19,6 +22,7 @@ export function PracticeResult({
   onTutorial: () => void;
 }) {
   const weakness = useWeaknessQuery();
+  const bookmarks = useQuestionBookmarks(s.source);
   const [onlyWrong, setOnlyWrong] = useState(true);
   const [explanationsOpen, setExplanationsOpen] = useState(false);
   const [reviewRequest, setReviewRequest] = useState(0);
@@ -58,13 +62,14 @@ export function PracticeResult({
       {},
     ),
   );
-  const confusedCount = result.questions.filter((item) =>
-    weakness.data?.questions.some(
-      (q) =>
-        q.source === s.source &&
-        q.questionId === item.question.sourceQuestionVersionId &&
-        q.confused,
-    ),
+  const bookmarkedCount = result.questions.filter((item) =>
+    bookmarks.data?.has(item.question.sourceQuestionVersionId),
+  ).length;
+  const incorrectCount = result.questions.filter(
+    (item) => item.grade.outcome === "INCORRECT",
+  ).length;
+  const unansweredCount = result.questions.filter((item) =>
+    isUnansweredOutcome(item.grade.outcome),
   ).length;
   const body = (
     <>
@@ -73,7 +78,7 @@ export function PracticeResult({
         className={
           cbt
             ? "mx-auto max-w-[960px] px-4 pb-8 pt-8 sm:px-6"
-            : "px-5 py-8 md:px-10 md:py-10"
+            : "px-6 py-6 md:px-10 md:py-8"
         }
       >
         {cbt ? (
@@ -86,24 +91,34 @@ export function PracticeResult({
             </h1>
           </>
         ) : (
-          <section className="text-center">
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brandSecondary text-primary">
-              <Trophy className="h-8 w-8" />
-            </span>
-            <p className="mt-5 text-sm font-semibold text-primary">학습 완료</p>
-            <h1 className="mt-1 text-2xl font-bold">{result.score}점</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+          <section>
+            <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <Trophy
+                aria-hidden="true"
+                strokeWidth={1.5}
+                className="size-5 text-brand"
+              />
+              학습 완료
+            </p>
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
+              <h1 className="text-[22px] font-bold leading-8 tracking-[-0.6px]">
+                이번 학습을 마쳤어요
+              </h1>
+              <strong className="text-[28px] font-bold tabular-nums text-brand">
+                {result.score}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  점
+                </span>
+              </strong>
+            </div>
+            <p className="mt-2 text-[13px] text-muted-foreground">
               {result.counts.total}문제 중 {result.counts.correct}문제를
               맞혔어요.
             </p>
           </section>
         )}
         <section
-          className={
-            cbt
-              ? "mt-6 rounded-2xl bg-accent p-6"
-              : "mt-7 rounded-2xl bg-gray-50 py-5"
-          }
+          className={cbt ? "mt-6 rounded-2xl bg-accent p-6" : "mt-6 py-2"}
         >
           {cbt && (
             <div className="flex items-end justify-between">
@@ -116,19 +131,30 @@ export function PracticeResult({
             </div>
           )}
           <div
-            className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${cbt ? "mt-6" : ""}`}
+            className={
+              cbt
+                ? "mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"
+                : "grid grid-cols-4 gap-2"
+            }
           >
             {[
               ["정답", result.counts.correct, "text-green-600"],
-              ["오답", result.counts.incorrect, "text-red-500"],
-              ["미응답", result.counts.unanswered, "text-muted-foreground"],
+              ["오답", incorrectCount, "text-red-500"],
+              ["미응답", unansweredCount, "text-muted-foreground"],
               [
-                "헷갈림",
-                weakness.isPending || weakness.isError ? "–" : confusedCount,
-                "text-primary",
+                "북마크",
+                bookmarks.isPending || bookmarks.isError
+                  ? "–"
+                  : bookmarkedCount,
+                cbt ? "text-primary" : "text-brand",
               ],
             ].map(([label, value, color]) => (
-              <div key={label} className="rounded-xl p-3 text-center">
+              <div
+                key={label}
+                className={
+                  cbt ? "rounded-xl p-3 text-center" : "py-2 text-center"
+                }
+              >
                 <strong className={`text-xl font-bold ${color}`}>
                   {value}
                 </strong>
@@ -140,20 +166,24 @@ export function PracticeResult({
           </div>
         </section>
         {groups.length > 0 && (
-          <section className="mt-7 rounded-2xl bg-gray-50 p-5">
+          <section className={cbt ? "mt-7 rounded-2xl bg-gray-50 p-5" : "mt-7"}>
             <h2 className="font-bold">세부주제별 결과</h2>
             <div className="mt-4 space-y-4">
               {groups.map(([subject, counts]) => (
                 <div key={subject}>
                   <div className="flex items-start justify-between gap-3 text-sm">
                     <span className="min-w-0 font-semibold">{subject}</span>
-                    <span className="shrink-0 font-bold text-primary">
+                    <span
+                      className={`shrink-0 font-semibold ${cbt ? "text-primary" : "text-brand"}`}
+                    >
                       {counts.correct}/{counts.total}
                     </span>
                   </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100">
+                  <div
+                    className={`mt-2 overflow-hidden rounded-full ${cbt ? "h-2 bg-gray-100" : "h-1 bg-muted"}`}
+                  >
                     <div
-                      className="h-full rounded-full bg-primary"
+                      className={`h-full rounded-full ${cbt ? "bg-primary" : "bg-brand"}`}
                       style={{
                         width: `${counts.total ? (counts.correct / counts.total) * 100 : 0}%`,
                       }}
@@ -168,6 +198,7 @@ export function PracticeResult({
           정답률 {result.score}% · 틀린 문제는 약점공략에서 다시 풀어요.
         </p>
         <ResultActions
+          compact={!cbt}
           review={s.attempt?.mode === "REVIEW"}
           wrongCount={wrongCount}
           onReviewWrong={reviewWrong}
@@ -188,9 +219,13 @@ export function PracticeResult({
           ref={explanationsRef}
           open={explanationsOpen}
           onToggle={(event) => setExplanationsOpen(event.currentTarget.open)}
-          className="mt-5 scroll-mt-24 rounded-xl bg-gray-50 p-4"
+          className={
+            cbt
+              ? "mt-5 scroll-mt-24 rounded-xl bg-gray-50 p-4"
+              : "mt-5 scroll-mt-24"
+          }
         >
-          <summary className="cursor-pointer font-semibold">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
             {cbt ? "오답·미응답 해설" : "문제별 해설"}
           </summary>
           <section className="mt-5 space-y-4">
@@ -201,7 +236,8 @@ export function PracticeResult({
                     key={String(value)}
                     type="button"
                     onClick={() => setOnlyWrong(value)}
-                    className={`rounded-full px-4 py-2 text-sm ${onlyWrong === value ? "bg-primary text-white" : "bg-white text-muted-foreground"}`}
+                    aria-pressed={onlyWrong === value}
+                    className={`min-h-11 rounded-lg px-3 py-2 text-sm ${onlyWrong === value ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground"}`}
                   >
                     {value ? "오답·미응답" : "전체 문제"}
                   </button>
@@ -213,14 +249,27 @@ export function PracticeResult({
               .map((item) => (
                 <article
                   key={item.question.attemptQuestionId}
-                  className="rounded-2xl bg-white p-5"
+                  className={cbt ? "rounded-2xl bg-white p-5" : "py-4"}
                 >
-                  <p className="text-xs text-primary">
+                  <p
+                    className={`text-xs ${cbt ? "text-primary" : "text-brand"}`}
+                  >
                     {item.question.subjectName}
                   </p>
-                  <h3 className="mt-3 whitespace-pre-wrap font-bold">
-                    {item.question.stem}
-                  </h3>
+                  {cbt ? (
+                    <h3 className="mt-3 whitespace-pre-wrap font-bold">
+                      {item.question.stem}
+                    </h3>
+                  ) : (
+                    <div className="mt-3">
+                      <QuestionContent
+                        stem={item.question.stem}
+                        referenceContent={item.question.referenceContent}
+                        referencePosition="after"
+                        heading="h3"
+                      />
+                    </div>
+                  )}
                   {s.attempt?.mode === "REVIEW" ? (
                     <WeaknessReviewFeedback
                       source={s.source}
@@ -228,13 +277,13 @@ export function PracticeResult({
                       disabled={s.disabled}
                     />
                   ) : (
-                    <ConfusionToggle
+                    <QuestionBookmark
                       source={s.source}
                       questionId={item.question.sourceQuestionVersionId}
                       disabled={s.disabled}
                     />
                   )}
-                  {item.question.referenceContent && (
+                  {cbt && item.question.referenceContent && (
                     <p className="mt-3 whitespace-pre-wrap rounded-xl bg-muted p-3">
                       {item.question.referenceContent}
                     </p>
@@ -254,13 +303,19 @@ export function PracticeResult({
                     {item.question.choices.map((choice, i) => (
                       <p
                         key={choice.choiceId}
-                        className={`whitespace-pre-wrap rounded-xl p-3 text-sm ${choice.choiceId === item.grade.correctChoiceId ? "bg-green-50" : choice.choiceId === item.answer.selectedChoiceId ? "bg-red-50" : "bg-gray-50"}`}
+                        className={
+                          cbt
+                            ? `whitespace-pre-wrap rounded-xl p-3 text-sm ${choice.choiceId === item.grade.correctChoiceId ? "bg-green-50" : choice.choiceId === item.answer.selectedChoiceId ? "bg-red-50" : "bg-gray-50"}`
+                            : `whitespace-pre-wrap py-2 text-sm leading-6 ${choice.choiceId === item.grade.correctChoiceId ? "font-semibold text-green-700 dark:text-green-300" : choice.choiceId === item.answer.selectedChoiceId ? "text-red-700 dark:text-red-300" : "text-muted-foreground"}`
+                        }
                       >
                         {i + 1}. {choice.text}
                       </p>
                     ))}
                   </div>
-                  <div className="mt-4 rounded-xl bg-gray-50 p-4">
+                  <div
+                    className={cbt ? "mt-4 rounded-xl bg-gray-50 p-4" : "mt-4"}
+                  >
                     <p className="font-bold">정답 해설</p>
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-6">
                       {item.grade.explanation}
@@ -298,11 +353,11 @@ export function PracticeResult({
       {body}
     </div>
   ) : (
-    <AppShell>
+    <AppShell className="learning-brand-palette bg-background">
       <PracticeHeader
-        title={
-          s.attempt?.mode === "REVIEW" ? "약점공략 결과" : "전문검수문제"
-        }
+        separator={false}
+        className="bg-background"
+        title={s.attempt?.mode === "REVIEW" ? "약점공략 결과" : "전문검수문제"}
         onBack={() => void s.leave()}
         rightSlot={<TutorialButton onClick={onTutorial} />}
       />

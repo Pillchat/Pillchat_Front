@@ -1,59 +1,58 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Megaphone } from "lucide-react";
-import { useNoticesQuery } from "@/hooks/queries/useNoticesQuery";
+import { ChevronRight } from "lucide-react";
+import { useNoticeFeedQuery } from "@/hooks/queries/useNoticesQuery";
+import { homeUI } from "@/components/home/styles";
 
 export default function HomeNotice({ enabled }: { enabled: boolean }) {
-  const query = useNoticesQuery(0, 1, enabled);
-  const notice = query.data?.content.find((item) => item.pinned);
-  if (!enabled || (!notice && !query.isLoading && !query.isError)) return null;
+  const query = useNoticeFeedQuery(enabled);
+  const notice = query.data?.[0];
+  if (!enabled) return null;
   return (
-    <section aria-label="홈 공지사항" className="mb-2 px-5 md:px-10">
+    <section
+      aria-label="홈 공지사항"
+      className="mb-3 flex min-h-[52px] items-center gap-2.5"
+    >
+      <span
+        className={`shrink-0 text-[15px] font-semibold ${homeUI.brandText}`}
+      >
+        공지
+      </span>
       {notice ? (
         <Link
           href={`/notices/${encodeURIComponent(notice.id)}`}
           aria-label={`공지사항: ${notice.title}`}
-          className="flex min-h-12 items-center gap-3 rounded-xl bg-brandSecondary px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          title={notice.title}
+          className="flex min-h-[52px] min-w-0 flex-1 items-center text-[15px] leading-6 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
         >
-          <Megaphone
-            aria-hidden="true"
-            className="h-5 w-5 shrink-0 text-primary"
-            strokeWidth={1.5}
-          />
-          <span className="shrink-0 text-sm font-semibold text-primary">
-            공지
-          </span>
-          <span className="min-w-0 flex-1 truncate border-l border-gray-300 pl-3 text-sm">
-            {notice.title}
-          </span>
-          <ChevronRight
-            aria-hidden="true"
-            className="h-4 w-4 shrink-0 text-muted-foreground"
-            strokeWidth={1.5}
-          />
+          <span className="truncate">{notice.title}</span>
         </Link>
       ) : query.isError ? (
-        <div
-          role="alert"
-          className="flex min-h-12 items-center justify-between gap-3 text-xs text-muted-foreground"
+        <button
+          type="button"
+          onClick={() => void query.refetch()}
+          className="min-h-12 min-w-0 flex-1 text-left text-sm text-muted-foreground underline"
+          aria-label="공지 불러오기 실패, 다시 시도"
         >
-          <span>공지를 불러오지 못했어요.</span>
-          <button
-            type="button"
-            className="min-h-11 shrink-0 text-primary underline"
-            onClick={() => void query.refetch()}
-          >
-            다시 시도
-          </button>
-        </div>
+          공지를 다시 불러와요
+        </button>
       ) : (
-        <div
+        <span
           role="status"
-          aria-label="공지 불러오는 중"
-          className="h-12 animate-pulse rounded-xl bg-gray-50"
-        />
+          className="min-w-0 flex-1 text-sm text-muted-foreground"
+        >
+          공지를 불러오는 중이에요
+        </span>
       )}
+      <Link
+        href="/notices"
+        aria-label="전체 공지 보기"
+        className="-mr-1 flex min-h-12 min-w-11 shrink-0 items-center justify-end gap-0.5 text-[13px] text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        전체
+        <ChevronRight aria-hidden="true" className="size-3.5" />
+      </Link>
     </section>
   );
 }
