@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import AiContentNotice from "@/components/learning/AiContentNotice";
 import { startQuiz } from "@/lib/client/startQuiz";
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
@@ -426,6 +427,7 @@ const PremiumPage = () => {
           variant={isFormValid && !isLoading ? "brand" : "disabled"}
           onClick={handleGenerate}
         />
+        <AiContentNotice />
       </div>
       {isLoading && <LoadingOverlay />}
 

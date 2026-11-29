@@ -43,7 +43,7 @@ export default function ResultPage() {
   if (result) return <AiPracticeResult result={result} />;
   return (
     <>
-      <CustomHeader title="학습 결과" />
+      <CustomHeader title="학습 결과" backHref="/questionbank/generate" />
       <main className="space-y-4 p-6">
         {error ? (
           <>

@@ -12,16 +12,7 @@ import FlashcardGeneration from "@/components/learning/FlashcardGeneration";
 
 import Link from "next/link";
 
-import {
-  Eraser,
-  EyeOff,
-  FileUp,
-  PenLine,
-  Plus,
-  Sparkles,
-  Square,
-  X,
-} from "lucide-react";
+import { Eraser, EyeOff, FileUp, PenLine, Plus, Square, X } from "lucide-react";
 import { ChangeEvent, PointerEvent, useEffect, useRef, useState } from "react";
 
 import { Toast } from "@/components/atoms";
@@ -1161,7 +1152,11 @@ function FlashcardLibraryApp() {
 
   if (!ready) {
     return (
-      <AppShell bottomNav={false} bottomSpacing="none">
+      <AppShell
+        className="learning-brand-palette"
+        bottomNav={false}
+        bottomSpacing="none"
+      >
         <PracticeHeader
           title="AI 플래시카드"
           backHref="/questionbank"
@@ -1176,7 +1171,11 @@ function FlashcardLibraryApp() {
   }
 
   return (
-    <AppShell bottomNav={false} bottomSpacing="none">
+    <AppShell
+      className="learning-brand-palette"
+      bottomNav={false}
+      bottomSpacing="none"
+    >
       <PracticeHeader
         title="AI 플래시카드"
         backHref="/questionbank"
@@ -1247,7 +1246,11 @@ export function FlashcardCreateApp({
   };
 
   return (
-    <AppShell bottomNav={false} bottomSpacing="none">
+    <AppShell
+      className="learning-brand-palette"
+      bottomNav={false}
+      bottomSpacing="none"
+    >
       <PracticeHeader
         title="카드 만들기"
         backHref="/flashcards"

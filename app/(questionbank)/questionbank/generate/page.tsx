@@ -1,7 +1,7 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
-import FileIcon from "@/public/icons/file.svg";
+import { FileText, Sparkles } from "@/components/home/icons";
+import AiContentNotice from "@/components/learning/AiContentNotice";
 import { LearningBetaNotice } from "@/components/learning/LearningBetaNotice";
 import { AppShell } from "@/components/molecules/AppShell";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
@@ -12,7 +12,11 @@ export default function GeneratePage() {
   const router = useRouter();
 
   return (
-    <AppShell bottomNav={false} bottomSpacing="none">
+    <AppShell
+      className="learning-brand-palette"
+      bottomNav={false}
+      bottomSpacing="none"
+    >
       <PracticeHeader
         title="AI 문제 생성"
         backHref="/questionbank"
@@ -34,10 +38,7 @@ export default function GeneratePage() {
               icon={
                 <Sparkles
                   aria-hidden="true"
-                  className="h-8 w-8 text-primary"
-                  size={32}
-                  strokeWidth={2}
-                  absoluteStrokeWidth
+                  className="size-7 shrink-0 text-brand"
                 />
               }
               title="주제로 만들기"
@@ -47,13 +48,19 @@ export default function GeneratePage() {
           </div>
           <div className="rounded-2xl bg-gray-50 px-4">
             <EntryButton
-              icon={<FileIcon aria-hidden="true" className="h-6 w-6" />}
+              icon={
+                <FileText
+                  aria-hidden="true"
+                  className="size-7 shrink-0 text-brand"
+                />
+              }
               title="PDF로 만들기"
               subtitle="강의자료나 정리한 PDF로 문제를 만들어요"
               onClick={() => router.push("/questionbank/generate/pdf")}
             />
           </div>
         </div>
+        <AiContentNotice />
       </main>
     </AppShell>
   );

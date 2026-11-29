@@ -5,16 +5,8 @@ import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 import { PillLoader } from "@/components/atoms/PillLoader";
 
 import Link from "next/link";
-import {
-  Check,
-  List,
-  Plus,
-  RotateCcw,
-  Shuffle,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, List, Plus, RotateCcw, Shuffle, Trash2, X } from "lucide-react";
+import { Flashcards } from "@/components/home/icons";
 import {
   useEffect,
   useImperativeHandle,
@@ -197,7 +189,7 @@ export function FlashcardLibraryPanel({
             aria-hidden="true"
             className="mx-auto mb-8 flex flex-col items-center gap-4"
           >
-            <Sparkles className="h-10 w-10 text-brand" strokeWidth={1.5} />
+            <Flashcards className="size-10 text-brand" />
             <span className="text-xs font-bold text-brand">나의 첫 카드</span>
           </div>
           <h2 className="text-xl font-bold text-foreground">

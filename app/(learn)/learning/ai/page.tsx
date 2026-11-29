@@ -127,7 +127,15 @@ export default function AiSessionPage() {
   };
   return (
     <div className="flex h-dvh min-w-0 flex-col bg-white">
-      <CustomHeader title="AI 문제 풀이" showIcon />
+      <CustomHeader
+        title="AI 문제 풀이"
+        backHref={
+          quiz?.type === "REVIEW"
+            ? "/learning/weakness"
+            : "/questionbank/generate"
+        }
+        showIcon
+      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && (
           <div

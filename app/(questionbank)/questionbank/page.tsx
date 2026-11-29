@@ -4,14 +4,14 @@ import EntryButton from "./_components/EntryButton";
 import LearningSourceIcon from "@/components/learning/LearningSourceIcon";
 import { useRouter } from "@/lib/navigation";
 import { AppShell } from "@/components/molecules/AppShell";
-import { GalleryVerticalEnd } from "lucide-react";
+import { Flashcards } from "@/components/home/icons";
 import PracticeResume from "@/components/learning/PracticeResume";
 import RecentLearning from "@/components/learning/RecentLearning";
 
 export default function QuestionBankPage() {
   const router = useRouter();
   return (
-    <AppShell>
+    <AppShell className="learning-brand-palette">
       <PracticeHeader title="문제 풀기" backHref="/" separator={false} />
       <main className="space-y-8 px-6 py-6">
         <PracticeResume />
@@ -66,10 +66,9 @@ export default function QuestionBankPage() {
               title="AI 플래시카드"
               subtitle="카드를 넘기며 핵심 내용을 기억해요"
               icon={
-                <GalleryVerticalEnd
+                <Flashcards
                   aria-hidden="true"
-                  className="h-6 w-6 text-primary"
-                  strokeWidth={1.5}
+                  className="size-6 shrink-0 text-brand"
                 />
               }
               onClick={() => router.push("/flashcards")}

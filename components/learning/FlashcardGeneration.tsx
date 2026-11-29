@@ -1,6 +1,7 @@
 "use client";
 import { useUploadConfirmation } from "@/components/legal/useUploadConfirmation";
-import { CheckCircle2, CircleAlert, FileUp, FileText } from "lucide-react";
+import { CheckCircle2, CircleAlert, FileUp } from "lucide-react";
+import { FileText } from "@/components/home/icons";
 import {
   flashcardErrorMessage,
   generationFailureMessage,
