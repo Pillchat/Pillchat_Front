@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { MEMBERSHIP_CHECKOUT_ENABLED } from "./constants/membership";
 import {
   accountLinkCallback,
   isPublicPage,
@@ -17,6 +18,12 @@ const isLoginPath = (pathname: string) =>
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (
+    !MEMBERSHIP_CHECKOUT_ENABLED &&
+    pathname.replace(/\/$/, "") === "/membership"
+  ) {
+    return NextResponse.redirect(new URL("/mypage", request.url));
+  }
 
   // Let the callback recover an expired session on the client. Completion still
   // requires a service Bearer token and the original tab's one-time state.

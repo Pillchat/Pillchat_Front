@@ -5,6 +5,7 @@ import { Check, X } from "lucide-react";
 import HomeEventIcon from "@/components/home/HomeEventIcon";
 import HomeFeatureAction from "@/components/home/HomeFeatureAction";
 import { Button } from "@/components/ui/button";
+import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { readMembership } from "@/lib/client/membership";
 import { APP_BACKGROUND } from "@/lib/client/nativeApp";
@@ -174,6 +175,10 @@ function QuestionPreview({
     if (!progress) return;
     if (remainingCount) {
       save({ ...progress, attempt: null });
+      router.push("/questionbank/handcrafted");
+      return;
+    }
+    if (!MEMBERSHIP_CHECKOUT_ENABLED) {
       router.push("/questionbank/handcrafted");
       return;
     }

@@ -3,6 +3,10 @@ import {
   prepareStorage,
 } from "../support/learning-layout";
 import { mockScreenApis } from "../support/screen-audit";
+import { MEMBERSHIP_CHECKOUT_ENABLED } from "../../constants/membership";
+
+const testCheckout = MEMBERSHIP_CHECKOUT_ENABLED ? it : it.skip;
+const testHiddenCheckout = MEMBERSHIP_CHECKOUT_ENABLED ? it.skip : it;
 
 const preview = () => cy.get('section[aria-label="오늘의 문제"]');
 
@@ -86,8 +90,12 @@ describe("홈 미리보기 문제", () => {
     preview().contains("미리보기 완료").should("not.exist");
     preview().contains("오늘의 미리보기").should("not.exist");
     press("더 풀기");
-    cy.location("pathname", { timeout: 15000 }).should("eq", "/membership");
-    cy.contains("header", "멤버십 관리").should("be.visible");
+    cy.location("pathname", { timeout: 15000 }).should(
+      "eq",
+      MEMBERSHIP_CHECKOUT_ENABLED ? "/membership" : "/questionbank/handcrafted",
+    );
+    if (MEMBERSHIP_CHECKOUT_ENABLED)
+      cy.contains("header", "멤버십 관리").should("be.visible");
     cy.go("back");
     preview().contains("2/3 문제 정답").should("be.visible");
     cy.reload();
@@ -156,7 +164,26 @@ describe("홈 미리보기 문제", () => {
     });
   });
 
-  it("마이페이지에서 이용권과 결제 금액을 확인한다", () => {
+  testHiddenCheckout(
+    "마이페이지와 직접 주소에서 결제 화면을 열 수 없다",
+    () => {
+      cy.visit("/mypage", { onBeforeLoad: prepareStorage });
+      cy.contains("button", "전체 학습 기록").should("be.visible");
+      cy.contains("button", "멤버십 관리").should("not.exist");
+
+      cy.request({ url: "/membership", followRedirect: false }).then(
+        (response) => {
+          expect(response.status).to.equal(307);
+          expect(
+            new URL(String(response.headers.location), "http://localhost")
+              .pathname,
+          ).to.equal("/mypage");
+        },
+      );
+    },
+  );
+
+  testCheckout("마이페이지에서 이용권과 결제 금액을 확인한다", () => {
     cy.viewport(390, 844);
     cy.visit("/mypage", { onBeforeLoad: prepareStorage });
     cy.contains("button", "멤버십 관리").click();
@@ -174,103 +201,112 @@ describe("홈 미리보기 문제", () => {
     expectNoHorizontalOverflow();
   });
 
-  it("네이티브 결제에 상품 키를 전달하고 해당 거래의 서버 확인을 기다린다", () => {
-    cy.viewport(390, 844);
-    let confirmed = false;
-    cy.intercept("GET", "**/api/subscription/my*", (request) => {
-      request.reply({
-        planName: confirmed ? "필챗 패스 15일 이용권" : "Free",
-        passDays: confirmed ? 15 : null,
-        endDate: confirmed ? "2026-12-05T23:55:00" : null,
-        purchaseUserId: "123",
-        purchaseEnvironment: "production",
-        storeProducts: { 15: "NP-TEST-15", 30: "NP-TEST-30" },
-        purchaseStatus:
-          confirmed && request.query.purchaseId === "321"
-            ? "CONFIRMED"
-            : "PENDING",
-      });
-    }).as("membership");
-    const purchase = cy
-      .stub()
-      .callsFake(
-        (
-          productKey: string,
-          _userId: string,
-          callback: (result: NachocodePurchaseResult) => void,
-        ) => {
-          callback(
-            productKey === "NP-TEST-30"
-              ? {
-                  status: { success: false, error: { code: "ERR-NNA-ILA-22" } },
-                }
-              : { purchaseId: 321, status: { success: true } },
-          );
-          return Promise.resolve();
-        },
-      );
-    cy.visit("/membership", {
-      onBeforeLoad(win) {
-        const payload = win.btoa(
-          JSON.stringify({ sub: "123", exp: 2_000_000_000 }),
+  testCheckout(
+    "네이티브 결제에 상품 키를 전달하고 해당 거래의 서버 확인을 기다린다",
+    () => {
+      cy.viewport(390, 844);
+      let confirmed = false;
+      cy.intercept("GET", "**/api/subscription/my*", (request) => {
+        request.reply({
+          planName: confirmed ? "필챗 패스 15일 이용권" : "Free",
+          passDays: confirmed ? 15 : null,
+          endDate: confirmed ? "2026-12-05T23:55:00" : null,
+          purchaseUserId: "123",
+          purchaseEnvironment: "production",
+          storeProducts: { 15: "NP-TEST-15", 30: "NP-TEST-30" },
+          purchaseStatus:
+            confirmed && request.query.purchaseId === "321"
+              ? "CONFIRMED"
+              : "PENDING",
+        });
+      }).as("membership");
+      const purchase = cy
+        .stub()
+        .callsFake(
+          (
+            productKey: string,
+            _userId: string,
+            callback: (result: NachocodePurchaseResult) => void,
+          ) => {
+            callback(
+              productKey === "NP-TEST-30"
+                ? {
+                    status: {
+                      success: false,
+                      error: { code: "ERR-NNA-ILA-22" },
+                    },
+                  }
+                : { purchaseId: 321, status: { success: true } },
+            );
+            return Promise.resolve();
+          },
         );
-        win.localStorage.setItem("access_token", `e30.${payload}.test`);
-        win.Nachocode = {
-          env: { isApp: () => true },
-          initAsync: async () => {},
-          iap: { purchase },
-          permission: {
-            checkPermission: (_options, callback) => callback(false),
-          },
-          push: {
-            registerPushToken: async () => ({ status: "success" }),
-            deletePushToken: async () => ({ status: "success" }),
-            sendLocalPush: () => {},
-            cancelLocalPush: () => {},
-          },
-        };
-      },
-    });
-    cy.wait("@membership");
-    cy.contains("label", "필챗 패스 30일 이용권").click();
-    cy.contains("button", "구매하기").click();
-    cy.contains("결제가 취소됐어요.").should("be.visible");
-    cy.wrap(purchase).should("have.been.calledWith", "NP-TEST-30", "123");
+      cy.visit("/membership", {
+        onBeforeLoad(win) {
+          const payload = win.btoa(
+            JSON.stringify({ sub: "123", exp: 2_000_000_000 }),
+          );
+          win.localStorage.setItem("access_token", `e30.${payload}.test`);
+          win.Nachocode = {
+            env: { isApp: () => true },
+            initAsync: async () => {},
+            iap: { purchase },
+            permission: {
+              checkPermission: (_options, callback) => callback(false),
+            },
+            push: {
+              registerPushToken: async () => ({ status: "success" }),
+              deletePushToken: async () => ({ status: "success" }),
+              sendLocalPush: () => {},
+              cancelLocalPush: () => {},
+            },
+          };
+        },
+      });
+      cy.wait("@membership");
+      cy.contains("label", "필챗 패스 30일 이용권").click();
+      cy.contains("button", "구매하기").click();
+      cy.contains("결제가 취소됐어요.").should("be.visible");
+      cy.wrap(purchase).should("have.been.calledWith", "NP-TEST-30", "123");
 
-    cy.contains("label", "필챗 패스 15일 이용권").click();
-    cy.contains("button", "구매하기").click();
-    cy.wrap(purchase).should("have.been.calledWith", "NP-TEST-15", "123");
-    cy.contains("구매를 확인 중이에요.").should("be.visible");
-    cy.contains("button", "구매하기").should("be.disabled");
-    cy.then(() => {
-      confirmed = true;
-    });
-    cy.contains("button", "구매 상태 다시 확인").click();
-    cy.contains("구매가 완료됐어요.").should("be.visible");
-    cy.contains("필챗 패스 15일 이용권 이용 중").should("be.visible");
-  });
+      cy.contains("label", "필챗 패스 15일 이용권").click();
+      cy.contains("button", "구매하기").click();
+      cy.wrap(purchase).should("have.been.calledWith", "NP-TEST-15", "123");
+      cy.contains("구매를 확인 중이에요.").should("be.visible");
+      cy.contains("button", "구매하기").should("be.disabled");
+      cy.then(() => {
+        confirmed = true;
+      });
+      cy.contains("button", "구매 상태 다시 확인").click();
+      cy.contains("구매가 완료됐어요.").should("be.visible");
+      cy.contains("필챗 패스 15일 이용권 이용 중").should("be.visible");
+    },
+  );
 
   for (const passDays of [15, 30, null]) {
-    it(`개선된 홈의 더 풀기가 ${passDays ?? "무료"} 이용권 상태에 맞게 이동한다`, () => {
-      cy.viewport(390, 844);
-      cy.intercept("GET", "**/api/subscription/my*", {
-        planName: passDays ? `필챗 패스 ${passDays}일 이용권` : "Free",
-        passDays,
-      }).as("previewMembership");
+    testCheckout(
+      `개선된 홈의 더 풀기가 ${passDays ?? "무료"} 이용권 상태에 맞게 이동한다`,
+      () => {
+        cy.viewport(390, 844);
+        cy.intercept("GET", "**/api/subscription/my*", {
+          planName: passDays ? `필챗 패스 ${passDays}일 이용권` : "Free",
+          passDays,
+        }).as("previewMembership");
 
-      press("풀어보기");
-      for (let index = 0; index < 3; index++) {
-        preview().find('input[value="A"]').check();
-        press("정답 확인");
-        press(index < 2 ? "다음 문제" : "결과 보기");
-      }
-      press("더 풀기");
-      cy.wait("@previewMembership");
-      cy.location("pathname", { timeout: 15000 }).should(
-        "eq",
-        passDays ? "/questionbank/handcrafted" : "/membership",
-      );
-    });
+        press("풀어보기");
+        for (let index = 0; index < 3; index++) {
+          preview().find('input[value="A"]').check();
+          press("정답 확인");
+          press(index < 2 ? "다음 문제" : "결과 보기");
+        }
+        press("더 풀기");
+        cy.wait("@previewMembership");
+        cy.location("pathname", { timeout: 15000 }).should(
+          "eq",
+          passDays ? "/questionbank/handcrafted" : "/membership",
+        );
+      },
+    );
   }
 
   it("320px 홈에서 출석·랜덤 문제·학습 정보를 모두 표시한다", () => {

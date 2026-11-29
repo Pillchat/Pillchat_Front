@@ -3,6 +3,7 @@
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
 import { PUBLIC_ASSETS } from "@/constants/assets";
+import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
 import { FC, useEffect, useState } from "react";
 
 import { SystemField } from "@/components/atoms";
@@ -68,12 +69,14 @@ const MyPage: FC = () => {
         <div className="mt-8 w-full px-6">
           <p className="text-sm text-muted-foreground">정보</p>
           <div className="mt-4 flex flex-col gap-6">
-            <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.membership}
-              title="멤버십 관리"
-              description="전문검수문제 이용권을 확인해요."
-              onClick={() => router.push("/membership")}
-            />
+            {MEMBERSHIP_CHECKOUT_ENABLED && (
+              <SystemField
+                iconSrc={PUBLIC_ASSETS.icons.membership}
+                title="멤버십 관리"
+                description="전문검수문제 이용권을 확인해요."
+                onClick={() => router.push("/membership")}
+              />
+            )}
             <SystemField
               iconSrc={PUBLIC_ASSETS.icons.learningHistoryColored}
               title="전체 학습 기록"
