@@ -17,7 +17,6 @@ describe("학습·마이페이지의 메뉴와 모바일 접근성", () => {
       banks: [],
       subjects: [],
     });
-    cy.intercept("GET", "**/api/subscription/my*", { planName: "무료" });
     cy.intercept("GET", "**/api/auth/oauth/kakao/link*", {
       linked: false,
       canLink: true,
@@ -112,13 +111,8 @@ describe("학습·마이페이지의 메뉴와 모바일 접근성", () => {
     cy.contains("button", "계정 탈퇴").should("be.enabled");
   });
 
-  it("멤버십 선택과 카드 생성 방식을 모바일에서 변경할 수 있다", () => {
+  it("카드 생성 방식을 모바일에서 변경할 수 있다", () => {
     cy.viewport(393, 838);
-    cy.visit("/membership", { onBeforeLoad: prepareStorage });
-    cy.get('input[name="membership-pass"][value="30"]').check();
-    cy.get('output[aria-label="결제 금액"]').should("contain", "3,900");
-    expectNoHorizontalOverflow();
-    cy.screenshot("modern-membership", { capture: "viewport" });
     cy.visit("/flashcards", { onBeforeLoad: prepareStorage });
     cy.contains("a", "카드 추가").click();
     cy.contains("button", "직접 만들기")

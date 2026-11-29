@@ -6,7 +6,6 @@ import HomeEventIcon from "@/components/home/HomeEventIcon";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
-import { readMembership } from "@/lib/client/membership";
 import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
   getPreviewQuestion,
@@ -213,17 +212,10 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     requestAnimationFrame(() => restoreFocus(actionButton.current));
   }
 
-  async function continueLearning() {
+  function continueLearning() {
     if (!progress) return;
-    if (remainingCount) {
-      save({ ...progress, attempt: null });
-      router.push("/questionbank/handcrafted");
-      return;
-    }
-    const membership = await readMembership().catch(() => null);
-    router.push(
-      membership?.passDays ? "/questionbank/handcrafted" : "/membership",
-    );
+    if (remainingCount) save({ ...progress, attempt: null });
+    router.push("/questionbank/handcrafted");
   }
 
   return (

@@ -10,7 +10,6 @@ import {
   UserRound,
 } from "@/components/home/icons";
 import {
-  HiCreditCard,
   HiTrophy,
   HiLink,
   HiMegaphone,
@@ -86,12 +85,6 @@ const MyPage: FC = () => {
         <div className="mt-7">
           <p className={screenUI.sectionLabel}>학습과 계정을 관리해요</p>
           <div className="mt-1">
-            <SystemField
-              icon={<HiCreditCard />}
-              title="멤버십 관리"
-              description="전문검수문제 이용권을 확인해요."
-              onClick={() => router.push("/membership")}
-            />
             <SystemField
               icon={
                 <ChartColumnBig fill="none" className="[&_rect]:fill-current" />

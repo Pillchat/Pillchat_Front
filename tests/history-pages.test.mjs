@@ -145,6 +145,10 @@ test("mypage keeps full-history and account navigation after the menu redesign",
       : t && typeof t === "object"
         ? [t, ...nodes(t.props?.children)]
         : [];
+  assert.equal(
+    nodes(MyPage()).some((n) => n.props?.title === "멤버십 관리"),
+    false,
+  );
   const item = nodes(MyPage()).find((n) => n.props?.title === "전체 학습 기록");
   assert.ok(item);
   item.props.onClick();
