@@ -96,6 +96,7 @@ describe("약점공략 모던 UI와 기능 보존", () => {
 
   it("복습 목록을 간소화하고 과목 선택·상세 현황·출제 범위를 유지한다", () => {
     open();
+    cy.get('header button[aria-label="이전 화면"]').should("not.exist");
     cy.get('section[aria-label="오늘의 복습 목표"] h2').should(
       "have.text",
       "오늘 5문제 복습해요",

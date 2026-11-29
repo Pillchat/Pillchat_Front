@@ -168,6 +168,7 @@ describe("학습 화면 피드백 반영", () => {
       nextCursor: null,
     });
     cy.visit("/questionbank", { onBeforeLoad: prepareStorage });
+    cy.get('header button[aria-label="이전 화면"]').should("not.exist");
     cy.contains("button", "전문검수문제")
       .find('[data-home-icon="book-open"]')
       .should("have.attr", "fill", "currentColor");
@@ -176,6 +177,12 @@ describe("학습 화면 피드백 반영", () => {
     ).should("have.attr", "fill", "currentColor");
     checkHorizontalBounds();
     cy.screenshot("questionbank-unified-icons", { capture: "viewport" });
+    cy.contains("button", "전문검수문제").click();
+    cy.location("pathname").should("eq", "/questionbank/handcrafted");
+    cy.get('header button[aria-label="이전 화면"]').should("be.visible");
+    back();
+    cy.location("pathname").should("eq", "/questionbank");
+    cy.get('header button[aria-label="이전 화면"]').should("not.exist");
   });
 
   it("하루 목표와 과목별 복습 수를 구분하고 선택한 과목만 출제 요청한다", () => {

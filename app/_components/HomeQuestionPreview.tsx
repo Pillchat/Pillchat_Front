@@ -1,11 +1,11 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import HomeEventIcon from "@/components/home/HomeEventIcon";
-import HomeFeatureAction from "@/components/home/HomeFeatureAction";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
+import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
 import { readMembership } from "@/lib/client/membership";
 import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
@@ -23,30 +23,15 @@ import { cn } from "@/lib/utils";
 import { LearningNoticeBoundary } from "@/components/legal/LearningNoticeGate";
 import { homeUI } from "@/components/home/styles";
 
-export default function HomeQuestionPreview({
-  attendance,
-}: {
-  attendance: ReactNode;
-}) {
+export default function HomeQuestionPreview() {
   const userId = useAuthIdentity();
 
-  return (
-    <QuestionPreview
-      key={userId ?? "guest"}
-      userId={userId}
-      attendance={attendance}
-    />
-  );
+  return <QuestionPreview key={userId ?? "guest"} userId={userId} />;
 }
 
-function QuestionPreview({
-  userId,
-  attendance,
-}: {
-  userId: string | null;
-  attendance: ReactNode;
-}) {
+function QuestionPreview({ userId }: { userId: string | null }) {
   const router = useRouter();
+  const { focusProps, restoreFocus } = usePointerAwareFocus();
   // shortcut: Progress is local to this device until preview questions have server catalog IDs.
   const storageKey = userId ? `pillchat:home-preview:v1:${userId}` : null;
   // A display preference survives daily question resets without changing answers.
@@ -162,6 +147,23 @@ function QuestionPreview({
     ? Math.max(0, DAILY_PREVIEW_LIMIT - progress.submitted.length)
     : 0;
   const quizId = `${titleId}-quiz`;
+  const descriptionId = `${titleId}-description`;
+  const isQuestionOpen = expanded && !!question;
+  const isComplete = !!progress && !question && !remainingCount;
+  const title = isComplete ? "오늘의 문제 완료" : "오늘의 문제";
+  const action = !progress
+    ? "준비 중"
+    : attempt
+      ? question
+        ? isQuestionOpen
+          ? "문제 접기"
+          : attempt.answers.length
+            ? "이어서 풀기"
+            : `${DAILY_PREVIEW_LIMIT}문제 풀기`
+        : "더 풀기"
+      : remainingCount
+        ? `${DAILY_PREVIEW_LIMIT}문제 풀기`
+        : "완료";
 
   function focusPrompt() {
     requestAnimationFrame(() => {
@@ -208,9 +210,7 @@ function QuestionPreview({
 
   function closeQuestion() {
     saveExpanded(false);
-    requestAnimationFrame(() =>
-      actionButton.current?.focus({ preventScroll: true }),
-    );
+    requestAnimationFrame(() => restoreFocus(actionButton.current));
   }
 
   async function continueLearning() {
@@ -228,66 +228,70 @@ function QuestionPreview({
 
   return (
     <>
-      {attendance}
       <section aria-label="오늘의 문제" aria-busy={!progress}>
-        <HomeFeatureAction
-          ref={actionButton}
-          icon={<HomeEventIcon kind="quiz" />}
-          title={
-            progress && !question && !remainingCount
-              ? "오늘의 문제를 마쳤어요"
-              : "짧게 풀고 감을 유지해요"
-          }
-          titleId={titleId}
-          description={
-            <>
-              오늘의 문제 ·{" "}
-              <span className="whitespace-nowrap tabular-nums">
-                {attempt && !question ? (
-                  <>
-                    <span className={homeUI.accent}>
-                      {correctCount}/{attempt.questionIds.length}
-                    </span>{" "}
-                    문제 정답
-                  </>
-                ) : attempt ? (
-                  `${attempt.position + 1} / ${attempt.questionIds.length}문제`
-                ) : progress && !remainingCount ? (
-                  `${DAILY_PREVIEW_LIMIT}문제 완료`
-                ) : (
-                  "랜덤 3문제"
-                )}
-              </span>
-            </>
-          }
-          disabled={!progress || (!attempt && !remainingCount)}
-          onClick={
-            attempt
-              ? question
-                ? expanded
-                  ? closeQuestion
-                  : openQuestion
-                : continueLearning
-              : start
-          }
-          aria-controls={question ? quizId : undefined}
-          aria-expanded={question ? expanded : undefined}
-          action={
-            !progress
-              ? "준비 중"
-              : attempt
+        <div className="grid min-h-[88px] grid-cols-[36px_minmax(0,1fr)_88px] items-center gap-3 py-3.5">
+          <span
+            aria-hidden="true"
+            className="flex size-9 items-center justify-center text-brand [&_svg]:size-7"
+          >
+            <HomeEventIcon kind="quiz" />
+          </span>
+          <div className="min-w-0 break-words">
+            <h2
+              id={titleId}
+              className="text-[15px] font-semibold leading-[22px] tracking-[-0.3px] text-foreground"
+            >
+              {title}
+            </h2>
+            <p
+              id={descriptionId}
+              className="mt-1 text-xs tabular-nums leading-[18px] text-muted-foreground"
+            >
+              {attempt && !question ? (
+                <>
+                  <span className={homeUI.accent}>
+                    {correctCount}/{attempt.questionIds.length}
+                  </span>{" "}
+                  문제 정답
+                </>
+              ) : attempt?.answers.length ? (
+                `${attempt.answers.length}/${attempt.questionIds.length}문제 완료`
+              ) : progress && !remainingCount ? (
+                `${DAILY_PREVIEW_LIMIT}문제 완료`
+              ) : (
+                `전문검수 ${DAILY_PREVIEW_LIMIT}문제 · 무료`
+              )}
+            </p>
+          </div>
+          <button
+            {...focusProps}
+            ref={actionButton}
+            type="button"
+            className={cn(
+              "flex min-h-11 w-full items-center justify-center rounded-[8px] px-2 py-2.5 text-[13px] font-semibold leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary enabled:active:brightness-95 disabled:bg-muted disabled:text-muted-foreground",
+              isQuestionOpen || isComplete
+                ? homeUI.secondaryButton
+                : "bg-brand text-brand-foreground",
+              homeUI.pointerAwareFocus,
+            )}
+            aria-label={`${title}, ${action}`}
+            aria-describedby={descriptionId}
+            disabled={!progress || (!attempt && !remainingCount)}
+            onClick={
+              attempt
                 ? question
                   ? expanded
-                    ? "접기"
-                    : attempt.answers.length
-                      ? "이어서"
-                      : "풀어보기"
-                  : "더 풀기"
-                : remainingCount
-                  ? "풀어보기"
-                  : "완료"
-          }
-        />
+                    ? closeQuestion
+                    : openQuestion
+                  : continueLearning
+                : start
+            }
+            aria-controls={question ? quizId : undefined}
+            aria-expanded={question ? expanded : undefined}
+          >
+            {action}
+          </button>
+        </div>
         <div id={quizId}>
           {expanded && progress && attempt && question && userId ? (
             <LearningNoticeBoundary
@@ -422,7 +426,7 @@ function QuestionPreview({
 
                 <Button
                   type="button"
-                  className="mt-3 w-full hover:bg-primary active:bg-primary active:brightness-95"
+                  className="mt-3 h-12 w-full rounded-[10px] bg-brand text-[15px] font-semibold text-brand-foreground hover:bg-brand active:bg-brand active:brightness-95 disabled:bg-muted disabled:text-muted-foreground"
                   disabled={!choiceId}
                   onClick={() => {
                     if (submittedAnswer) {

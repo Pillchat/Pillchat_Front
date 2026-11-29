@@ -5,8 +5,17 @@ import {
 import { mockScreenApis } from "../support/screen-audit";
 
 const preview = () => cy.get('section[aria-label="오늘의 문제"]');
+const entry = () => preview().find('button[aria-label^="오늘의"]');
 
 function press(text: string | RegExp) {
+  if (
+    typeof text === "string" &&
+    ["접기", "3문제 풀기", "이어서", "더 풀기"].includes(text)
+  ) {
+    entry().should("have.attr", "aria-label").and("include", text);
+    entry().scrollIntoView().click();
+    return;
+  }
   preview().contains("button", text).scrollIntoView().click();
 }
 
@@ -28,7 +37,7 @@ function capture(state: string, focused = false) {
       );
     });
   } else {
-    cy.scrollTo("top");
+    cy.scrollTo("top", { ensureScrollable: false });
   }
   cy.screenshot(`home-preview-${state}`, { capture: "viewport" });
 }
@@ -48,12 +57,17 @@ describe("홈 미리보기 문제", () => {
 
   it("홈 진입부터 문제가 보이고 새로고침해도 저장된 순서와 채점 결과를 유지한다", () => {
     cy.viewport(390, 844);
-    capture("home");
     preview().find('input[type="radio"]').should("have.length", 5);
+    capture("home");
     cy.get('section[aria-label="출석 체크"]').then(($attendance) => {
       preview().then(($preview) => {
-        expect($attendance[0].getBoundingClientRect().top).to.be.lessThan(
+        expect($attendance[0].getBoundingClientRect().top).to.be.greaterThan(
           $preview[0].getBoundingClientRect().top,
+        );
+      });
+      cy.contains("button", "기록 보기").then(($record) => {
+        expect($record[0].getBoundingClientRect().top).to.be.greaterThan(
+          $attendance[0].getBoundingClientRect().top,
         );
       });
     });
@@ -70,13 +84,14 @@ describe("홈 미리보기 문제", () => {
       const saved = win.localStorage.getItem(key);
       press("접기");
       preview().find('input[type="radio"]').should("not.exist");
-      preview()
-        .contains("button", "풀어보기")
+      entry()
         .should("have.attr", "aria-expanded", "false")
-        .and("be.focused");
+        .and("be.focused")
+        .and("have.css", "outline-width", "0px");
+      capture("clear-entry");
       cy.then(() => expect(win.localStorage.getItem(key)).to.equal(saved));
     });
-    press("풀어보기");
+    press("3문제 풀기");
     preview().find('input[value="B"]').should("be.checked");
     capture("selected");
     press("정답 확인");
@@ -135,9 +150,8 @@ describe("홈 미리보기 문제", () => {
     const progressKey = "pillchat:home-preview:v1:layout-user";
     let saved: string | null;
     const expectCollapsed = (action = "이어서") => {
-      preview()
-        .contains("button", action)
-        .should("have.attr", "aria-expanded", "false");
+      entry().should("have.attr", "aria-expanded", "false");
+      entry().should("have.attr", "aria-label").and("include", action);
       preview().find('input[type="radio"]').should("not.exist");
     };
 
@@ -149,6 +163,7 @@ describe("홈 미리보기 문제", () => {
     });
     press("접기");
     expectCollapsed();
+    capture("highlight-collapsed");
 
     cy.get('[data-bottom-navigation] a[href="/mypage"]').click();
     cy.location("pathname", { timeout: 15000 }).should("eq", "/mypage");
@@ -186,10 +201,11 @@ describe("홈 미리보기 문제", () => {
     cy.clock().invoke("restore");
     cy.clock(Date.UTC(2026, 10, 20, 15, 0), ["Date"]);
     cy.reload();
-    expectCollapsed("풀어보기");
-    preview().contains("1 / 3").should("be.visible");
+    expectCollapsed("3문제 풀기");
+    preview().contains("전문검수 3문제 · 무료").should("be.visible");
+    preview().contains("h2", "오늘의 문제").should("be.visible");
 
-    press("풀어보기");
+    press("3문제 풀기");
     cy.reload();
     preview()
       .contains("button", "접기")

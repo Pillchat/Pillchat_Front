@@ -316,9 +316,9 @@ export default function HandcraftedSetup({
                           focusScopeAfterChange.current = true;
                           setEditingUnit(true);
                         }}
-                        className="flex min-h-11 min-w-0 max-w-full items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40"
+                        className="flex min-h-11 min-w-0 max-w-full items-center rounded-[8px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40"
                       >
-                        <span className="flex items-center gap-1 rounded-full bg-brandSecondary px-3 py-1.5 text-xs font-semibold leading-5 text-brand dark:bg-brand/15 dark:text-primary-800">
+                        <span className="flex items-center gap-1 rounded-[8px] bg-brandSecondary px-3 py-1.5 text-xs font-semibold leading-5 text-brand dark:bg-brand/15 dark:text-primary-800">
                           {unit?.name ?? allUnitsLabel}
                           <ChevronDown
                             aria-hidden="true"
