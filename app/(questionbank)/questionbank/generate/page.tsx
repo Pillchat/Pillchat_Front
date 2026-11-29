@@ -6,6 +6,7 @@ import { LearningBetaNotice } from "@/components/learning/LearningBetaNotice";
 import { AppShell } from "@/components/molecules/AppShell";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
 import EntryButton from "../_components/EntryButton";
+import { screenUI } from "@/components/ui/screen-styles";
 import { useRouter } from "@/lib/navigation";
 
 export default function GeneratePage() {
@@ -22,18 +23,15 @@ export default function GeneratePage() {
         backHref="/questionbank"
         separator={false}
       />
-      <main className="space-y-6 px-6 pb-8 pt-5">
-        <LearningBetaNotice />
+      <main className={`${screenUI.content} space-y-6`}>
         <div>
-          <h1 className="text-headline-medium">
-            어떤 내용으로 문제를 만들까요?
-          </h1>
-          <p className="mt-2 text-body-medium text-muted-foreground">
+          <h1 className={screenUI.title}>어떤 내용으로 문제를 만들까요?</h1>
+          <p className={screenUI.description}>
             공부할 주제를 정하거나 PDF 학습자료를 올려 주세요.
           </p>
         </div>
-        <div className="space-y-4">
-          <div className="rounded-2xl bg-primary-980 px-4">
+        <div className="space-y-1">
+          <div>
             <EntryButton
               icon={
                 <Sparkles
@@ -46,7 +44,7 @@ export default function GeneratePage() {
               onClick={() => router.push("/questionbank/premium")}
             />
           </div>
-          <div className="rounded-2xl bg-gray-50 px-4">
+          <div>
             <EntryButton
               icon={
                 <FileText
@@ -60,6 +58,7 @@ export default function GeneratePage() {
             />
           </div>
         </div>
+        <LearningBetaNotice />
         <AiContentNotice />
       </main>
     </AppShell>

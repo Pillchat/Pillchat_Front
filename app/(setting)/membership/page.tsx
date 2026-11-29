@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { SolidButton } from "@/components/atoms/SolidButton";
-import { CustomHeader } from "@/components/molecules/CustomHeader";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { getCurrentUserId } from "@/lib/client/auth";
 import { readMembership } from "@/lib/client/membership";
@@ -157,8 +158,8 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-app flex-col bg-white">
-      <CustomHeader title="멤버십 관리" />
+    <div className="learning-brand-palette mx-auto flex min-h-dvh w-full max-w-app flex-col bg-background">
+      <PracticeHeader title="멤버십 관리" separator={false} />
 
       <main className="mx-auto w-full max-w-[35rem] flex-1 px-6 pb-8 pt-4">
         <fieldset disabled={buying} className="min-w-0 space-y-3">
@@ -170,15 +171,15 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
               <label
                 key={pass.days}
                 className={cn(
-                  "flex min-h-20 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary",
-                  isSelected
-                    ? "border-primary bg-primary-980"
-                    : "border-gray-200",
+                  "flex min-h-20 cursor-pointer items-center gap-3 rounded-[10px] px-4 py-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+                  isSelected ? screenUI.selected : "bg-muted/30",
                 )}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-title-large">{pass.name}</span>
-                  <span className="mt-1 block text-body-medium text-muted-foreground">
+                  <span className="block text-[15px] font-semibold leading-6 text-foreground">
+                    {pass.name}
+                  </span>
+                  <span className="mt-1 block text-[13px] leading-5 text-muted-foreground">
                     {pass.days}일 · {won.format(pass.price)}
                   </span>
                 </span>
@@ -197,7 +198,7 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
             );
           })}
         </fieldset>
-        <p className="mt-4 text-body-medium text-muted-foreground">
+        <p className="mt-4 text-xs leading-5 text-muted-foreground">
           1회 결제 · 자동 갱신 없음
         </p>
         {(notice || pendingPurchase !== undefined) && (
@@ -216,8 +217,8 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
           </button>
         )}
         {!!currentPass?.passDays && expiresOn && (
-          <div className="mt-6 space-y-1 border-t border-gray-100 pt-4">
-            <p className="text-title-large">{currentPass.planName} 이용 중</p>
+          <div className="mt-8 space-y-1 py-4">
+            <p className={screenUI.rowTitle}>{currentPass.planName} 이용 중</p>
             <p className="text-body-medium text-muted-foreground">
               {expiresOn}까지 이용 가능
             </p>
@@ -231,9 +232,9 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
         )}
       </main>
 
-      <footer className="sticky bottom-0 border-t border-gray-100 bg-white px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
+      <footer className="sticky bottom-0 bg-background px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
         <div className="mx-auto max-w-[32rem] space-y-3">
-          <div className="flex items-center justify-between gap-3 text-title-large">
+          <div className="flex items-center justify-between gap-3 text-[15px] font-semibold">
             <span>결제 금액</span>
             <output aria-label="결제 금액" className="tabular-nums">
               {selectedPass ? won.format(selectedPass.price) : "—"}
@@ -242,6 +243,7 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
           <SolidButton
             type="button"
             content="구매하기"
+            className={`${screenUI.primary} h-12`}
             loading={buying}
             disabled={!selectedPass || !userId || pendingPurchase !== undefined}
             onClick={() => void purchase()}

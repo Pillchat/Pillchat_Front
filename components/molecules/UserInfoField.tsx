@@ -11,13 +11,15 @@ import {
   profileImgAtom,
 } from "@/store/profile";
 import { Author } from "@/types/question";
+import { ChevronRight } from "lucide-react";
 
 interface Option {
   onIconClick?: () => void;
   author?: Author; // author 정보를 props로 받을 수 있도록 추가
+  modern?: boolean;
 }
 
-export function UserInfoField({ onIconClick, author }: Option) {
+export function UserInfoField({ onIconClick, author, modern = false }: Option) {
   const [nickname] = useAtom(nicknameAtom);
   const [school] = useAtom(schoolAtom);
   const [studentGrade] = useAtom(studentGradeAtom);
@@ -30,6 +32,38 @@ export function UserInfoField({ onIconClick, author }: Option) {
   const displayGrade = author?.grade || studentGrade || "학년정보없음";
   const displayProfileImg = author?.avatarUrl || profileImg;
   const hasGrade = author ? !!author.grade : !!grade;
+
+  if (modern) {
+    return (
+      <button
+        type="button"
+        onClick={onIconClick}
+        aria-label="프로필 편집"
+        className="flex min-h-24 w-full items-center gap-4 py-3 text-left focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        <ProfileImg
+          src={displayProfileImg}
+          className="size-16 rounded-2xl border-0"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 max-w-full break-words text-[20px] font-bold leading-7 tracking-[-0.5px]">
+              {displayNickname}
+            </span>
+            {hasGrade && <GradeBadge muted />}
+          </span>
+          <span className="mt-1 block break-words text-xs leading-5 text-muted-foreground">
+            {[school, studentGrade].filter(Boolean).join(" · ") ||
+              "내 프로필을 설정해요"}
+          </span>
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-[18px] shrink-0 text-muted-foreground"
+        />
+      </button>
+    );
+  }
 
   return (
     <div className="mt-3 flex w-[90%] min-w-0 flex-row items-center gap-3 sm:gap-5">

@@ -2,16 +2,30 @@
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
-import { PUBLIC_ASSETS } from "@/constants/assets";
+import {
+  Bell,
+  BookOpen,
+  ChartColumnBig,
+  FileText,
+  UserRound,
+} from "@/components/home/icons";
+import {
+  HiCreditCard,
+  HiTrophy,
+  HiLink,
+  HiMegaphone,
+  HiLifebuoy,
+  HiShieldCheck,
+  HiArrowRightOnRectangle,
+  HiUserMinus,
+} from "react-icons/hi2";
+import { AppShell } from "@/components/molecules/AppShell";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
 import { FC, useEffect, useState } from "react";
 
 import { SystemField } from "@/components/atoms";
-import {
-  BottomNavbar,
-  MeaninglessHeader,
-  SelectModal,
-  UserInfoField,
-} from "@/components/molecules";
+import { SelectModal, UserInfoField } from "@/components/molecules";
 import { isCurrentUserAdmin } from "@/lib/client/auth";
 import { useRouter } from "@/lib/navigation";
 import { useDelete, useLogout, useMyProfile } from "./_hooks";
@@ -35,73 +49,79 @@ const MyPage: FC = () => {
     setIsAdmin(isCurrentUserAdmin());
   }, [isLoading]);
 
-  if (error) {
-    return (
-      <div className="flex min-h-dvh w-full flex-col items-center justify-center">
-        <div className="mx-4 max-w-md rounded-lg border border-red-200 bg-red-50 p-6">
-          <h2 className="mb-2 text-lg font-semibold text-red-800">오류 발생</h2>
-          <p className="mb-4 text-red-600">{error}</p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="rounded-lg bg-red-600 px-4 py-2 text-white transition-colors hover:bg-red-700"
-          >
-            다시 시도
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-app overflow-y-auto pb-[calc(var(--bottom-nav-height)+1.5rem)]">
-      <div className="flex w-full flex-col items-center">
-        <MeaninglessHeader />
+    <AppShell className="learning-brand-palette">
+      <PracticeHeader
+        title="마이페이지"
+        showBackButton={false}
+        separator={false}
+      />
+      <main className={screenUI.content}>
+        <section aria-label="내 프로필">
+          {error ? (
+            <div role="status" className="py-5">
+              <p className={screenUI.rowTitle}>
+                프로필 정보를 가져오지 못했어요
+              </p>
+              <p className={screenUI.rowDescription}>{error}</p>
+              <button
+                type="button"
+                onClick={onMyProfile}
+                className="mt-2 min-h-11 text-[13px] font-semibold text-brand"
+              >
+                다시 시도
+              </button>
+            </div>
+          ) : isLoading ? (
+            <LoadingIndicator label="프로필 정보를 불러오는 중..." />
+          ) : (
+            <UserInfoField
+              modern
+              onIconClick={() => router.push("/editprofile")}
+            />
+          )}
+          {!isLoading && !error && <ProfileLearningStatus profile={profile} />}
+        </section>
 
-        {isLoading ? (
-          <LoadingIndicator label="프로필 정보를 불러오는 중..." />
-        ) : (
-          <UserInfoField onIconClick={() => router.push("/editprofile")} />
-        )}
-        {!isLoading && <ProfileLearningStatus profile={profile} />}
-
-        <div className="mt-8 w-full px-6">
-          <p className="text-sm text-muted-foreground">정보</p>
-          <div className="mt-4 flex flex-col gap-6">
+        <div className="mt-7">
+          <p className={screenUI.sectionLabel}>학습과 계정을 관리해요</p>
+          <div className="mt-1">
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.membership}
+              icon={<HiCreditCard />}
               title="멤버십 관리"
               description="전문검수문제 이용권을 확인해요."
               onClick={() => router.push("/membership")}
             />
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.learningHistoryColored}
+              icon={
+                <ChartColumnBig fill="none" className="[&_rect]:fill-current" />
+              }
               title="전체 학습 기록"
               description="푼 문제와 정답·오답, 학습 내용을 확인해요."
               onClick={() => router.push("/learning/history")}
             />
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.userUpgrade}
+              icon={<HiTrophy />}
               title="승급 조건"
               description="다음 승급을 위한 조건을 알아보세요."
               onClick={() => router.push("/gradeInfo")}
             />
 
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.bellColored}
+              icon={<Bell />}
               title="알림 설정"
               description="원하는 알림만 받도록 설정해보세요."
               onClick={() => router.push("/bellSetting")}
             />
 
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.userInfo}
+              icon={<UserRound />}
               title="맞춤형 정보 설정"
               description="내가 설정한 항목을 변경할 수 있어요."
               onClick={() => router.push("/onboarding")}
             />
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.userInfo}
+              icon={<HiLink />}
               title="계정 연결"
               description="소셜 계정을 연결하고 로그인 방식을 관리해요."
               onClick={() => router.push("/settings/account")}
@@ -110,23 +130,23 @@ const MyPage: FC = () => {
         </div>
 
         {isAdmin && (
-          <div className="mt-8 w-full px-6">
-            <p className="text-sm text-muted-foreground">관리자</p>
-            <div className="mt-4 flex flex-col gap-6">
+          <div className="mt-7">
+            <p className={screenUI.sectionLabel}>관리자</p>
+            <div className="mt-1">
               <SystemField
-                iconSrc={PUBLIC_ASSETS.icons.notice}
+                icon={<HiMegaphone />}
                 title="공지 작성"
                 description="새로운 소식을 작성하고 홈에 게시해요."
                 onClick={() => router.push("/admin/notices")}
               />
               <SystemField
-                iconSrc={PUBLIC_ASSETS.icons.bellColored}
+                icon={<Bell />}
                 title="푸시 알림 관리"
                 description="푸시 알림 발송 및 이력을 관리할 수 있어요."
                 onClick={() => router.push("/admin")}
               />
               <SystemField
-                iconSrc={PUBLIC_ASSETS.icons.learningHistoryColored}
+                icon={<BookOpen />}
                 title="전문검수문제 · CBT 관리"
                 description="문제를 제작하고 등록할 수 있어요."
                 onClick={() => router.push("/admin/questions")}
@@ -135,32 +155,32 @@ const MyPage: FC = () => {
           </div>
         )}
 
-        <div className="mt-8 w-full px-6">
-          <p className="text-sm text-muted-foreground">문의 및 안내</p>
-          <div className="mt-4 flex flex-col gap-6">
+        <div className="mt-7">
+          <p className={screenUI.sectionLabel}>문의 및 안내</p>
+          <div className="mt-1">
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.headset}
+              icon={<HiLifebuoy />}
               title="고객 센터"
               description="궁금한 점이나 불편한 점을 문의해보세요."
               onClick={() => router.push("/support")}
             />
 
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.notice}
+              icon={<HiMegaphone />}
               title="공지사항"
               description="새로운 소식과 서비스 안내를 확인해요."
               onClick={() => router.push("/notices")}
             />
 
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.privacyPolicy}
+              icon={<HiShieldCheck />}
               title="개인정보 처리방침"
               description="개인정보의 수집과 이용 기준을 확인해요."
               onClick={() => router.push("/legal/privacy")}
             />
 
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.terms}
+              icon={<FileText />}
               title="서비스 이용약관"
               description="서비스 이용에 필요한 내용을 확인해요."
               onClick={() => router.push("/legal/terms")}
@@ -168,25 +188,23 @@ const MyPage: FC = () => {
           </div>
         </div>
 
-        <div className="mt-8 w-full px-6">
-          <div className="flex flex-col gap-6">
+        <div className="mt-7">
+          <div className="flex flex-col">
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.logout}
+              icon={<HiArrowRightOnRectangle />}
               title="로그아웃"
               onClick={() => setOpenModal("logout")}
             />
 
             <SystemField
-              iconSrc={PUBLIC_ASSETS.icons.userRemove}
+              icon={<HiUserMinus />}
               title="계정 탈퇴"
-              textColor="text-border"
+              textColor="text-muted-foreground"
               onClick={() => setOpenModal("withdraw")}
             />
           </div>
         </div>
-      </div>
-
-      <BottomNavbar />
+      </main>
 
       <SelectModal
         isOpen={openModal === "logout"}
@@ -213,7 +231,7 @@ const MyPage: FC = () => {
         checkBox
         checkMessage={"위 내용을 충분히 이해하였으며,\n계정 탈퇴에 동의합니다."}
       />
-    </div>
+    </AppShell>
   );
 };
 

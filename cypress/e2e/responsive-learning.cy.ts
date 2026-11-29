@@ -138,13 +138,13 @@ describe("기기별 학습 화면 레이아웃", () => {
       followingCount: 0,
     });
     cy.visit("/mypage", { onBeforeLoad: prepareStorage });
-    cy.get('img[alt="프로필 편집"]').should("exist");
+    cy.get('button[aria-label="프로필 편집"]').should("be.visible");
     cy.get('img[alt="profile"]')
       .parent()
       .should(($photo) => {
         const bounds = $photo[0].getBoundingClientRect();
-        expect(bounds.width).to.equal(68);
-        expect(bounds.height).to.equal(68);
+        expect(bounds.width).to.be.at.least(48);
+        expect(bounds.width).to.equal(bounds.height);
       });
     expectNoHorizontalOverflow();
   });

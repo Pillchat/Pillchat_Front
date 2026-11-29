@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "@/lib/navigation";
-import { CustomHeader } from "@/components/molecules";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { ApiError } from "@/lib/client/fetch";
@@ -77,20 +78,17 @@ export default function AccountSettingsPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-background">
-      <CustomHeader title="계정 연결" />
+    <div className="learning-brand-palette mx-auto min-h-dvh w-full max-w-app bg-background">
+      <PracticeHeader title="계정 연결" separator={false} />
       <main className="mx-auto flex max-w-lg flex-col gap-6 px-6 py-8">
         <div>
-          <h1 className="text-xl font-semibold">카카오로 간편하게 로그인</h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          <h1 className={screenUI.title}>카카오로 간편하게 로그인</h1>
+          <p className={screenUI.description}>
             현재 로그인한 필챗 계정에 카카오를 연결합니다. 기존 이메일 로그인과
             프로필, 학습 기록은 그대로 유지됩니다.
           </p>
         </div>
-        <section
-          className="rounded-2xl border border-border p-5"
-          aria-busy={loading || busy}
-        >
+        <section className="py-3" aria-busy={loading || busy}>
           <div className="flex items-center justify-between gap-4">
             <h2 className="font-semibold">카카오 계정</h2>
             <span className="text-sm text-muted-foreground" role="status">
@@ -118,7 +116,7 @@ export default function AccountSettingsPage() {
           )}
           {status?.canLink && !status.linked && !needsLogin && (
             <Button
-              className="mt-5 w-full bg-[#FEE500] text-[#191919] hover:bg-[#f2da00]"
+              className="mt-5 min-h-12 w-full rounded-[10px] bg-[#FEE500] text-sm text-[#191919] hover:bg-[#f2da00]"
               disabled={busy || loading}
               onClick={connect}
             >
@@ -137,7 +135,8 @@ export default function AccountSettingsPage() {
           </Button>
         ) : (
           <Button
-            variant="outline"
+            variant="ghost"
+            className="min-h-11 self-start px-0 text-[13px] font-medium text-brand"
             disabled={loading || busy}
             onClick={() => void loadStatus()}
           >
