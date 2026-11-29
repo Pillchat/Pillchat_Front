@@ -1,5 +1,6 @@
 "use client";
-import { ConfusionToggle } from "@/components/learning/ConfusionToggle";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
+import { QuestionContent } from "@/components/learning/QuestionContent";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 
 import { TutorialButton } from "@/components/learning/TutorialButton";
@@ -7,7 +8,7 @@ import { useState } from "react";
 import { useNativeBack } from "@/hooks/useNativeBack";
 import { useWeaknessQuery } from "@/hooks/queries/useWeaknessQuery";
 import { PracticeResult } from "./PracticeResult";
-import { Bookmark, BookmarkCheck, Check, X, CircleHelp } from "lucide-react";
+import { Check, X, CircleHelp } from "lucide-react";
 import { AppShell, PracticeHeader } from "@/components/molecules";
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 import type { LearningSession } from "@/hooks/useLearningSession";
@@ -43,11 +44,6 @@ export default function HandcraftedPractice({
         item.source === s.source &&
         item.questionId === question.sourceQuestionVersionId,
     );
-  const bookmarked =
-    question &&
-    (s.bookmarks[question.sourceQuestionVersionId] ??
-      review?.bookmarked ??
-      false);
   const answer = attempt?.savedAnswers.find(
     (a) => a.attemptQuestionId === question?.attemptQuestionId,
   );
@@ -75,7 +71,6 @@ export default function HandcraftedPractice({
   return (
     <AppShell
       className="learning-brand-palette min-h-dvh bg-background"
-      bottomNavVariant="minimal"
       bottomSpacing={attempt ? "nav" : "cta"}
     >
       {tutorial && <HandcraftedTutorial onClose={() => setTutorial(false)} />}
@@ -143,40 +138,21 @@ export default function HandcraftedPractice({
               <span className="flex min-h-11 items-center text-sm font-semibold text-brand">
                 Q{s.index + 1}
               </span>
-              {attempt.mode !== "REVIEW" && (
-                <div className="ml-auto min-w-0 [&>div]:py-0 [&_input]:accent-brand [&_label]:min-h-11">
-                  <ConfusionToggle
-                    key={`${question.attemptQuestionId}:${answer.finalized}`}
-                    source="HANDCRAFTED"
-                    questionId={question.sourceQuestionVersionId}
-                    disabled={s.disabled}
-                  />
-                </div>
-              )}
-              <button
-                type="button"
-                disabled={s.disabled}
-                onClick={() =>
-                  void s.bookmark(question.attemptQuestionId, !bookmarked)
-                }
-                aria-label={bookmarked ? "북마크 해제" : "북마크"}
-                className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
-              >
-                {bookmarked ? (
-                  <BookmarkCheck className="h-5 w-5 text-brand" />
-                ) : (
-                  <Bookmark className="h-5 w-5" />
-                )}
-              </button>
+              <div className="ml-auto">
+                <QuestionBookmark
+                  source={s.source}
+                  questionId={question.sourceQuestionVersionId}
+                  disabled={s.disabled}
+                  compact
+                />
+              </div>
             </div>
-            {question.referenceContent && (
-              <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">
-                {question.referenceContent}
-              </p>
-            )}
-            <h1 className="mt-4 whitespace-pre-wrap text-lg font-semibold leading-8 md:text-xl">
-              {question.stem}
-            </h1>
+            <div className="mt-4">
+              <QuestionContent
+                stem={question.stem}
+                referenceContent={question.referenceContent}
+              />
+            </div>
             {question.media?.map(
               (m, i) =>
                 (m.url ?? m.downloadUrl) && (
@@ -212,7 +188,7 @@ export default function HandcraftedPractice({
                         selectedChoiceId: choice.choiceId,
                       })
                     }
-                    className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[10px] px-3 py-3 text-left text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${resultClass}`}
+                    className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[10px] px-3 py-3 text-left text-sm font-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${resultClass}`}
                   >
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${grade && correct ? "bg-green-700 text-white" : grade && selected ? "bg-red-700 text-white" : selected ? "bg-brand text-brand-foreground" : "bg-muted text-muted-foreground"}`}
@@ -266,6 +242,7 @@ export default function HandcraftedPractice({
                     source={s.source}
                     questionId={question.sourceQuestionVersionId}
                     disabled={s.disabled}
+                    showBookmark={false}
                   />
                 ) : (
                   review?.dueDate && (

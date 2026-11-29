@@ -1,5 +1,5 @@
 "use client";
-import { ConfusionToggle } from "@/components/learning/ConfusionToggle";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
 
 import { LearningBetaNotice } from "@/components/learning/LearningBetaNotice";
 import { TutorialButton } from "@/components/learning/TutorialButton";
@@ -694,7 +694,7 @@ export default function CbtPractice({
                   key={q.id}
                   className={`${double && width >= 1180 ? "h-full overflow-y-auto" : ""} min-w-0 ${double && width >= 1180 ? "p-1" : "p-3 sm:p-4 lg:p-6"}`}
                 >
-                  <ConfusionToggle
+                  <QuestionBookmark
                     source="CBT"
                     questionId={
                       attempt.currentSectionQuestions.find(

@@ -1,3 +1,4 @@
+import type { SignupConsents } from "@/lib/legal/consents";
 import {
   isSignupGrade,
   isSignupSource,
@@ -8,6 +9,7 @@ import {
 const SIGNUP_DRAFT_SESSION_KEY = "signup_draft";
 
 export type SignupDraft = {
+  consents?: SignupConsents;
   realName: string;
   nickname: string;
   grade: SignupGrade;

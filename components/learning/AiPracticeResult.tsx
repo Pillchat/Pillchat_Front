@@ -6,7 +6,9 @@ import DonutChart from "@/app/(questionbank)/questionbank/_components/DonutChart
 import StatsCard from "@/app/(questionbank)/questionbank/_components/StatsCard";
 import { ReviewExplanation } from "@/app/(questionbank)/questionbank/_components/ReviewPlayerFrame";
 import { useWeaknessQuery } from "@/hooks/queries/useWeaknessQuery";
-import { ConfusionToggle } from "./ConfusionToggle";
+import { useQuestionBookmarks } from "@/hooks/useQuestionBookmarks";
+import { aiAnswerOutcome } from "@/lib/learning/reviewClassification";
+import { QuestionBookmark } from "./QuestionBookmark";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 import type { QuizResultResponse } from "@/types/questionbank";
 
@@ -29,19 +31,24 @@ export default function AiPracticeResult({
     (answer) => !answer.isCorrect,
   ).length;
   const weakness = useWeaknessQuery();
-  const confused = new Set(
-    weakness.data?.questions
-      .filter((q) => q.source === "AI" && q.confused)
-      .map((q) => String(q.questionId)) ?? [],
-  );
-  const confusedCount = result.answers.filter((a) =>
-    confused.has(String(a.questionId)),
+  const bookmarks = useQuestionBookmarks("AI");
+  const bookmarkedCount = result.answers.filter((a) =>
+    bookmarks.data?.has(String(a.questionId)),
+  ).length;
+  const incorrectCount = result.answers.filter(
+    (a) => aiAnswerOutcome(a) === "INCORRECT",
+  ).length;
+  const unansweredCount = result.answers.filter(
+    (a) => aiAnswerOutcome(a) === "UNANSWERED",
   ).length;
   const topics = new Map<string, { total: number; wrong: number }>();
   for (const answer of result.answers) {
     const topic = topics.get(answer.subject) ?? { total: 0, wrong: 0 };
     topic.total++;
-    if (!answer.isCorrect || confused.has(String(answer.questionId)))
+    if (
+      aiAnswerOutcome(answer) !== "CORRECT" ||
+      bookmarks.data?.has(String(answer.questionId))
+    )
       topic.wrong++;
     topics.set(answer.subject, topic);
   }
@@ -57,32 +64,31 @@ export default function AiPracticeResult({
         <div className="flex justify-center">
           <DonutChart percentage={result.scorePercent} />
         </div>
+        <p className="text-sm text-muted-foreground">
+          총 문제 {result.questionCount}개
+        </p>
         <div className="grid grid-cols-3 gap-3">
-          <StatsCard label="총 문제" value={result.questionCount} />
           <StatsCard label="정답" value={result.correctCount} color="green" />
-          <StatsCard
-            label="오답"
-            value={result.questionCount - result.correctCount}
-            color="red"
-          />
+          <StatsCard label="오답" value={incorrectCount} color="red" />
+          <StatsCard label="미응답" value={unansweredCount} />
         </div>
         <StatsCard
-          label="헷갈림 표시"
+          label="북마크"
           value={
-            weakness.isPending
+            bookmarks.isPending
               ? "–"
-              : weakness.isError
+              : bookmarks.isError
                 ? "확인 필요"
-                : confusedCount
+                : bookmarkedCount
           }
         />
-        {weakness.isError && (
+        {bookmarks.isError && (
           <button
             type="button"
-            onClick={() => void weakness.refetch()}
+            onClick={() => void bookmarks.refetch()}
             className="text-sm text-primary"
           >
-            헷갈림 현황 다시 불러오기
+            북마크 현황 다시 불러오기
           </button>
         )}
         <section className="space-y-3">
@@ -151,7 +157,7 @@ export default function AiPracticeResult({
                 </div>
                 {result.type !== "REVIEW" && (
                   <div className="px-4 pb-3">
-                    <ConfusionToggle
+                    <QuestionBookmark
                       source="AI"
                       questionId={String(answer.questionId)}
                     />
@@ -159,6 +165,7 @@ export default function AiPracticeResult({
                 )}
                 <ReviewExplanation
                   correct={answer.isCorrect}
+                  unanswered={aiAnswerOutcome(answer) === "UNANSWERED"}
                   correctAnswer={answer.correctAnswer}
                   explanation={answer.explanation}
                 />

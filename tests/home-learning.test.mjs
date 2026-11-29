@@ -243,12 +243,13 @@ test("empty progress differs from failed or pending reads and never fabricates t
   });
   const html = renderToStaticMarkup(failed.tree);
   assert.ok(
-    html.includes('role="alert"') &&
-      html.includes("최근 학습 기록을 확인하지 못했어요"),
+    html.includes('role="status"') && html.includes("정보를 불러오지 못했어요"),
   );
   assert.ok(!html.includes("추천 문제 풀기"));
   nodes(failed.tree)
-    .find((node) => node.type === "button")
+    .find(
+      (node) => node.props?.["aria-label"] === "이어서 풀 학습 다시 불러오기",
+    )
     .props.onClick();
   assert.equal(retried, true);
 });
@@ -285,7 +286,7 @@ test("recommendation opens handcrafted setup and weekly report keeps all seven d
   assert.ok(unavailable.includes("주간 학습 기록을 준비"));
 });
 
-test("record dialog receives real totals, preserves exact detail and has close and retry actions", () => {
+test("record dialog receives real totals and failed reads replace its row even with cached data", () => {
   const Record = loader(
     {},
     {
@@ -296,7 +297,7 @@ test("record dialog receives real totals, preserves exact detail and has close a
   const record = Record({
     data,
     pending: false,
-    isError: true,
+    isError: false,
     onRetry: () => retries++,
   });
   const children = nodes(record);
@@ -318,16 +319,37 @@ test("record dialog receives real totals, preserves exact detail and has close a
       (node) => node.type === "button" && node.props.children === "확인",
     ),
   );
-  children
-    .find(
-      (node) => node.type === "button" && node.props.children === "다시 시도",
-    )
+  const failed = Record({
+    data,
+    pending: false,
+    isError: true,
+    onRetry: () => retries++,
+  });
+  const failedMarkup = renderToStaticMarkup(failed);
+  assert.match(failedMarkup, /정보를 불러오지 못했어요/);
+  assert.doesNotMatch(failedMarkup, /20문제|기록 보기|aria-haspopup/);
+  nodes(failed)
+    .find((node) => node.props?.["aria-label"] === "학습 기록 다시 불러오기")
     .props.onClick();
   assert.equal(retries, 1);
   const unknown = report(null, { pending: true });
   assert.ok(unknown.includes("불러오는 중"));
   assert.ok(!unknown.includes("0문제"));
   assert.ok(!unknown.includes("NaN"));
+});
+
+test("failed dashboard refresh replaces the old resume instead of offering a stale attempt", () => {
+  let retries = 0;
+  const failed = overview({ data, isError: true, onRetry: () => retries++ });
+  const markup = renderToStaticMarkup(failed.tree);
+  assert.doesNotMatch(markup, /풀던 문제를 마저 풀어요|3\/10문제|20문제/);
+  nodes(failed.tree)
+    .find(
+      (node) => node.props?.["aria-label"] === "이어서 풀 학습 다시 불러오기",
+    )
+    .props.onClick();
+  assert.equal(retries, 1);
+  assert.deepEqual(failed.navigation, []);
 });
 
 test("dashboard query scopes cached data to the current user and uses the real API", async () => {

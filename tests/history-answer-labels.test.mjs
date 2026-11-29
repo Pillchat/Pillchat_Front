@@ -41,7 +41,16 @@ test("history detail uses the same numeric labels in options and its answer summ
       "@/components/ui/button": {
         Button: ({ variant, ...props }) => React.createElement("button", props),
       },
-      "@/components/learning/ConfusionToggle": { ConfusionToggle: () => null },
+      "@/components/learning/QuestionBookmark": {
+        QuestionBookmark: () => null,
+      },
+      "@/hooks/useQuestionBookmarks": {
+        useQuestionBookmarks: () => ({
+          data: new Set([]),
+          isPending: false,
+          isError: false,
+        }),
+      },
       "@/hooks/queries/useLearningHistory": {
         useLearningHistoryDetail: () => ({
           data: {

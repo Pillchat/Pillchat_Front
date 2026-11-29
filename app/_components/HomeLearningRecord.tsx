@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { Content as DialogContent } from "@radix-ui/react-dialog";
-import { ChartColumnBig, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ChartColumnBig } from "@/components/home/icons";
 import HomeFeatureAction from "@/components/home/HomeFeatureAction";
 import {
   Dialog,
@@ -29,15 +30,30 @@ export default function HomeLearningRecord({
   isError,
   onRetry,
 }: Props) {
+  const icon = (
+    <ChartColumnBig fill="none" className="size-7 [&_rect]:fill-current" />
+  );
+  if (isError) {
+    return (
+      <section aria-label="학습 기록" role="status">
+        <HomeFeatureAction
+          title="정보를 불러오지 못했어요"
+          description="오늘 푼 문제"
+          icon={icon}
+          action="다시 시도"
+          aria-label="학습 기록 다시 불러오기"
+          onClick={onRetry}
+        />
+      </section>
+    );
+  }
   const count = data?.solvedCount;
   const detail =
     count != null
       ? undefined
       : pending
         ? "기록을 불러오고 있어요"
-        : isError
-          ? "기록을 확인하지 못했어요"
-          : "학습 기록을 준비하고 있어요";
+        : "학습 기록을 준비하고 있어요";
 
   return (
     <Dialog>
@@ -55,14 +71,7 @@ export default function HomeLearningRecord({
               )}
             </span>
           }
-          icon={
-            <ChartColumnBig
-              aria-hidden="true"
-              fill="none"
-              strokeWidth={1.5}
-              className="size-6 [&_rect]:fill-current"
-            />
-          }
+          icon={icon}
           action="기록 보기"
           aria-label={`${count != null ? `오늘 ${count}문제, ` : ""}학습 기록 자세히 보기`}
           aria-busy={pending}
@@ -108,18 +117,6 @@ export default function HomeLearningRecord({
               isError={isError}
             />
           </div>
-          {isError && (
-            <p role="alert" className="mt-3 text-xs leading-5 text-destructive">
-              최신 기록을 불러오지 못했어요.{" "}
-              <button
-                type="button"
-                onClick={onRetry}
-                className="min-h-11 underline"
-              >
-                다시 시도
-              </button>
-            </p>
-          )}
           <DialogClose asChild>
             <button
               type="button"

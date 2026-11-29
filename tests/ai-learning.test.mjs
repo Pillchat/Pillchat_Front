@@ -15,8 +15,15 @@ const common = {
     SolidButton: ({ content, onClick, disabled }) =>
       React.createElement("button", { onClick, disabled }, content),
   },
-  "@/components/learning/ConfusionToggle": { ConfusionToggle: () => null },
-  "./ConfusionToggle": { ConfusionToggle: () => null },
+  "@/components/learning/QuestionBookmark": { QuestionBookmark: () => null },
+  "@/hooks/useQuestionBookmarks": {
+    useQuestionBookmarks: () => ({
+      data: new Set(["2"]),
+      isPending: false,
+      isError: false,
+    }),
+  },
+  "./QuestionBookmark": { QuestionBookmark: () => null },
   "@/components/learning/WeaknessReviewFeedback": () => null,
   "@/hooks/queries/useWeaknessQuery": {
     useWeaknessQuery: () => ({
@@ -26,7 +33,7 @@ const common = {
     }),
   },
 };
-test("AI results reuse scores, include confusion and weak topics, and separate this-set explanations from all weaknesses", () => {
+test("AI results reuse scores, include bookmarks and weak topics, and separate this-set explanations from all weaknesses", () => {
   const View = loader(
     {},
     common,
@@ -59,10 +66,10 @@ test("AI results reuse scores, include confusion and weak topics, and separate t
   };
   const html = renderToStaticMarkup(React.createElement(View, { result }));
   for (const text of [
-    "총 문제",
+    "미응답",
     "정답",
     "오답",
-    "헷갈림 표시",
+    "북마크",
     "약리학",
     "약제학",
     "/learning/weakness",

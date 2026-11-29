@@ -2,6 +2,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { getQueryClient } from "./getQueryClient";
 import type * as React from "react";
+import { LearningNoticeGate } from "@/components/legal/LearningNoticeGate";
 import { AppRuntime } from "@/components/molecules/AppRuntime";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -10,7 +11,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AppRuntime />
-      {children}
+      <LearningNoticeGate>{children}</LearningNoticeGate>
     </QueryClientProvider>
   );
 }

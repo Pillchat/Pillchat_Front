@@ -1,6 +1,9 @@
 "use client";
 import { useWeaknessQuery } from "@/hooks/queries/useWeaknessQuery";
-import { ConfusionToggle } from "@/components/learning/ConfusionToggle";
+import { useQuestionBookmarks } from "@/hooks/useQuestionBookmarks";
+import { isUnansweredOutcome } from "@/lib/learning/reviewClassification";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
+import { QuestionContent } from "@/components/learning/QuestionContent";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -19,6 +22,7 @@ export function PracticeResult({
   onTutorial: () => void;
 }) {
   const weakness = useWeaknessQuery();
+  const bookmarks = useQuestionBookmarks(s.source);
   const [onlyWrong, setOnlyWrong] = useState(true);
   const [explanationsOpen, setExplanationsOpen] = useState(false);
   const [reviewRequest, setReviewRequest] = useState(0);
@@ -58,13 +62,14 @@ export function PracticeResult({
       {},
     ),
   );
-  const confusedCount = result.questions.filter((item) =>
-    weakness.data?.questions.some(
-      (q) =>
-        q.source === s.source &&
-        q.questionId === item.question.sourceQuestionVersionId &&
-        q.confused,
-    ),
+  const bookmarkedCount = result.questions.filter((item) =>
+    bookmarks.data?.has(item.question.sourceQuestionVersionId),
+  ).length;
+  const incorrectCount = result.questions.filter(
+    (item) => item.grade.outcome === "INCORRECT",
+  ).length;
+  const unansweredCount = result.questions.filter((item) =>
+    isUnansweredOutcome(item.grade.outcome),
   ).length;
   const body = (
     <>
@@ -134,11 +139,13 @@ export function PracticeResult({
           >
             {[
               ["정답", result.counts.correct, "text-green-600"],
-              ["오답", result.counts.incorrect, "text-red-500"],
-              ["미응답", result.counts.unanswered, "text-muted-foreground"],
+              ["오답", incorrectCount, "text-red-500"],
+              ["미응답", unansweredCount, "text-muted-foreground"],
               [
-                "헷갈림",
-                weakness.isPending || weakness.isError ? "–" : confusedCount,
+                "북마크",
+                bookmarks.isPending || bookmarks.isError
+                  ? "–"
+                  : bookmarkedCount,
                 cbt ? "text-primary" : "text-brand",
               ],
             ].map(([label, value, color]) => (
@@ -249,9 +256,20 @@ export function PracticeResult({
                   >
                     {item.question.subjectName}
                   </p>
-                  <h3 className="mt-3 whitespace-pre-wrap font-bold">
-                    {item.question.stem}
-                  </h3>
+                  {cbt ? (
+                    <h3 className="mt-3 whitespace-pre-wrap font-bold">
+                      {item.question.stem}
+                    </h3>
+                  ) : (
+                    <div className="mt-3">
+                      <QuestionContent
+                        stem={item.question.stem}
+                        referenceContent={item.question.referenceContent}
+                        referencePosition="after"
+                        heading="h3"
+                      />
+                    </div>
+                  )}
                   {s.attempt?.mode === "REVIEW" ? (
                     <WeaknessReviewFeedback
                       source={s.source}
@@ -259,20 +277,14 @@ export function PracticeResult({
                       disabled={s.disabled}
                     />
                   ) : (
-                    <ConfusionToggle
+                    <QuestionBookmark
                       source={s.source}
                       questionId={item.question.sourceQuestionVersionId}
                       disabled={s.disabled}
                     />
                   )}
-                  {item.question.referenceContent && (
-                    <p
-                      className={
-                        cbt
-                          ? "mt-3 whitespace-pre-wrap rounded-xl bg-muted p-3"
-                          : "mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground"
-                      }
-                    >
+                  {cbt && item.question.referenceContent && (
+                    <p className="mt-3 whitespace-pre-wrap rounded-xl bg-muted p-3">
                       {item.question.referenceContent}
                     </p>
                   )}
@@ -343,7 +355,6 @@ export function PracticeResult({
   ) : (
     <AppShell
       className="learning-brand-palette bg-background"
-      bottomNavVariant="minimal"
     >
       <PracticeHeader
         separator={false}

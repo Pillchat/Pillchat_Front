@@ -1,0 +1,10 @@
+{
+  "asset": "/Users/jingeonhui/Documents/Pillchat/Yakchat_Front/public/illustrations/learning-companion.webp",
+  "original": "/Users/jingeonhui/Documents/Pillchat/Yakchat_Front/public/illustrations/learning-companion.png",
+  "mode": "built-in image_gen",
+  "transparent_background": true,
+  "postprocessing": "Lossless WebP encoding only; dimensions and RGBA pixels preserved.",
+  "reference": "https://nexters.co.kr/project",
+  "reference_project": "Loopy — short copy, a single editorial illustration and a numeric summary; original artwork created for Pillchat.",
+  "prompt": "Create one original small editorial illustration asset for Pillchat, a modern Korean pharmacy learning app. A young adult learner sits comfortably beside two oversized books, holding an open book and reading. Warm, composed, focused attitude; not celebrating an achievement. Flat 2D vector-like editorial illustration with clean filled organic geometric shapes, minimal face details, no outlines, no gradients, no cast shadow, no background panel. Palette: coral #ED4935 on the book and a small garment detail, pale peach, warm cream, charcoal/navy hair and trousers. Simple sophisticated proportions and silhouette, not a chibi mascot or emoji. Single compact square composition centered with modest transparent padding, designed to remain clearly recognizable at 100 CSS pixels. The figure and books together fill about 85 percent of the canvas. Genuine transparent background. No lettering, no numerals, no logo, no chart, no UI, no confetti, no trophies. The text and real learning counts will be placed separately in the interface."
+}

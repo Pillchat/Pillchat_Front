@@ -18,7 +18,6 @@ const bottomSpacingClass: Record<BottomSpacing, string> = {
 interface AppShellProps {
   children: ReactNode;
   bottomNav?: boolean;
-  bottomNavVariant?: "default" | "minimal";
   bottomSpacing?: BottomSpacing;
   className?: string;
 }
@@ -26,7 +25,6 @@ interface AppShellProps {
 export function AppShell({
   children,
   bottomNav = true,
-  bottomNavVariant = "default",
   bottomSpacing = "nav",
   className,
 }: AppShellProps) {
@@ -39,7 +37,7 @@ export function AppShell({
       )}
     >
       {children}
-      {bottomNav && <BottomNavbar variant={bottomNavVariant} />}
+      {bottomNav && <BottomNavbar />}
     </div>
   );
 }

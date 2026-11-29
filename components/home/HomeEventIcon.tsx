@@ -1,4 +1,4 @@
-import { CalendarCheck, CircleHelp } from "lucide-react";
+import { CalendarCheck, CircleHelp } from "./icons";
 
 // Match the bottom navigation's single-color fill and 1.5px stroke.
 export default function HomeEventIcon({

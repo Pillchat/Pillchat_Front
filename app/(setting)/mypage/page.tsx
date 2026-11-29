@@ -69,7 +69,7 @@ const MyPage: FC = () => {
           <p className="text-sm text-muted-foreground">정보</p>
           <div className="mt-4 flex flex-col gap-6">
             <SystemField
-              iconSrc={PUBLIC_ASSETS.illustrations.couponTicket}
+              iconSrc={PUBLIC_ASSETS.icons.membership}
               title="멤버십 관리"
               description="전문검수문제 이용권을 확인해요."
               onClick={() => router.push("/membership")}

@@ -113,6 +113,12 @@ function generationView(path, fetchAPI, fetch) {
       "@/lib/navigation": {
         useRouter: () => ({ push: (href) => navigation.push(href) }),
       },
+      "@/components/legal/useUploadConfirmation": {
+        useUploadConfirmation: () => ({
+          check: async () => true,
+          dialog: null,
+        }),
+      },
       "@/lib/client/fetch": { fetchAPI, getToken: () => "test-token" },
       "@/lib/client/startQuiz": {
         startQuiz: async (body) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Play, Zap } from "lucide-react";
+import { BookOpen, Play, Zap } from "@/components/home/icons";
 import type { ReactNode } from "react";
 import HomeResumeLearning from "@/components/home/HomeResumeLearning";
 import HomeFeatureAction from "@/components/home/HomeFeatureAction";
@@ -39,22 +39,24 @@ export default function HomeLearningOverview({
         onRetry={onRetry}
       />
 
-      {isError && (
-        <p role="alert" className="mt-2 text-body-medium text-destructive">
-          학습 현황을 불러오지 못했어요.
-          <button type="button" className="ml-2 underline" onClick={onRetry}>
-            다시 시도
-          </button>
-        </p>
-      )}
-
       <section aria-labelledby="continue-learning-title" aria-busy={pending}>
         <h2 id="continue-learning-title" className="sr-only">
           {data && !latest && !pending && !isError
             ? "추천 문제 풀기"
             : "이어서 풀기"}
         </h2>
-        {latest ? (
+        {isError ? (
+          <div role="status">
+            <HomeFeatureAction
+              title="정보를 불러오지 못했어요"
+              description="이어서 풀 학습"
+              icon={<Play className="size-7" />}
+              action="다시 시도"
+              aria-label="이어서 풀 학습 다시 불러오기"
+              onClick={onRetry}
+            />
+          </div>
+        ) : latest ? (
           <HomeResumeLearning
             attempt={latest}
             onClick={() => router.push(dashboardAttemptHref(latest))}
@@ -91,12 +93,10 @@ export default function HomeLearningOverview({
               <span role="status">
                 {pending
                   ? "최근 학습 기록을 불러오는 중이에요."
-                  : isError
-                    ? "최근 학습 기록을 확인하지 못했어요."
-                    : "최근 학습 기록을 불러오는 중이에요."}
+                  : "최근 학습 기록을 불러오는 중이에요."}
               </span>
             }
-            action={isError ? "확인 필요" : "준비 중"}
+            action="준비 중"
             disabled
           />
         )}
@@ -104,11 +104,11 @@ export default function HomeLearningOverview({
 
       {dailyActions}
 
-      <section className="mt-6" aria-label="학습 바로가기">
+      <section className="mt-7" aria-label="학습 바로가기">
         <p className="text-sm font-normal leading-[22px] text-muted-foreground">
           필요한 학습을 골라보세요
         </p>
-        <div className="mt-2 grid grid-cols-2 gap-6">
+        <div className="mt-2 grid grid-cols-2 gap-5">
           <HomeShortcut
             icon={<BookOpen aria-hidden="true" />}
             title="전문검수문제"
@@ -118,7 +118,7 @@ export default function HomeLearningOverview({
           <HomeShortcut
             icon={<Zap aria-hidden="true" />}
             title="약점공략"
-            description="오답·‘헷갈려요’ 문제 복습"
+            description="북마크·오답·미응답 복습"
             onClick={() => router.push("/learning/weakness")}
           />
         </div>

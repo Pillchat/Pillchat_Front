@@ -32,8 +32,14 @@ const rules = [
     label: "북마크한 문제",
     destination: "약점공략",
     description:
-      "정답 후 북마크하면 다음 날 복습해요. 진행 중인 일정은 그대로 유지해요.",
+      "다시 보고 싶은 문제를 저장해요. 정답 여부와 별개로 표시할 수 있어요.",
     icon: Bookmark,
+  },
+  {
+    label: "미응답 문제",
+    destination: "약점공략",
+    description: "답안을 제출하지 않았거나 정답을 바로 확인한 문제예요.",
+    icon: FileQuestion,
   },
   {
     label: "복습 완료",
@@ -59,7 +65,7 @@ export default async function Page({
       <main className="px-6 pb-8 pt-6">
         <h1 className="text-headline-medium">학습 분류 기준</h1>
         <p className="mt-2 text-body-medium text-muted-foreground">
-          풀이 결과와 북마크에 따라 복습 일정이 정해져요.
+          북마크·오답·미응답 문제를 복습 대상으로 구분해요.
         </p>
         <ol className="mt-6 space-y-3">
           {rules.map(({ label, destination, description, icon: Icon }) => (

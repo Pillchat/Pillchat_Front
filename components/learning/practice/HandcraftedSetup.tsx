@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight } from "lucide-react";
 import {
   useHandcraftedSubjectsQuery,
@@ -9,7 +9,13 @@ import {
 import Link from "next/link";
 import type { LearningSession } from "@/hooks/useLearningSession";
 import { handcraftedSubjects } from "@/lib/learning/handcraftedSubjects";
+import {
+  handcraftedTopicFilter,
+  handcraftedUnits,
+  normalizeTopicIds,
+} from "@/lib/learning/handcraftedScope";
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
+import { HANDCRAFTED_REVIEW_NOTICE } from "@/lib/legal/policy";
 
 export default function HandcraftedSetup({
   session: s,
@@ -21,7 +27,27 @@ export default function HandcraftedSetup({
       ? new URLSearchParams()
       : new URLSearchParams(window.location.search);
   const [subjectId, setSubjectId] = useState(initial.get("subject") ?? "");
-  const [topicId, setTopicId] = useState(initial.get("topic") ?? "");
+  const restoredTopics = initial.getAll("topics");
+  const legacyTopic = initial.get("topic");
+  const [unitId, setUnitId] = useState<string | null>(
+    initial.has("unit")
+      ? initial.get("unit")
+      : legacyTopic || restoredTopics.length
+        ? ""
+        : null,
+  );
+  const [topicIds, setTopicIds] = useState<string[] | null>(
+    initial.get("scope") === "all"
+      ? null
+      : restoredTopics.length
+        ? restoredTopics
+        : legacyTopic
+          ? [legacyTopic]
+          : [],
+  );
+  const [editingUnit, setEditingUnit] = useState(false);
+  const scopeOptionsRef = useRef<HTMLDivElement>(null);
+  const focusScopeAfterChange = useRef(false);
   const [count, setCount] = useState<number | "all">(
     Math.min(30, Math.max(1, Number(initial.get("count")) || 3)),
   );
@@ -34,14 +60,91 @@ export default function HandcraftedSetup({
       (item) => item.optionId === subjectId && item.availableCount > 0,
     ) ?? options.find((item) => item.availableCount > 0);
   const subject = selected?.learningSubject;
-  const topic = subject?.topics.find((item) => item.topicId === topicId);
-  const availability = useHandcraftedAvailabilityQuery(
-    subject?.subjectId,
-    topic?.topicId,
+  const units = handcraftedUnits(subject);
+  const unit = units.find((item) => item.unitId === unitId);
+  const unitChosen =
+    selected?.optionId === subjectId && (unitId === "" || !!unit);
+  const topics = (subject?.topics ?? []).filter(
+    (topic) => !unit || unit.topicIds.includes(topic.topicId),
   );
+  const selectedIds =
+    topicIds === null ? topics.map((topic) => topic.topicId) : topicIds;
+  const validSelection =
+    topicIds === null
+      ? unitId === ""
+      : topicIds.every((id) => topics.some((topic) => topic.topicId === id));
+  const scopeReady =
+    unitChosen &&
+    !editingUnit &&
+    validSelection &&
+    (topicIds === null || selectedIds.length > 0);
+  const filter =
+    subject && scopeReady
+      ? handcraftedTopicFilter(
+          subject,
+          topicIds,
+          s.catalog?.capabilities?.handcraftedMultiTopic === true,
+        )
+      : null;
+  const unsupportedMultiple = scopeReady && !filter;
+  const allSelected =
+    topicIds === null ||
+    (topics.length > 0 &&
+      topics.every((topic) => selectedIds.includes(topic.topicId)));
+  const allUnitsLabel = units.length ? "전체 단원" : "전체 범위";
+  const availability = useHandcraftedAvailabilityQuery(
+    scopeReady && filter ? subject?.subjectId : undefined,
+    filter ?? undefined,
+  );
+  useEffect(() => {
+    if (selected && selected.optionId !== subjectId) {
+      setSubjectId(selected.optionId);
+      setUnitId(null);
+      setTopicIds([]);
+      setEditingUnit(false);
+    }
+  }, [selected, subjectId]);
+  useEffect(() => {
+    if (!focusScopeAfterChange.current || !scopeOptionsRef.current) return;
+    const target =
+      scopeOptionsRef.current.querySelector<HTMLButtonElement>(
+        'button[aria-pressed="true"]:not(:disabled)',
+      ) ??
+      scopeOptionsRef.current.querySelector<HTMLButtonElement>(
+        "button:not(:disabled)",
+      );
+    target?.focus({ preventScroll: true });
+    focusScopeAfterChange.current = false;
+  }, [unitChosen, editingUnit, unitId, subjectId]);
+  function resetScope() {
+    focusScopeAfterChange.current = true;
+    setUnitId(null);
+    setTopicIds([]);
+    setEditingUnit(false);
+  }
+  function chooseUnit(nextUnitId: string) {
+    focusScopeAfterChange.current = true;
+    if (unitId !== nextUnitId) setTopicIds([]);
+    setUnitId(nextUnitId);
+    setEditingUnit(false);
+  }
+  function toggleTopic(id: string) {
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setTopicIds(normalizeTopicIds([...next]));
+  }
   const available = availability.data?.newCount ?? 0;
-  const questionCount = count === "all" ? Math.min(30, available) : count;
-  const shortage = questionCount > available;
+  const maxQuestionCount = Math.min(30, available);
+  const questionCount =
+    count === "all" ? maxQuestionCount : Math.min(count, maxQuestionCount);
+  // Retain a valid count restored from a previous session, and show each count only once.
+  const countOptions =
+    maxQuestionCount > 0
+      ? [...new Set([3, 5, 10, 20, 30, questionCount, maxQuestionCount])]
+          .filter((value) => value > 0 && value <= maxQuestionCount)
+          .sort((a, b) => a - b)
+      : [];
   const groups = options.reduce<Record<string, typeof options>>(
     (result, item) => {
       (result[item.categoryName || "과목"] ??= []).push(item);
@@ -51,12 +154,13 @@ export default function HandcraftedSetup({
   );
   const canStart =
     !s.disabled &&
+    scopeReady &&
+    !!filter &&
     !subjectsQuery.isError &&
     !availability.isPending &&
     !availability.isError &&
     !!subject &&
     questionCount >= 1 &&
-    !shortage &&
     available > 0;
   return (
     <main className="px-6 pb-7 pt-5 md:px-10 md:pt-7">
@@ -74,15 +178,19 @@ export default function HandcraftedSetup({
           if (canStart && subject) {
             const url = new URL(window.location.href);
             url.searchParams.set("subject", selected?.optionId ?? "");
-            url.searchParams.set("topic", topic?.topicId ?? "");
+            url.searchParams.delete("topic");
+            url.searchParams.delete("topics");
+            url.searchParams.delete("scope");
+            url.searchParams.set("unit", unitId ?? "");
+            if (topicIds === null) url.searchParams.set("scope", "all");
+            else
+              normalizeTopicIds(topicIds).forEach((id) =>
+                url.searchParams.append("topics", id),
+              );
             url.searchParams.set("count", String(questionCount));
             window.history.replaceState(null, "", url);
             void s
-              .startHandcrafted(
-                subject.subjectId,
-                topic?.topicId ?? "",
-                questionCount,
-              )
+              .startHandcrafted(subject.subjectId, topicIds, questionCount)
               .then((started) => {
                 if (!started) void availability.refetch();
               });
@@ -165,7 +273,7 @@ export default function HandcraftedSetup({
                       );
                       if (!option || option.availableCount <= 0) return;
                       setSubjectId(option.optionId);
-                      setTopicId("");
+                      resetScope();
                     }}
                   >
                     <option value="" disabled>
@@ -189,73 +297,166 @@ export default function HandcraftedSetup({
                   </select>
                 </div>
               </div>
-              <fieldset disabled={s.disabled || !subject}>
-                <legend className="text-[13px] font-medium text-muted-foreground">
-                  학습 범위
-                </legend>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {[
-                    { topicId: "", name: "전체" },
-                    ...(subject?.topics ?? []),
-                  ].map((item) => (
-                    <button
-                      type="button"
-                      key={item.topicId}
-                      aria-pressed={(topic?.topicId ?? "") === item.topicId}
-                      onClick={() => setTopicId(item.topicId)}
-                      className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${(topic?.topicId ?? "") === item.topicId ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
-                    >
-                      {item.name}
-                    </button>
-                  ))}
+              <section aria-labelledby="handcrafted-scope-label">
+                <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span
+                    id="handcrafted-scope-label"
+                    className="text-[13px] font-medium text-muted-foreground"
+                  >
+                    학습 범위
+                  </span>
+                  {unitChosen && !editingUnit && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={`단원 변경, 선택한 범위 ${unit?.name ?? allUnitsLabel}`}
+                        aria-controls="handcrafted-scope-options"
+                        disabled={s.disabled}
+                        onClick={() => {
+                          focusScopeAfterChange.current = true;
+                          setEditingUnit(true);
+                        }}
+                        className="flex min-h-11 min-w-0 max-w-full items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40"
+                      >
+                        <span className="flex items-center gap-1 rounded-full bg-brandSecondary px-3 py-1.5 text-xs font-semibold leading-5 text-brand dark:bg-brand/15 dark:text-primary-800">
+                          {unit?.name ?? allUnitsLabel}
+                          <ChevronDown
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0"
+                          />
+                        </span>
+                      </button>
+                      <span
+                        id="handcrafted-scope-hint"
+                        className="ml-auto text-xs text-muted-foreground"
+                      >
+                        여러 개 선택
+                      </span>
+                    </>
+                  )}
                 </div>
-              </fieldset>
-              <fieldset disabled={s.disabled || !subject}>
-                <legend className="text-[13px] font-medium text-muted-foreground">
-                  몇 문제를 풀까요?
-                </legend>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {([3, 5, 10, 20, 30, "all"] as const).map((value) => (
-                    <button
-                      type="button"
-                      key={value}
-                      aria-pressed={count === value}
-                      disabled={
-                        availability.isPending ||
-                        availability.isError ||
-                        (value === "all" ? available < 1 : value > available)
-                      }
-                      onClick={() => {
-                        if (
-                          !availability.isPending &&
-                          !availability.isError &&
-                          (value === "all" ? available > 0 : value <= available)
-                        )
-                          setCount(value);
-                      }}
-                      className={`h-11 rounded-lg text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${count === value ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
-                    >
-                      {value === "all"
-                        ? available > 30
-                          ? "최대 30문제"
-                          : "전체"
-                        : `${value}문제`}
-                    </button>
-                  ))}
+                <div
+                  id="handcrafted-scope-options"
+                  ref={scopeOptionsRef}
+                  role="group"
+                  aria-label={
+                    unitChosen && !editingUnit
+                      ? units.length
+                        ? "세부주제 선택"
+                        : "주제 선택"
+                      : "단원 선택"
+                  }
+                  aria-describedby={
+                    unitChosen && !editingUnit
+                      ? "handcrafted-scope-hint"
+                      : undefined
+                  }
+                  className="mt-1 flex flex-wrap gap-1.5"
+                >
+                  {unitChosen && !editingUnit ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-pressed={allSelected}
+                        disabled={s.disabled || !subject}
+                        onClick={() =>
+                          setTopicIds(
+                            allSelected ? [] : unit ? unit.topicIds : null,
+                          )
+                        }
+                        className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${allSelected ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
+                      >
+                        전체
+                      </button>
+                      {topics.map((topic) => (
+                        <button
+                          type="button"
+                          key={topic.topicId}
+                          aria-pressed={selectedIds.includes(topic.topicId)}
+                          disabled={s.disabled || topic.availableCount === 0}
+                          onClick={() => toggleTopic(topic.topicId)}
+                          className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${selectedIds.includes(topic.topicId) ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
+                        >
+                          {topic.name}
+                        </button>
+                      ))}
+                    </>
+                  ) : (
+                    [{ unitId: "", name: allUnitsLabel }, ...units].map(
+                      (item) => (
+                        <button
+                          type="button"
+                          key={item.unitId}
+                          aria-pressed={unitChosen && unitId === item.unitId}
+                          disabled={s.disabled || !subject}
+                          onClick={() => chooseUnit(item.unitId)}
+                          className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${unitChosen && unitId === item.unitId ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
+                        >
+                          {item.name}
+                        </button>
+                      ),
+                    )
+                  )}
                 </div>
-                {subject && availability.isPending && (
+                {unsupportedMultiple && (
                   <p
                     role="status"
-                    className="mt-2 text-xs text-muted-foreground"
+                    className="mt-2 text-xs leading-5 text-muted-foreground"
                   >
-                    남은 문제 수를 확인하는 중...
+                    여러 주제를 함께 푸는 기능은 준비 중이에요. 지금은 한 주제씩
+                    선택해주세요.
                   </p>
                 )}
-              </fieldset>
+              </section>
+              {scopeReady &&
+                !unsupportedMultiple &&
+                (availability.isPending || available > 0) && (
+                  <fieldset disabled={s.disabled || !subject}>
+                    <legend className="text-[13px] font-medium text-muted-foreground">
+                      몇 문제를 풀까요?
+                    </legend>
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {countOptions.map((value) => (
+                        <button
+                          type="button"
+                          key={value}
+                          aria-pressed={questionCount === value}
+                          disabled={
+                            availability.isPending || availability.isError
+                          }
+                          onClick={() => {
+                            if (
+                              !availability.isPending &&
+                              !availability.isError
+                            )
+                              setCount(
+                                value === maxQuestionCount ? "all" : value,
+                              );
+                          }}
+                          className={`min-h-11 rounded-lg px-2 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${questionCount === value ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
+                        >
+                          {value === maxQuestionCount
+                            ? available > 30
+                              ? "최대 30문제"
+                              : "전체"
+                            : `${value}문제`}
+                        </button>
+                      ))}
+                    </div>
+                    {subject && availability.isPending && (
+                      <p
+                        role="status"
+                        className="mt-2 text-xs text-muted-foreground"
+                      >
+                        남은 문제 수를 확인하는 중...
+                      </p>
+                    )}
+                  </fieldset>
+                )}
             </>
           )}
         </section>
-        {availability.isError && (
+        {scopeReady && !unsupportedMultiple && availability.isError && (
           <p role="alert" className="mt-4 text-sm text-destructive">
             문제 현황을 불러오지 못했어요.{" "}
             <button
@@ -267,7 +468,7 @@ export default function HandcraftedSetup({
             </button>
           </p>
         )}
-        {availability.data && (
+        {scopeReady && !unsupportedMultiple && availability.data && (
           <section
             aria-label="출제 전 문제 현황"
             className="mt-3 text-[13px] leading-5"
@@ -277,12 +478,8 @@ export default function HandcraftedSetup({
             </p>
             {available === 0 ? (
               <p className="mt-2">선택한 범위의 새 문제를 모두 풀었어요.</p>
-            ) : shortage ? (
-              <p className="mt-2">
-                요청한 {questionCount}문제보다 남은 문제가 적어요.
-              </p>
             ) : null}
-            {(shortage || available === 0) && (
+            {available === 0 && (
               <div className="mt-2 flex flex-wrap gap-4">
                 {availability.data.weaknessCount > 0 && (
                   <Link
@@ -296,8 +493,7 @@ export default function HandcraftedSetup({
                   type="button"
                   className="min-h-11 underline"
                   onClick={() => {
-                    setTopicId("");
-                    setSubjectId("");
+                    resetScope();
                   }}
                 >
                   조건 다시 선택
@@ -314,9 +510,11 @@ export default function HandcraftedSetup({
           >
             {s.busy
               ? "문제를 준비하는 중..."
-              : shortage && available > 0
-                ? "문항 수를 다시 선택해주세요"
-                : "새 문제 풀기"}
+              : !scopeReady
+                ? "학습 범위를 골라주세요"
+                : unsupportedMultiple
+                  ? "주제를 한 개 선택해주세요"
+                  : "새 문제 풀기"}
           </button>
         </div>
       </form>
@@ -352,13 +550,16 @@ export default function HandcraftedSetup({
         </summary>
         <p>
           새 문제는 한 번도 풀지 않은 문제만 출제돼요. 이미 푼 문제와 진행 중인
-          문제는 제외되고, 틀린 문제는 약점공략에 쌓여요.
+          문제는 제외되고, 북마크·오답·미응답 문제는 약점공략에서 복습해요.
         </p>
         <p id="handcrafted-subject-help" className="mt-2">
           0문항인 과목은 아직 준비 중이에요. 관리자가 문제를 등록하면 선택할 수
           있어요.
         </p>
       </details>
+      <p className="mt-5 border-t border-gray-100 pt-4 text-xs leading-5 text-muted-foreground">
+        {HANDCRAFTED_REVIEW_NOTICE}
+      </p>
     </main>
   );
 }

@@ -1,0 +1,52 @@
+{
+  "reviewed_on": "2026-11-27",
+  "branch": "codex/home-ui-improvements",
+  "base": "home-single-resume.html",
+  "preview": "home-gentle-refinement.html",
+  "critique": [
+    "모든 기능을 동일한 아이콘 목록 행으로 통일하면 핵심 행동과 보조 현황의 우선순위가 사라진다.",
+    "통일해야 하는 것은 제목·설명 크기, 아이콘 그림체, 정렬 규칙이며 모든 컴포넌트의 구조가 아니다.",
+    "사용자가 선호한 출석·오늘의 문제 2열 구성은 보존하고 필요한 범위만 개선한다."
+  ],
+  "references": [
+    {
+      "service": "플랜핏",
+      "url": "https://wwit.design/2023/07/24/planfit/",
+      "screen": "https://wwit.design/images/posts/planfit/02_home/planfit_home_01.webp",
+      "observed": "운동 내용, 큰 시작 행동, 보조 기능에 서로 다른 크기와 배치를 사용한다.",
+      "applied": "이어서 풀기는 제목 한 번과 진행 수, 코랄 재생 아이콘으로 바로 시작하는 행동을 강조한다.",
+      "verification": "아카이브 화면 이미지 직접 확인. 현재 운영 앱의 최신 화면이라는 주장은 하지 않는다."
+    },
+    {
+      "service": "네이버페이",
+      "url": "https://wwit.design/2025/02/15/npay/",
+      "screen": "https://wwit.design/images/posts/npay/02_asset/01_home/npay_asset_01.webp",
+      "observed": "자산 요약, 작은 부가 안내, 가로 바로가기, 수치 목록의 크기와 정보 밀도가 다르다.",
+      "applied": "국시 D-Day는 주요 수치로 남기고 오늘 기록은 그 아래 작은 인라인 요약으로 정리한다. 출석·오늘의 문제는 가로 2열을 복원한다.",
+      "verification": "아카이브 화면 이미지 직접 확인. 배경 카드·테두리·그림자는 가져오지 않는다."
+    },
+    {
+      "service": "토스",
+      "url": "https://static.toss.im/slash24/QR/slash24-29.pdf",
+      "page": 3,
+      "verification": "공식 발표자료의 홈 화면 설명 확인. 이미지 자산을 복제하지 않는다."
+    }
+  ],
+  "preserved": [
+    "국시 및 D-Day 편집",
+    "오늘 학습 요약",
+    "상세 기록 팝업 및 7일 수치",
+    "학습 재개 및 빈 상태 추천",
+    "출석",
+    "랜덤 3문제",
+    "학습 바로가기",
+    "공지",
+    "알림",
+    "바텀 내비게이션"
+  ],
+  "validation": {
+    "browser_used": false,
+    "visual_render_verified": false,
+    "committed": false
+  }
+}

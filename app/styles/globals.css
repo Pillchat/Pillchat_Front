@@ -193,9 +193,10 @@ input.password-with-toggle::-ms-reveal {
   }
 }
 
-/* Home accents retain the brand hue/lightness with slightly lower saturation. */
+/* Improved screens and shared navigation use slightly softer brand accents. */
 .home-brand-palette,
-.learning-brand-palette {
+.learning-brand-palette,
+.bottom-nav-brand-palette {
   --brand: 6 88% 59%;
   --brand-secondary: 6 88% 98%;
   --primary-800: 6 88% 80%;

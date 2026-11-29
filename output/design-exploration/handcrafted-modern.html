@@ -1,0 +1,1141 @@
+<div id="pillchat-handcrafted-preview" aria-label="전문검수문제 개선안">
+  <div class="viz-controls" style="margin-bottom: 16px">
+    <label class="form-label"
+      >화면 상태
+      <select id="hc-scene" class="form-select">
+        <option value="setup">문제 선택</option>
+        <option value="practice">문제 풀이</option>
+        <option value="graded">채점 · 해설</option>
+        <option value="result">학습 결과</option>
+        <option value="empty">남은 문제 없음</option>
+        <option value="loading">불러오는 중</option>
+        <option value="error">불러오기 오류</option>
+      </select>
+    </label>
+    <span class="text-small text-muted">가상 데이터</span>
+  </div>
+  <style>
+    @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css");
+    #pillchat-handcrafted-preview .hc-app {
+      --hc-paper: light-dark(hsl(0 0% 100%), hsl(0 0% 3.9%));
+      --hc-ink: light-dark(hsl(0 0% 7%), hsl(0 0% 98%));
+      --hc-sub: light-dark(hsl(8 5% 35%), hsl(0 0% 63.9%));
+      --hc-brand: light-dark(hsl(6 88% 59%), hsl(6 88% 59%));
+      --hc-brand-text: light-dark(hsl(6 88% 59%), hsl(6 88% 80%));
+      --hc-on-brand: light-dark(hsl(0 0% 100%), hsl(0 0% 100%));
+      --hc-tint: light-dark(hsl(6 88% 98%), hsl(6 88% 59% / 0.15));
+      --hc-neutral: light-dark(hsl(0 0% 96.1%), hsl(0 0% 14.9%));
+      --hc-inactive: light-dark(#6b7280, hsl(0 0% 63.9%));
+      --hc-good: light-dark(#15803d, #86efac);
+      --hc-good-fill: light-dark(#f0fdf4, #052e162e);
+      --hc-bad: light-dark(#b91c1c, #fca5a5);
+      --hc-bad-fill: light-dark(#fef2f2, #450a0a2e);
+      width: 100%;
+      max-width: 393px;
+      margin: 0 auto;
+      background: var(--hc-paper);
+      color: var(--hc-ink);
+      font-family:
+        Pretendard,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Apple SD Gothic Neo",
+        sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      text-align: left;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    #pillchat-handcrafted-preview .hc-app * {
+      box-sizing: border-box;
+    }
+    #pillchat-handcrafted-preview .hc-app :is(h1, h2, h3, p, fieldset) {
+      margin: 0;
+    }
+    #pillchat-handcrafted-preview .hc-app :is(button, select, input) {
+      font: inherit;
+    }
+    #pillchat-handcrafted-preview .hc-app button {
+      border: 0;
+      background: none;
+      color: inherit;
+      touch-action: manipulation;
+    }
+    #pillchat-handcrafted-preview .hc-app button:disabled {
+      opacity: 0.4;
+    }
+    #pillchat-handcrafted-preview .hc-app button:focus-visible,
+    #pillchat-handcrafted-preview .hc-app summary:focus-visible {
+      outline: 2px solid var(--hc-brand);
+      outline-offset: 3px;
+    }
+    #pillchat-handcrafted-preview .hc-app svg {
+      width: 20px;
+      height: 20px;
+      flex: none;
+      stroke-width: 1.5;
+    }
+    #pillchat-handcrafted-preview .hc-header {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      align-items: center;
+      gap: 8px;
+      min-height: 64px;
+      padding: 8px 16px;
+    }
+    #pillchat-handcrafted-preview .hc-header strong {
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    #pillchat-handcrafted-preview .hc-icon-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      min-height: 44px;
+      border-radius: 8px;
+      flex: none;
+    }
+    #pillchat-handcrafted-preview .hc-main {
+      padding: 20px 24px 28px;
+    }
+    #pillchat-handcrafted-preview .hc-main h1 {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 32px;
+      letter-spacing: -0.6px;
+    }
+    #pillchat-handcrafted-preview .hc-intro {
+      margin-top: 8px !important;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-fields {
+      margin-top: 28px;
+      display: grid;
+      gap: 28px;
+    }
+    #pillchat-handcrafted-preview .hc-field {
+      padding: 0;
+      border: 0;
+      min-width: 0;
+    }
+    #pillchat-handcrafted-preview .hc-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-subject {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 56px;
+      margin-top: 4px;
+      padding: 0 12px;
+      border-radius: 6px;
+    }
+    #pillchat-handcrafted-preview
+      .hc-subject:has(select:focus-visible:not([data-pointer-focus])) {
+      outline: 2px solid var(--hc-brand);
+      outline-offset: 2px;
+    }
+    #pillchat-handcrafted-preview .hc-subject > svg {
+      width: 18px;
+      height: 18px;
+    }
+    #pillchat-handcrafted-preview .hc-subject .hc-filled svg {
+      width: 28px;
+      height: 28px;
+    }
+    #pillchat-handcrafted-preview .hc-subject select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      font-size: 16px;
+    }
+    #pillchat-handcrafted-preview .hc-subject-copy {
+      min-width: 0;
+      flex: 1;
+      padding: 6px 0;
+    }
+    #pillchat-handcrafted-preview .hc-subject-copy strong {
+      display: block;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 24px;
+      letter-spacing: -0.3px;
+    }
+    #pillchat-handcrafted-preview .hc-subject-copy small {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-filled {
+      display: flex;
+      align-items: center;
+      color: var(--hc-brand);
+    }
+    #pillchat-handcrafted-preview .hc-filled svg {
+      width: 24px;
+      height: 24px;
+      fill: currentColor;
+    }
+    #pillchat-handcrafted-preview .hc-picks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    #pillchat-handcrafted-preview .hc-picks button {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-picks button[aria-pressed="true"] {
+      background: var(--hc-tint);
+      color: var(--hc-brand-text);
+    }
+    #pillchat-handcrafted-preview .hc-counts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    #pillchat-handcrafted-preview .hc-counts button {
+      padding: 8px 3px;
+      font-weight: 600;
+    }
+    #pillchat-handcrafted-preview .hc-available {
+      margin-top: 12px !important;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-empty-copy {
+      font-size: 13px;
+      margin-top: 8px !important;
+    }
+    #pillchat-handcrafted-preview .hc-inline {
+      min-height: 44px;
+      padding: 8px 0;
+      font-size: 13px !important;
+      color: var(--hc-brand-text) !important;
+      text-align: left;
+    }
+    #pillchat-handcrafted-preview .hc-links {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    #pillchat-handcrafted-preview .hc-history {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 64px;
+      width: 100%;
+      margin-top: 24px;
+      padding: 8px 0 !important;
+      text-align: left;
+    }
+    #pillchat-handcrafted-preview .hc-history-copy {
+      flex: 1;
+      min-width: 0;
+    }
+    #pillchat-handcrafted-preview .hc-history strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 24px;
+    }
+    #pillchat-handcrafted-preview .hc-history small {
+      display: block;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--hc-sub);
+      margin-top: 2px;
+    }
+    #pillchat-handcrafted-preview .hc-info {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 20px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-info summary {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      min-height: 44px;
+      list-style: none;
+    }
+    #pillchat-handcrafted-preview .hc-info summary::-webkit-details-marker {
+      display: none;
+    }
+    #pillchat-handcrafted-preview .hc-info summary svg {
+      width: 14px;
+      height: 14px;
+    }
+    #pillchat-handcrafted-preview .hc-info p + p {
+      margin-top: 8px;
+    }
+    #pillchat-handcrafted-preview .hc-start {
+      padding: 12px 24px;
+      background: var(--hc-paper);
+    }
+    #pillchat-handcrafted-preview .hc-primary {
+      min-height: 48px;
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--hc-brand) !important;
+      color: var(--hc-on-brand) !important;
+      font-size: 15px !important;
+      font-weight: 600 !important;
+    }
+    #pillchat-handcrafted-preview .hc-primary:disabled {
+      background: var(--hc-neutral) !important;
+      color: var(--hc-sub) !important;
+      opacity: 1;
+    }
+    #pillchat-handcrafted-preview .hc-nav {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      align-items: center;
+      padding: 10px 12px 16px;
+    }
+    #pillchat-handcrafted-preview .hc-nav button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 50px;
+      font-size: 11px;
+      color: var(--hc-sub);
+      padding: 0;
+    }
+    #pillchat-handcrafted-preview .hc-nav svg {
+      width: 23px;
+      height: 23px;
+      fill: currentColor;
+      color: var(--hc-inactive);
+    }
+    #pillchat-handcrafted-preview .hc-nav [aria-current="page"],
+    #pillchat-handcrafted-preview .hc-nav [aria-current="page"] svg {
+      color: var(--hc-brand);
+    }
+    #pillchat-handcrafted-preview .hc-progress-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+    #pillchat-handcrafted-preview .hc-progress-line span {
+      font-size: 12px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-track {
+      height: 4px;
+      border-radius: 99px;
+      overflow: hidden;
+      background: var(--hc-neutral);
+      margin-top: 12px;
+    }
+    #pillchat-handcrafted-preview .hc-track span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--hc-brand);
+    }
+    #pillchat-handcrafted-preview .hc-tools {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    #pillchat-handcrafted-preview .hc-tools strong {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--hc-brand);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #pillchat-handcrafted-preview .hc-tools label {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      gap: 8px;
+      margin-left: auto;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-tools input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--hc-brand);
+    }
+    #pillchat-handcrafted-preview .hc-tools .hc-icon-button {
+      margin-left: auto;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview
+      .hc-tools
+      .hc-icon-button[aria-pressed="true"] {
+      color: var(--hc-brand);
+    }
+    #pillchat-handcrafted-preview .hc-question {
+      font-size: 18px !important;
+      font-weight: 600 !important;
+      line-height: 32px !important;
+      letter-spacing: 0 !important;
+      margin-top: 16px !important;
+    }
+    #pillchat-handcrafted-preview .hc-options {
+      display: grid;
+      gap: 6px;
+      margin-top: 20px;
+    }
+    #pillchat-handcrafted-preview .hc-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 56px;
+      width: 100%;
+      padding: 12px !important;
+      text-align: left;
+      border-radius: 10px;
+      font-size: 14px !important;
+      font-weight: 500 !important;
+    }
+    #pillchat-handcrafted-preview .hc-option:disabled {
+      opacity: 1;
+    }
+    #pillchat-handcrafted-preview .hc-option[aria-pressed="true"] {
+      background: var(--hc-tint);
+    }
+    #pillchat-handcrafted-preview .hc-option .hc-number {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--hc-neutral);
+      color: var(--hc-sub);
+      flex: none;
+      font-size: 12px;
+    }
+    #pillchat-handcrafted-preview .hc-option > span:last-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      flex: 1;
+    }
+    #pillchat-handcrafted-preview .hc-option[aria-pressed="true"] .hc-number {
+      background: var(--hc-brand);
+      color: var(--hc-on-brand);
+    }
+    #pillchat-handcrafted-preview .hc-option.correct {
+      background: var(--hc-good-fill);
+      color: var(--hc-good);
+    }
+    #pillchat-handcrafted-preview .hc-option.incorrect {
+      background: var(--hc-bad-fill);
+      color: var(--hc-bad);
+    }
+    #pillchat-handcrafted-preview .hc-option.correct .hc-number {
+      background: var(--hc-good);
+      color: var(--hc-paper);
+    }
+    #pillchat-handcrafted-preview .hc-option.incorrect .hc-number {
+      background: var(--hc-bad);
+      color: var(--hc-paper);
+    }
+    #pillchat-handcrafted-preview .hc-option .hc-number svg {
+      width: 16px;
+      height: 16px;
+    }
+    #pillchat-handcrafted-preview .hc-answer {
+      margin-top: 28px;
+    }
+    #pillchat-handcrafted-preview .hc-answer-status {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px !important;
+      color: var(--hc-brand-text);
+    }
+    #pillchat-handcrafted-preview .hc-answer-status.good {
+      color: var(--hc-good);
+    }
+    #pillchat-handcrafted-preview .hc-answer h2 {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    #pillchat-handcrafted-preview .hc-answer p:not(.hc-answer-status) {
+      margin-top: 8px;
+      font-size: 14px;
+      line-height: 28px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-answer small {
+      display: block;
+      margin-top: 16px;
+      font-size: 12px;
+      line-height: 20px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-practice-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    #pillchat-handcrafted-preview .hc-practice-actions .hc-ghost {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      min-height: 48px;
+      padding: 8px 0;
+      color: var(--hc-sub);
+      font-weight: 600;
+    }
+    #pillchat-handcrafted-preview .hc-practice-actions .hc-ghost svg {
+      width: 16px;
+      height: 16px;
+    }
+    #pillchat-handcrafted-preview .hc-practice-actions .hc-primary {
+      flex: 1.6;
+      width: auto;
+      font-size: 14px !important;
+    }
+    #pillchat-handcrafted-preview .hc-result-kicker {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-result-kicker svg {
+      color: var(--hc-brand);
+    }
+    #pillchat-handcrafted-preview .hc-result-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    #pillchat-handcrafted-preview .hc-score {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--hc-brand);
+      font-variant-numeric: tabular-nums;
+    }
+    #pillchat-handcrafted-preview .hc-score small {
+      font-size: 14px;
+      font-weight: 400;
+      margin-left: 4px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 24px;
+      padding: 8px 0;
+    }
+    #pillchat-handcrafted-preview .hc-stats > div {
+      padding: 8px 0;
+      text-align: center;
+    }
+    #pillchat-handcrafted-preview .hc-stats strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    #pillchat-handcrafted-preview .hc-stats span {
+      display: block;
+      font-size: 12px;
+      color: var(--hc-sub);
+      margin-top: 4px;
+    }
+    #pillchat-handcrafted-preview .hc-good {
+      color: var(--hc-good);
+    }
+    #pillchat-handcrafted-preview .hc-bad {
+      color: var(--hc-bad);
+    }
+    #pillchat-handcrafted-preview .hc-sub {
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-brand {
+      color: var(--hc-brand-text);
+    }
+    #pillchat-handcrafted-preview .hc-groups {
+      margin-top: 28px;
+    }
+    #pillchat-handcrafted-preview .hc-groups h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+    #pillchat-handcrafted-preview .hc-group + .hc-group {
+      margin-top: 16px;
+    }
+    #pillchat-handcrafted-preview .hc-group .hc-progress-line {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #pillchat-handcrafted-preview .hc-group .hc-track {
+      margin-top: 8px;
+    }
+    #pillchat-handcrafted-preview .hc-result-note {
+      margin: 16px 0 !important;
+      text-align: center;
+      font-size: 14px;
+      color: var(--hc-sub);
+    }
+    #pillchat-handcrafted-preview .hc-result-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    #pillchat-handcrafted-preview .hc-result-actions button {
+      font-size: 13px !important;
+      padding: 12px !important;
+    }
+    #pillchat-handcrafted-preview .hc-secondary {
+      min-height: 48px;
+      border-radius: 10px;
+      background: var(--hc-tint) !important;
+      color: var(--hc-brand-text) !important;
+      font-weight: 600 !important;
+    }
+    #pillchat-handcrafted-preview .hc-explanations {
+      margin-top: 20px;
+    }
+    #pillchat-handcrafted-preview .hc-explanations summary {
+      min-height: 44px;
+      padding: 12px 0;
+      font-weight: 600;
+    }
+    #pillchat-handcrafted-preview .hc-explanations article {
+      padding: 16px 0;
+    }
+    #pillchat-handcrafted-preview .hc-explanations h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 12px;
+    }
+    #pillchat-handcrafted-preview .hc-explanations p {
+      font-size: 14px;
+      line-height: 24px;
+      margin-top: 8px;
+    }
+    #pillchat-handcrafted-preview .hc-message {
+      font-size: 13px;
+      line-height: 22px;
+      color: var(--hc-sub);
+      padding: 16px 24px;
+    }
+    #pillchat-handcrafted-preview .hc-message:empty {
+      display: none;
+    }
+    #pillchat-handcrafted-preview .hc-state {
+      padding: 24px 0;
+      color: var(--hc-sub);
+      font-size: 14px;
+    }
+    #pillchat-handcrafted-preview .hc-tutorial {
+      padding: 0 24px 24px;
+      font-size: 14px;
+      line-height: 24px;
+    }
+    #pillchat-handcrafted-preview .hc-tutorial p {
+      margin: 8px 0;
+    }
+  </style>
+  <div class="viz-dotted-background">
+    <section class="hc-app" aria-label="필챗 전문검수문제 모바일 화면">
+      <div id="hc-screen"></div>
+      <div
+        id="hc-message"
+        class="hc-message"
+        role="status"
+        aria-live="polite"
+      ></div>
+    </section>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById("pillchat-handcrafted-preview");
+      const screen = root.querySelector("#hc-screen");
+      const scenePicker = root.querySelector("#hc-scene");
+      const message = root.querySelector("#hc-message");
+      screen.addEventListener("pointerdown", (event) => {
+        if (event.target.id === "hc-subject")
+          event.target.dataset.pointerFocus = "true";
+      });
+      for (const type of ["keydown", "focusout"]) {
+        screen.addEventListener(type, (event) => {
+          if (event.target.id === "hc-subject")
+            delete event.target.dataset.pointerFocus;
+        });
+      }
+      const subjects = [
+        {
+          id: "biochemistry",
+          name: "생화학",
+          category: "기초약학",
+          total: 153,
+          remaining: 42,
+          topics: ["효소", "에너지 대사", "단백질", "핵산"],
+        },
+        {
+          id: "pharmaceutics",
+          name: "약제학",
+          category: "산업약학",
+          total: 68,
+          remaining: 8,
+          topics: ["제제", "약물 전달"],
+        },
+        {
+          id: "pharmacognosy",
+          name: "생약학",
+          category: "기초약학",
+          total: 0,
+          remaining: 0,
+          topics: [],
+        },
+      ];
+      const questions = [
+        {
+          topic: "효소",
+          stem: "효소가 화학 반응의 속도를 높이는 주된 원리는 무엇인가요?",
+          choices: [
+            "반응의 활성화 에너지를 낮춘다",
+            "반응의 평형 상수를 바꾼다",
+            "반응의 자유 에너지 차이를 바꾼다",
+            "반응 후 효소가 완전히 소모된다",
+            "반응물의 분자량을 증가시킨다",
+          ],
+          correct: 0,
+          explanation:
+            "효소는 반응의 활성화 에너지를 낮춰 반응 속도를 높여요. 반응의 평형 상수와 전체 자유 에너지 변화는 바꾸지 않아요.",
+        },
+        {
+          topic: "단백질",
+          stem: "단백질을 구성하는 아미노산 사이를 연결하는 결합은 무엇인가요?",
+          choices: [
+            "수소 결합",
+            "펩타이드 결합",
+            "글리코시드 결합",
+            "에스터 결합",
+            "인산다이에스터 결합",
+          ],
+          correct: 1,
+          explanation:
+            "한 아미노산의 카복실기와 다른 아미노산의 아미노기 사이에 펩타이드 결합이 형성돼요.",
+        },
+        {
+          topic: "핵산",
+          stem: "일반적인 RNA에서 티민 대신 사용되는 염기는 무엇인가요?",
+          choices: ["아데닌", "구아닌", "사이토신", "유라실", "티민"],
+          correct: 3,
+          explanation:
+            "RNA는 아데닌, 구아닌, 사이토신, 유라실을 사용해요. DNA의 티민에 대응하는 염기는 유라실이에요.",
+        },
+      ];
+      const defaults = () => ({
+        scene: "setup",
+        subject: "biochemistry",
+        topic: "",
+        count: 3,
+        index: 0,
+        answers: [],
+        bookmarks: [],
+        confused: [],
+        onlyWrong: true,
+        explanations: false,
+        tutorial: false,
+      });
+      const pharmaceuticsQuestions = [
+        {
+          topic: "제제",
+          stem: "정제의 붕해를 가장 적절하게 설명한 것은 무엇인가요?",
+          choices: [
+            "정제가 작은 입자로 부서지는 과정",
+            "약물이 혈액으로 흡수되는 과정",
+            "약물이 체외로 배설되는 과정",
+            "약물이 간에서 대사되는 과정",
+            "약물이 수용체에 결합하는 과정",
+          ],
+          correct: 0,
+          explanation:
+            "붕해는 정제가 작은 입자나 덩어리로 부서지는 과정이에요. 약물 성분이 용액으로 녹아 나오는 용출과 구분해요.",
+        },
+        {
+          topic: "약물 전달",
+          stem: "서방형 제제의 일반적인 설계 목적은 무엇인가요?",
+          choices: [
+            "약물을 한 번에 모두 방출한다",
+            "약물을 일정 시간에 걸쳐 방출한다",
+            "약물의 방출을 완전히 막는다",
+            "약물의 유효 성분을 제거한다",
+            "약물의 맛만 바꾼다",
+          ],
+          correct: 1,
+          explanation:
+            "서방형 제제는 약물의 방출 속도를 조절해 일정 시간에 걸쳐 방출하도록 설계한 제제예요.",
+        },
+      ];
+      questions.push({
+        topic: "에너지 대사",
+        stem: "세포에서 에너지 전달에 널리 사용되는 분자는 무엇인가요?",
+        choices: ["ATP", "셀룰로스", "콜라겐", "DNA", "케라틴"],
+        correct: 0,
+        explanation:
+          "ATP는 세포 내 여러 반응을 연결하며 에너지를 전달하는 데 널리 사용돼요.",
+      });
+      let state = defaults();
+      const icon = (name) => `<i data-lucide="${name}" aria-hidden="true"></i>`;
+      const subject = () =>
+        subjects.find((item) => item.id === state.subject) || subjects[0];
+      const remaining = () =>
+        state.scene === "empty"
+          ? 0
+          : state.topic
+            ? Math.min(8, subject().remaining)
+            : subject().remaining;
+      const total = () =>
+        state.count === "all" ? Math.min(30, remaining()) : state.count;
+      const question = (index) => {
+        const bank =
+          state.subject === "pharmaceutics"
+            ? pharmaceuticsQuestions
+            : questions;
+        const matching = state.topic
+          ? bank.filter((item) => item.topic === state.topic)
+          : bank;
+        const pool = matching.length ? matching : bank;
+        return pool[index % pool.length];
+      };
+      const current = () =>
+        state.answers[state.index] || { choice: null, graded: false };
+      const persist = () => {
+        if (window.openai?.setWidgetState)
+          window.openai
+            .setWidgetState({
+              modelContent: {
+                screen: state.scene,
+                subject: subject().name,
+                count: state.count,
+              },
+              privateContent: state,
+            })
+            .catch(() => {});
+      };
+      function restore(saved) {
+        const candidate = saved?.privateContent;
+        if (
+          !candidate ||
+          ![
+            "setup",
+            "practice",
+            "graded",
+            "result",
+            "empty",
+            "loading",
+            "error",
+          ].includes(candidate.scene)
+        )
+          return;
+        state = { ...defaults(), ...candidate };
+        state.subject = subjects.some(
+          (s) => s.id === state.subject && s.total > 0,
+        )
+          ? state.subject
+          : "biochemistry";
+        state.count = [3, 5, 10, 20, 30, "all"].includes(state.count)
+          ? state.count
+          : 3;
+        state.index = Math.max(0, Math.min(29, Number(state.index) || 0));
+        for (const key of ["answers", "bookmarks", "confused"])
+          if (!Array.isArray(state[key])) state[key] = [];
+      }
+      const header = () =>
+        `<header class="hc-header"><button type="button" class="hc-icon-button cursor-interaction" data-action="back" aria-label="이전 화면">${icon("arrow-left")}</button><strong>전문검수문제</strong><button type="button" class="hc-icon-button cursor-interaction" data-action="tutorial" aria-label="튜토리얼">${icon("circle-help")}</button></header>`;
+      const nav = () =>
+        `<nav class="hc-nav" aria-label="하단 메뉴">${[
+          ["house", "홈"],
+          ["book-open", "문제 풀기"],
+          ["zap", "약점공략"],
+          ["user-round", "마이 페이지"],
+        ]
+          .map(
+            ([name, label], i) =>
+              `<button type="button" class="cursor-interaction" data-action="nav" data-label="${label}" ${i === 1 ? 'aria-current="page"' : ""}>${icon(name)}<span>${label}</span></button>`,
+          )
+          .join("")}</nav>`;
+      const info = () =>
+        `<details class="hc-info"><summary class="cursor-interaction">출제 기준 안내 ${icon("chevron-down")}</summary><p>새 문제는 한 번도 풀지 않은 문제만 출제돼요. 이미 푼 문제와 진행 중인 문제는 제외되고, 틀린 문제는 약점공략에 쌓여요.</p><p id="hc-subject-help">0문항인 과목은 아직 준비 중이에요. 관리자가 문제를 등록하면 선택할 수 있어요.</p></details>`;
+      const history = () =>
+        `<button type="button" class="hc-history cursor-interaction" data-action="history"><span class="hc-filled">${icon("book-open")}</span><span class="hc-history-copy"><strong>학습 기록 복습하기</strong><small>풀었던 문제와 해설을 다시 확인해요</small></span>${icon("chevron-right")}</button>`;
+      function setupView() {
+        const selected = subject();
+        const available = remaining();
+        const pending = ["loading", "error"].includes(state.scene);
+        const canStart = !pending && available > 0 && total() <= available;
+        const fields =
+          state.scene === "loading"
+            ? '<p class="hc-state" role="status">과목 목록을 불러오는 중...</p>'
+            : state.scene === "error"
+              ? '<div class="hc-state" role="alert">과목 목록을 불러오지 못했어요.<br><button type="button" class="hc-inline cursor-interaction" data-action="retry">다시 불러오기</button></div>'
+              : `
+          <div class="hc-fields">
+            <div><label class="hc-label" for="hc-subject">과목</label>
+              <div class="hc-subject"><span class="hc-filled">${icon("book-open")}</span><span class="hc-subject-copy" aria-hidden="true"><strong>${selected.name}</strong><small>${selected.category} · ${selected.total}문항</small></span>${icon("chevron-down")}
+                <select id="hc-subject" class="cursor-interaction" aria-describedby="hc-subject-help">${subjects.map((s) => `<option value="${s.id}" ${s.id === selected.id ? "selected" : ""} ${s.total === 0 ? "disabled" : ""}>${s.name} (${s.total}문항)</option>`).join("")}</select>
+              </div>
+            </div>
+            <fieldset class="hc-field"><legend class="hc-label">학습 범위</legend><div class="hc-picks">${["", ...selected.topics].map((topic) => `<button type="button" class="cursor-interaction" data-topic="${topic}" aria-pressed="${state.topic === topic}">${topic || "전체"}</button>`).join("")}</div></fieldset>
+            <fieldset class="hc-field"><legend class="hc-label">몇 문제를 풀까요?</legend><div class="hc-picks hc-counts">${[3, 5, 10, 20, 30, "all"].map((n) => `<button type="button" class="cursor-interaction" data-count="${n}" aria-pressed="${state.count === n}" ${(n === "all" ? available < 1 : n > available) ? "disabled" : ""}>${n === "all" ? (available > 30 ? "최대 30문제" : "전체") : `${n}문제`}</button>`).join("")}</div></fieldset>
+          </div>
+          <p class="hc-available" aria-live="polite">남은 문제 ${available}개</p>
+          ${available === 0 ? '<p class="hc-empty-copy">선택한 범위의 새 문제를 모두 풀었어요.</p>' : total() > available ? `<p class="hc-empty-copy">요청한 ${total()}문제보다 남은 문제가 적어요.</p>` : ""}
+          ${available === 0 || total() > available ? '<div class="hc-links"><button class="hc-inline cursor-interaction" type="button" data-action="weakness">약점공략 보기</button><button class="hc-inline cursor-interaction" type="button" data-action="reset">조건 다시 선택</button></div>' : ""}`;
+        return `<main class="hc-main"><h1>오늘 풀 문제를 골라요</h1><p class="hc-intro">전문가가 만들고 검수한 새 문제로 시작해요.</p>${fields}${history()}${info()}</main><div class="hc-start"><button type="button" data-action="start" class="hc-primary cursor-interaction" ${canStart ? "" : "disabled"}>${!pending && available > 0 && total() > available ? "문항 수를 다시 선택해주세요" : "새 문제 풀기"}</button></div>`;
+      }
+      function practiceView() {
+        const q = question(state.index),
+          answer = current();
+        return `<main class="hc-main">
+          <div class="hc-progress-line"><strong>${state.index + 1} / ${total()}</strong><span>${subject().name}</span></div>
+          <div class="hc-track" role="progressbar" aria-label="문제 풀이 진행" aria-valuenow="${state.index + 1}" aria-valuemin="0" aria-valuemax="${total()}"><span style="width:${((state.index + 1) / total()) * 100}%"></span></div>
+          <div class="hc-tools"><strong>Q${state.index + 1}</strong><label class="cursor-interaction"><input type="checkbox" id="hc-confused" ${state.confused[state.index] ? "checked" : ""}>헷갈려요</label><button type="button" data-action="bookmark" class="hc-icon-button cursor-interaction" aria-pressed="${!!state.bookmarks[state.index]}" aria-label="${state.bookmarks[state.index] ? "북마크 해제" : "북마크"}">${icon(state.bookmarks[state.index] ? "bookmark-check" : "bookmark")}</button></div>
+          <h1 class="hc-question">${q.stem}</h1>
+          <div class="hc-options">${q.choices.map((choice, i) => `<button type="button" class="hc-option cursor-interaction ${answer.graded ? (i === q.correct ? "correct" : i === answer.choice ? "incorrect" : "") : ""}" data-choice="${i}" aria-pressed="${answer.choice === i}" ${answer.graded ? "disabled" : ""}><span class="hc-number">${answer.graded && i === q.correct ? icon("check") : answer.graded && i === answer.choice ? icon("x") : i + 1}</span><span>${choice}</span></button>`).join("")}</div>
+          ${answer.graded ? `<div class="hc-answer"><p role="status" class="hc-answer-status ${answer.choice === q.correct ? "good" : ""}">${answer.choice === q.correct ? "정답입니다." : answer.choice === null ? "정답을 확인했어요." : "오답입니다."}</p><h2>정답 해설</h2><p>${q.explanation}</p><small>${q.correct + 1}. ${q.choices[q.correct]}</small></div>` : ""}
+          <div class="hc-practice-actions">${answer.graded ? `<button type="button" class="hc-primary cursor-interaction" data-action="next">${state.index + 1 === total() ? "결과 보기" : "다음 문제"}</button>` : `<button type="button" class="hc-ghost cursor-interaction" data-action="reveal">${icon("circle-help")}모르겠어요</button><button type="button" class="hc-primary cursor-interaction" data-action="grade" ${answer.choice === null ? "disabled" : ""}>채점하기</button>`}</div>
+        </main>`;
+      }
+      function resultView() {
+        const count = total();
+        const answers = Array.from(
+          { length: count },
+          (_, i) => state.answers[i] || { choice: null, graded: false },
+        );
+        const correct = answers.filter(
+          (a, i) => a.choice === question(i).correct,
+        ).length;
+        const unanswered = answers.filter((a) => a.choice === null).length;
+        const incorrect = count - correct - unanswered;
+        const score = Math.round((correct / count) * 100);
+        const groups = {};
+        answers.forEach((a, i) => {
+          const name = question(i).topic;
+          groups[name] ||= { total: 0, correct: 0 };
+          groups[name].total++;
+          if (a.choice === question(i).correct) groups[name].correct++;
+        });
+        return `<main class="hc-main">
+          <p class="hc-result-kicker">${icon("trophy")}학습 완료</p>
+          <div class="hc-result-title"><h1>이번 학습을 마쳤어요</h1><strong class="hc-score">${score}<small>점</small></strong></div>
+          <p class="hc-intro">${count}문제 중 ${correct}문제를 맞혔어요.</p>
+          <div class="hc-stats">${[
+            [correct, "정답", "good"],
+            [incorrect, "오답", "bad"],
+            [unanswered, "미응답", "sub"],
+            [state.confused.filter(Boolean).length, "헷갈림", "brand"],
+          ]
+            .map(
+              ([n, label, color]) =>
+                `<div><strong class="hc-${color}">${n}</strong><span>${label}</span></div>`,
+            )
+            .join("")}</div>
+          <section class="hc-groups"><h2>세부주제별 결과</h2>${Object.entries(
+            groups,
+          )
+            .map(
+              ([name, g]) =>
+                `<div class="hc-group"><div class="hc-progress-line"><strong>${name}</strong><strong class="hc-brand">${g.correct}/${g.total}</strong></div><div class="hc-track"><span style="width:${(g.correct / g.total) * 100}%"></span></div></div>`,
+            )
+            .join("")}</section>
+          <p class="hc-result-note">정답률 ${score}% · 틀린 문제는 약점공략에서 다시 풀어요.</p>
+          <div class="hc-result-actions"><button class="hc-primary cursor-interaction" type="button" data-action="${correct < count ? "review" : "reset"}">${correct < count ? "이번 세트 오답 해설" : "새 문제 풀기"}</button><button class="hc-secondary cursor-interaction" type="button" data-action="weakness">전체 약점공략</button></div>
+          <details class="hc-explanations" ${state.explanations ? "open" : ""}><summary class="cursor-interaction">문제별 해설</summary><div class="hc-picks"><button type="button" class="cursor-interaction" data-filter="wrong" aria-pressed="${state.onlyWrong}">오답·미응답</button><button type="button" class="cursor-interaction" data-filter="all" aria-pressed="${!state.onlyWrong}">전체 문제</button></div>${answers
+            .map((a, i) =>
+              state.onlyWrong && a.choice === question(i).correct
+                ? ""
+                : `<article><p class="hc-brand">${subject().name}</p><h3>${question(i).stem}</h3>${question(
+                    i,
+                  )
+                    .choices.map(
+                      (choice, j) =>
+                        `<p class="${j === question(i).correct ? "hc-good" : j === a.choice ? "hc-bad" : "hc-sub"}">${j + 1}. ${choice}</p>`,
+                    )
+                    .join(
+                      "",
+                    )}<h3>정답 해설</h3><p>${question(i).explanation}</p></article>`,
+            )
+            .join(
+              "",
+            )}${state.onlyWrong && correct === count ? '<p class="hc-state">오답·미응답 문제가 없습니다.</p>' : ""}</details>
+        </main>`;
+      }
+      function render() {
+        scenePicker.value = state.scene;
+        screen.innerHTML =
+          header() +
+          (state.tutorial
+            ? '<section class="hc-tutorial"><strong>전문검수문제 이용 안내</strong><p>과목과 범위, 문항 수를 고르고 새 문제를 풀어보세요. 답을 고른 뒤 채점하면 해설을 확인할 수 있어요. 북마크와 헷갈림 표시로 다시 볼 문제를 남길 수 있어요.</p><button type="button" class="hc-inline cursor-interaction" data-action="tutorial">닫기</button></section>'
+            : "") +
+          (state.scene === "result"
+            ? resultView()
+            : ["practice", "graded"].includes(state.scene)
+              ? practiceView()
+              : setupView()) +
+          nav();
+        if (globalThis.lucide)
+          globalThis.lucide.createIcons({ attrs: { width: 20, height: 20 } });
+      }
+      function changeScene(scene) {
+        state = { ...defaults(), scene };
+        if (scene === "graded") state.answers = [{ choice: 1, graded: true }];
+        if (scene === "result") {
+          state.answers = [
+            { choice: 0, graded: true },
+            { choice: 1, graded: true },
+            { choice: 0, graded: true },
+          ];
+          state.confused = [false, false, true];
+        }
+        message.textContent = "";
+        render();
+        persist();
+      }
+      root.addEventListener("change", (event) => {
+        if (event.target.id === "hc-scene")
+          return changeScene(event.target.value);
+        if (event.target.id === "hc-subject") {
+          state.subject = event.target.value;
+          state.topic = "";
+        } else if (event.target.id === "hc-confused")
+          state.confused[state.index] = event.target.checked;
+        else return;
+        render();
+        persist();
+      });
+      screen.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button || button.disabled) return;
+        message.textContent = "";
+        if (button.dataset.topic !== undefined)
+          state.topic = button.dataset.topic;
+        else if (button.dataset.count !== undefined)
+          state.count =
+            button.dataset.count === "all"
+              ? "all"
+              : Number(button.dataset.count);
+        else if (button.dataset.choice !== undefined)
+          state.answers[state.index] = {
+            choice: Number(button.dataset.choice),
+            graded: false,
+          };
+        else if (button.dataset.filter) {
+          state.onlyWrong = button.dataset.filter === "wrong";
+          state.explanations = true;
+        } else
+          switch (button.dataset.action) {
+            case "start":
+              state.scene = "practice";
+              state.index = 0;
+              state.answers = [];
+              state.bookmarks = [];
+              state.confused = [];
+              break;
+            case "grade":
+              state.answers[state.index] = { ...current(), graded: true };
+              state.scene = "graded";
+              break;
+            case "reveal":
+              state.answers[state.index] = { choice: null, graded: true };
+              state.scene = "graded";
+              break;
+            case "next":
+              if (state.index + 1 < total()) {
+                state.index++;
+                state.scene = "practice";
+              } else state.scene = "result";
+              break;
+            case "bookmark":
+              state.bookmarks[state.index] = !state.bookmarks[state.index];
+              break;
+            case "review":
+              state.onlyWrong = true;
+              state.explanations = true;
+              break;
+            case "tutorial":
+              state.tutorial = !state.tutorial;
+              break;
+            case "reset":
+            case "retry":
+              changeScene("setup");
+              return;
+            case "back":
+              if (state.scene !== "setup") {
+                changeScene("setup");
+                return;
+              }
+              message.textContent =
+                "실제 앱에서는 문제 풀기 화면으로 이동해요.";
+              return;
+            case "history":
+              message.textContent =
+                "실제 앱에서는 저장된 학습 기록과 해설로 이동해요.";
+              return;
+            case "weakness":
+              message.textContent =
+                "실제 앱에서는 틀리거나 헷갈린 문제를 복습하는 약점공략으로 이동해요.";
+              return;
+            case "nav":
+              message.textContent = `실제 앱에서는 ${button.dataset.label} 화면으로 이동해요.`;
+              return;
+            default:
+              return;
+          }
+        render();
+        persist();
+      });
+      screen.addEventListener(
+        "toggle",
+        (event) => {
+          if (event.target.matches?.(".hc-explanations")) {
+            state.explanations = event.target.open;
+            persist();
+          }
+        },
+        true,
+      );
+      restore(window.openai?.widgetState);
+      render();
+      window.addEventListener("openai:set_globals", (event) => {
+        if (event.detail?.globals?.widgetState) {
+          restore(event.detail.globals.widgetState);
+          render();
+        }
+      });
+    })();
+  </script>
+</div>

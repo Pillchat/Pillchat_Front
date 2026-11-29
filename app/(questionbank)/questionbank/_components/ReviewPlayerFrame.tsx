@@ -14,6 +14,7 @@ export function ReviewPlayerFrame({
   onPrevious,
   onBookmark,
   isBookmarked,
+  bookmarkControl,
   hint,
   children,
   explanation,
@@ -27,6 +28,7 @@ export function ReviewPlayerFrame({
   onPrevious: () => void;
   onBookmark?: () => void;
   isBookmarked?: boolean;
+  bookmarkControl?: ReactNode;
   hint?: string | null;
   children: ReactNode;
   explanation?: ReactNode;
@@ -64,21 +66,22 @@ export function ReviewPlayerFrame({
                 힌트 보기
               </button>
             )}
-            {onBookmark && (
-              <button
-                type="button"
-                aria-label={isBookmarked ? "북마크 해제" : "북마크"}
-                aria-pressed={isBookmarked}
-                onClick={onBookmark}
-                className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-gray-50"
-              >
-                {isBookmarked ? (
-                  <BookmarkCheck className="h-6 w-6 text-primary" />
-                ) : (
-                  <Bookmark className="h-6 w-6 text-gray-400" />
-                )}
-              </button>
-            )}
+            {bookmarkControl ??
+              (onBookmark && (
+                <button
+                  type="button"
+                  aria-label={isBookmarked ? "북마크 해제" : "북마크"}
+                  aria-pressed={isBookmarked}
+                  onClick={onBookmark}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-gray-50"
+                >
+                  {isBookmarked ? (
+                    <BookmarkCheck className="h-6 w-6 text-primary" />
+                  ) : (
+                    <Bookmark className="h-6 w-6 text-gray-400" />
+                  )}
+                </button>
+              ))}
           </div>
         </div>
         {showHint && hint && (
@@ -134,11 +137,13 @@ export function ReviewControls({
 
 export function ReviewExplanation({
   correct,
+  unanswered = false,
   correctAnswer,
   explanation,
   children,
 }: {
   correct: boolean;
+  unanswered?: boolean;
   correctAnswer: string;
   explanation: string;
   children?: ReactNode;
@@ -146,14 +151,20 @@ export function ReviewExplanation({
   return (
     <div aria-live="polite" className="border-t bg-white px-6 py-4">
       <div
-        className={`mb-3 flex items-center gap-2 text-lg font-bold ${correct ? "text-green-500" : "text-red-500"}`}
+        className={`mb-3 flex items-center gap-2 text-lg font-bold ${unanswered ? "text-muted-foreground" : correct ? "text-green-500" : "text-red-500"}`}
       >
         <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full text-base text-white ${correct ? "bg-green-500" : "bg-red-500"}`}
+          className={`flex h-8 w-8 items-center justify-center rounded-full text-base ${unanswered ? "bg-gray-100 text-muted-foreground" : correct ? "bg-green-500 text-white" : "bg-red-500 text-white"}`}
         >
-          {correct ? "O" : "X"}
+          {unanswered ? "–" : correct ? "O" : "X"}
         </span>
-        <span>{correct ? "정답입니다!" : "오답입니다"}</span>
+        <span>
+          {unanswered
+            ? "미응답 · 정답을 확인했어요"
+            : correct
+              ? "정답입니다!"
+              : "오답입니다"}
+        </span>
       </div>
       {!correct && (
         <p className="mb-2 text-sm font-medium">정답: {correctAnswer}</p>

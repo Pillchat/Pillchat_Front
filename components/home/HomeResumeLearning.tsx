@@ -1,4 +1,4 @@
-import { Play } from "lucide-react";
+import { Play } from "./icons";
 import HomeFeatureAction from "./HomeFeatureAction";
 import type { DashboardAttempt } from "@/lib/learning/dashboard";
 import {

@@ -1,0 +1,220 @@
+<div id="pillchat-event-icons">
+  <style>
+    #pillchat-event-icons {
+      color-scheme: light dark;
+    }
+    #pillchat-event-icons .event-surface {
+      --event-stroke: 1.5;
+      --event-ink: light-dark(#111111, #fafafa);
+      --event-paper: light-dark(#fff, #0a0a0a);
+      --event-sub: light-dark(#70747d, #adb0b9);
+      --event-action: light-dark(#d83d2b, #ff8a76);
+      width: 100%;
+      max-width: 414px;
+      margin: 0 auto;
+      padding: 28px 24px 16px;
+      box-sizing: border-box;
+      background: var(--event-paper);
+      color: var(--event-ink);
+      font-family:
+        Pretendard,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Apple SD Gothic Neo",
+        sans-serif;
+    }
+    #pillchat-event-icons .event-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+    #pillchat-event-icons .event-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 32px;
+      align-items: center;
+      gap: 8px;
+    }
+    #pillchat-event-icons .event-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 24px;
+      letter-spacing: -0.3px;
+    }
+    #pillchat-event-icons .event-detail {
+      margin: 3px 0 0;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 19px;
+      color: var(--event-sub);
+    }
+    #pillchat-event-icons .event-detail strong {
+      font-weight: 500;
+      color: var(--event-ink);
+    }
+    #pillchat-event-icons .event-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #pillchat-event-icons .event-icon svg {
+      width: 32px !important;
+      height: 32px !important;
+      stroke-width: var(--event-stroke);
+      fill: currentColor;
+      color: var(--event-ink);
+    }
+    #pillchat-event-icons .event-icon path {
+      fill: none;
+    }
+    #pillchat-event-icons .attendance-icon path:nth-of-type(3) {
+      stroke: var(--event-paper);
+    }
+    #pillchat-event-icons .attendance-icon path:last-child {
+      stroke: var(--event-paper);
+    }
+    #pillchat-event-icons .quiz-icon path {
+      stroke: var(--event-paper);
+    }
+    #pillchat-event-icons .event-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      margin-top: 4px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--event-action);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 21px;
+    }
+    #pillchat-event-icons .event-cta svg {
+      width: 14px !important;
+      height: 14px !important;
+      stroke-width: 1.7;
+    }
+    #pillchat-event-icons .event-cta:disabled {
+      color: var(--event-sub);
+    }
+    #pillchat-event-icons .event-status {
+      margin: 8px 0 0;
+      color: var(--event-sub);
+      font-size: 12px;
+      line-height: 19px;
+    }
+  </style>
+  <div class="event-surface" aria-label="출석과 오늘의 문제 아이콘 수정안">
+    <div class="event-grid">
+      <section>
+        <div class="event-top">
+          <div>
+            <h2 class="event-title">매일 출석</h2>
+            <p class="event-detail">
+              누적 <strong id="event-days">18일</strong>
+            </p>
+          </div>
+          <span class="event-icon attendance-icon"
+            ><i data-lucide="calendar-check" aria-hidden="true"></i
+          ></span>
+        </div>
+        <button
+          class="event-cta cursor-interaction"
+          id="event-check-in"
+          type="button"
+        >
+          <span>출석하기</span
+          ><i data-lucide="arrow-right" aria-hidden="true"></i>
+        </button>
+      </section>
+      <section>
+        <div class="event-top">
+          <div>
+            <h2 class="event-title">오늘의 문제</h2>
+            <p class="event-detail">랜덤 3문제</p>
+          </div>
+          <span class="event-icon quiz-icon"
+            ><i data-lucide="circle-help" aria-hidden="true"></i
+          ></span>
+        </div>
+        <button
+          class="event-cta cursor-interaction"
+          id="event-quiz"
+          type="button"
+        >
+          풀어보기<i data-lucide="arrow-right" aria-hidden="true"></i>
+        </button>
+      </section>
+    </div>
+    <p class="event-status" id="event-status" aria-live="polite" hidden></p>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById("pillchat-event-icons");
+      const surface = root.querySelector(".event-surface");
+      const checkIn = root.querySelector("#event-check-in");
+      const status = root.querySelector("#event-status");
+      let checked = false;
+      const design = { weight: 1.5 };
+      function render() {
+        surface.style.setProperty("--event-stroke", design.weight);
+        root.querySelector("#event-days").textContent = checked
+          ? "19일"
+          : "18일";
+        checkIn.querySelector("span").textContent = checked
+          ? "출석 완료"
+          : "출석하기";
+        checkIn.disabled = checked;
+        const arrow = checkIn.querySelector("svg, i");
+        if (arrow) arrow.style.visibility = checked ? "hidden" : "visible";
+      }
+      function restore(saved) {
+        checked = saved?.modelContent?.checked === true;
+        const weight = saved?.privateContent?.weight;
+        if (typeof weight === "number" && weight >= 1 && weight <= 2)
+          design.weight = weight;
+        render();
+      }
+      function persist() {
+        window.openai
+          ?.setWidgetState?.({
+            modelContent: { checked },
+            privateContent: { weight: design.weight },
+          })
+          .catch(() => {});
+      }
+      checkIn.addEventListener("click", () => {
+        checked = true;
+        render();
+        persist();
+      });
+      root.querySelector("#event-quiz").addEventListener("click", () => {
+        status.hidden = false;
+        status.textContent =
+          "아이콘 미리보기예요. 실제 앱에서는 랜덤 3문제가 열려요.";
+      });
+      restore(window.openai?.widgetState);
+      window.addEventListener("openai:set_globals", (event) => {
+        if (event.detail?.globals?.widgetState)
+          restore(event.detail.globals.widgetState);
+      });
+      if (globalThis.Tweak) {
+        const tweak = new Tweak({
+          container: surface,
+          onChange: () => {
+            render();
+            persist();
+          },
+        });
+        tweak.addSlider(design, "weight", {
+          label: "체크·물음표 굵기",
+          min: 1,
+          max: 2,
+          step: 0.1,
+        });
+      }
+    })();
+  </script>
+</div>

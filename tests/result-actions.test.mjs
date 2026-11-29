@@ -14,8 +14,15 @@ const mocks = {
   },
   "@/components/learning/TutorialButton": { TutorialButton: () => null },
   "@/components/learning/WeaknessReviewFeedback": () => null,
-  "@/components/learning/ConfusionToggle": { ConfusionToggle: () => null },
-  "./ConfusionToggle": { ConfusionToggle: () => null },
+  "@/components/learning/QuestionBookmark": { QuestionBookmark: () => null },
+  "@/hooks/useQuestionBookmarks": {
+    useQuestionBookmarks: () => ({
+      data: new Set([]),
+      isPending: false,
+      isError: false,
+    }),
+  },
+  "./QuestionBookmark": { QuestionBookmark: () => null },
 };
 const nodes = (tree) =>
   Array.isArray(tree)

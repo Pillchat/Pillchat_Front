@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchAPI } from "@/lib/client/fetch";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import type { SubjectOption } from "@/lib/learning/handcraftedSubjects";
+import type { HandcraftedTopicFilter } from "@/lib/learning/handcraftedScope";
 export function useHandcraftedSubjectsQuery() {
   const user = useAuthIdentity();
   return useQuery({
@@ -22,17 +23,17 @@ export function useHandcraftedSubjectsQuery() {
 }
 export function useHandcraftedAvailabilityQuery(
   subjectId?: string,
-  topicId?: string,
+  filter?: HandcraftedTopicFilter,
 ) {
   const user = useAuthIdentity();
   return useQuery({
-    queryKey: ["handcrafted-availability", user, subjectId, topicId],
-    enabled: !!user && !!subjectId,
+    queryKey: ["handcrafted-availability", user, subjectId, filter],
+    enabled: !!user && !!subjectId && filter !== undefined,
     staleTime: 0,
     queryFn: () =>
       fetchAPI("/api/learning/handcrafted/availability", "GET", {
         subjectId,
-        ...(topicId ? { topicId } : {}),
+        ...filter,
       }) as Promise<{
         newCount: number;
         answeredCount: number;

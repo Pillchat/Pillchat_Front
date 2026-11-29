@@ -8,6 +8,7 @@ import { useAtomValue } from "jotai";
 
 import { useRouter } from "@/lib/navigation";
 import { useNotifications } from "@/hooks/useNotifications";
+import { Bell } from "@/components/home/icons";
 
 interface AlarmHeaderProps {
   hideBottomBorder?: boolean;
@@ -139,12 +140,16 @@ export const AlarmHeader: FC<AlarmHeaderProps> = ({
                 className={`relative flex min-w-11 cursor-pointer items-center justify-center ${compact ? "h-11" : "h-[3.625rem]"}`}
                 onClick={() => router.push("/notifications")}
               >
-                <img
-                  src={PUBLIC_ASSETS.icons.bell}
-                  alt=""
-                  width={compact ? 24 : 32}
-                  height={compact ? 24 : 32}
-                />
+                {compact ? (
+                  <Bell className="size-[23px]" fill="none" strokeWidth={1.8} />
+                ) : (
+                  <img
+                    src={PUBLIC_ASSETS.icons.bell}
+                    alt=""
+                    width={32}
+                    height={32}
+                  />
+                )}
                 {unreadCount > 0 && (
                   <span className="absolute right-1 top-2 h-2 w-2 rounded-full bg-brand" />
                 )}

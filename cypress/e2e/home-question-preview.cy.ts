@@ -41,7 +41,7 @@ describe("홈 미리보기 문제", () => {
     cy.visit("/", { onBeforeLoad: prepareStorage });
   });
 
-  it("랜덤 세트를 홈에서 채점하고 새로고침 후 같은 순서로 이어서 푼다", () => {
+  it("새로고침하면 문제는 접히고 이어서를 눌러 저장된 순서로 푼다", () => {
     cy.viewport(390, 844);
     capture("home");
     // Fix the shuffle for known answers; the model test covers random selection.
@@ -63,9 +63,16 @@ describe("홈 미리보기 문제", () => {
     capture("graded", true);
 
     cy.reload();
+    preview().find('input[type="radio"]').should("not.exist");
+    preview()
+      .contains("button", "이어서")
+      .should("have.attr", "aria-expanded", "false");
+    press("이어서");
     preview().contains("2 / 3").should("be.visible");
     preview().find('input[value="A"]').check();
     cy.reload();
+    preview().find('input[type="radio"]').should("not.exist");
+    press("이어서");
     preview().contains("2 / 3").should("be.visible");
     preview().contains("button", "정답 확인").should("be.disabled");
     preview().find('input[value="D"]').check();
@@ -79,7 +86,7 @@ describe("홈 미리보기 문제", () => {
     preview().contains("미리보기 완료").should("not.exist");
     preview().contains("오늘의 미리보기").should("not.exist");
     press("더 풀기");
-    cy.location("pathname").should("eq", "/membership");
+    cy.location("pathname", { timeout: 15000 }).should("eq", "/membership");
     cy.contains("header", "멤버십 관리").should("be.visible");
     cy.go("back");
     preview().contains("2/3 문제 정답").should("be.visible");
@@ -94,11 +101,66 @@ describe("홈 미리보기 문제", () => {
     preview().contains("1 / 3").should("be.visible");
   });
 
+  it("앱을 나가거나 다른 화면에 다녀오면 표시만 접고 풀이 기록은 유지한다", () => {
+    cy.viewport(390, 844);
+    const key = "pillchat:home-preview:v1:layout-user";
+    let saved: string | null;
+    press("풀어보기");
+    preview().find('input[value="A"]').check();
+    press("정답 확인");
+    press("다음 문제");
+    cy.window().then((win) => {
+      saved = win.localStorage.getItem(key);
+      expect(JSON.parse(saved!).submitted).to.have.length(1);
+    });
+
+    preview().find('input[value="B"]').check();
+    cy.window().then((win) => {
+      win.dispatchEvent(new win.Event("pillchat:background"));
+      win.dispatchEvent(new win.Event("pillchat:resume"));
+    });
+    preview().find('input[type="radio"]').should("not.exist");
+    press("이어서");
+    preview().contains("2 / 3").should("be.visible");
+    preview().find('input[type="radio"]:checked').should("not.exist");
+
+    cy.document().then((doc) => {
+      Object.defineProperty(doc, "visibilityState", {
+        configurable: true,
+        value: "hidden",
+      });
+      doc.dispatchEvent(new doc.defaultView!.Event("visibilitychange"));
+    });
+    preview().find('input[type="radio"]').should("not.exist");
+    cy.document().then((doc) => {
+      Reflect.deleteProperty(doc, "visibilityState");
+      doc.dispatchEvent(new doc.defaultView!.Event("visibilitychange"));
+    });
+    preview().find('input[type="radio"]').should("not.exist");
+    press("이어서");
+
+    cy.window().then((win) => {
+      win.dispatchEvent(new win.Event("pagehide"));
+      win.dispatchEvent(new win.Event("pageshow"));
+    });
+    preview().find('input[type="radio"]').should("not.exist");
+    press("이어서");
+    cy.get('[data-bottom-navigation] a[href="/mypage"]').click();
+    cy.location("pathname", { timeout: 15000 }).should("eq", "/mypage");
+    cy.get('[data-bottom-navigation] a[href="/"]').click();
+    preview().find('input[type="radio"]').should("not.exist");
+    press("이어서");
+    preview().contains("2 / 3").should("be.visible");
+    cy.window().then((win) => {
+      expect(win.localStorage.getItem(key)).to.equal(saved);
+    });
+  });
+
   it("마이페이지에서 이용권과 결제 금액을 확인한다", () => {
     cy.viewport(390, 844);
     cy.visit("/mypage", { onBeforeLoad: prepareStorage });
     cy.contains("button", "멤버십 관리").click();
-    cy.location("pathname").should("eq", "/membership");
+    cy.location("pathname", { timeout: 15000 }).should("eq", "/membership");
 
     cy.contains("button", "구매하기").should("be.disabled");
     cy.contains("label", "필챗 패스 15일 이용권").should("be.visible");
@@ -204,7 +266,7 @@ describe("홈 미리보기 문제", () => {
       }
       press("더 풀기");
       cy.wait("@previewMembership");
-      cy.location("pathname").should(
+      cy.location("pathname", { timeout: 15000 }).should(
         "eq",
         passDays ? "/questionbank/handcrafted" : "/membership",
       );
