@@ -1,55 +1,24 @@
 "use client";
 
-import { PUBLIC_ASSETS } from "@/constants/assets";
+import {
+  HiLifebuoy,
+  HiMegaphone,
+  HiShieldCheck,
+  HiDocumentText,
+  HiArrowRightOnRectangle,
+  HiUserMinus,
+} from "react-icons/hi2";
+import { SystemField } from "@/components/atoms/SystemField";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
 import { useState } from "react";
 
-import { CustomHeader, SelectModal } from "@/components/molecules";
+import { SelectModal } from "@/components/molecules";
 import { useRouter } from "@/lib/navigation";
 
 import { useDelete, useLogout } from "../mypage/_hooks";
 
 type ModalType = "logout" | "withdraw" | null;
-
-interface SettingItemProps {
-  icon: string;
-  title: string;
-  onClick?: () => void;
-  danger?: boolean;
-}
-
-function SettingItem({
-  icon,
-  title,
-  onClick,
-  danger = false,
-}: SettingItemProps) {
-  const content = (
-    <>
-      <img src={icon} alt="" className="h-8 w-8 shrink-0" />
-      <span
-        className={`text-base font-semibold leading-6 ${
-          danger ? "text-[#999]" : "text-[#222]"
-        }`}
-      >
-        {title}
-      </span>
-    </>
-  );
-
-  if (!onClick) {
-    return <div className="flex w-full items-center gap-3 py-3">{content}</div>;
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full items-center gap-3 py-3 text-left"
-    >
-      {content}
-    </button>
-  );
-}
 
 export default function SettingPage() {
   const router = useRouter();
@@ -58,43 +27,45 @@ export default function SettingPage() {
   const [openModal, setOpenModal] = useState<ModalType>(null);
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-app bg-white">
-      <CustomHeader title="전체 설정" />
+    <div className="learning-brand-palette mx-auto min-h-dvh w-full max-w-app bg-background">
+      <PracticeHeader title="전체 설정" separator={false} />
 
-      <main className="px-6 pb-10 pt-4">
-        <section className="flex flex-col gap-1">
-          <SettingItem
-            icon={PUBLIC_ASSETS.icons.headset}
+      <main className={screenUI.content}>
+        <section className="flex flex-col">
+          <SystemField
+            icon={<HiLifebuoy />}
             title="고객센터"
             onClick={() => router.push("/support")}
           />
-          <SettingItem
-            icon={PUBLIC_ASSETS.icons.notice}
+          <SystemField
+            icon={<HiMegaphone />}
             title="공지사항"
             onClick={() => router.push("/notices")}
           />
-          <SettingItem
-            icon={PUBLIC_ASSETS.icons.privacyPolicy}
+          <SystemField
+            icon={<HiShieldCheck />}
             title="개인정보 처리방침"
+            onClick={() => router.push("/legal/privacy")}
           />
-          <SettingItem
-            icon={PUBLIC_ASSETS.icons.terms}
+          <SystemField
+            icon={<HiDocumentText />}
             title="서비스 이용약관"
+            onClick={() => router.push("/legal/terms")}
           />
         </section>
 
-        <div className="my-5 h-px w-full bg-[#eeeeee]" />
+        <div className="h-7" />
 
-        <section className="flex flex-col gap-1">
-          <SettingItem
-            icon={PUBLIC_ASSETS.icons.logout}
+        <section className="flex flex-col">
+          <SystemField
+            icon={<HiArrowRightOnRectangle />}
             title="로그아웃"
             onClick={() => setOpenModal("logout")}
           />
-          <SettingItem
-            icon={PUBLIC_ASSETS.icons.userRemove}
+          <SystemField
+            icon={<HiUserMinus />}
             title="계정탈퇴"
-            danger
+            textColor="text-muted-foreground"
             onClick={() => setOpenModal("withdraw")}
           />
         </section>

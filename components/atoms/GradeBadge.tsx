@@ -26,7 +26,7 @@ const gradeColors: Record<string, string> = {
   MYEONGYAK: "#800C00",
 };
 
-export const GradeBadge: FC = () => {
+export const GradeBadge: FC<{ muted?: boolean }> = ({ muted = false }) => {
   const [grade] = useAtom(gradeAtom);
 
   // 등급이 없거나 빈 문자열이면 표시하지 않음
@@ -37,11 +37,15 @@ export const GradeBadge: FC = () => {
   const displayText = gradeLabels[grade] || grade;
 
   return (
-    <div
-      className="flex h-[1.375rem] w-auto items-center justify-end rounded-full px-3 text-sm text-white"
-      style={{ backgroundColor }}
+    <span
+      className={
+        muted
+          ? "rounded-md bg-muted px-2 py-1 text-[11px] font-medium leading-4 text-muted-foreground"
+          : "flex h-[1.375rem] w-auto items-center justify-end rounded-full px-3 text-sm text-white"
+      }
+      style={muted ? undefined : { backgroundColor }}
     >
       {displayText}
-    </div>
+    </span>
   );
 };

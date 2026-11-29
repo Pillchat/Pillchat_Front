@@ -1,5 +1,10 @@
+import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { screenUI } from "@/components/ui/screen-styles";
+
 interface option {
-  iconSrc: string;
+  iconSrc?: string;
+  icon?: ReactNode;
   title: string;
   description?: string;
   textColor?: string;
@@ -8,32 +13,41 @@ interface option {
 
 export function SystemField({
   iconSrc,
+  icon,
   title,
   description,
-  textColor = "text-black",
+  textColor = "text-foreground",
   onClick,
 }: option) {
-  const normalizedIconSrc = iconSrc.startsWith("/") ? iconSrc : `/${iconSrc}`;
+  const normalizedIconSrc = iconSrc?.startsWith("/") ? iconSrc : `/${iconSrc}`;
 
   return (
-    <button
-      type="button"
-      className="flex min-h-14 w-full items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-      onClick={onClick}
-    >
-      <img
-        src={normalizedIconSrc}
-        alt=""
-        className="h-10 w-10 shrink-0 object-contain"
-      />
+    <button type="button" className={screenUI.row} onClick={onClick}>
+      <span aria-hidden="true" className={screenUI.icon}>
+        {icon ||
+          (iconSrc && (
+            <img
+              src={normalizedIconSrc}
+              alt=""
+              className="size-7 object-contain"
+            />
+          ))}
+      </span>
       <div className="min-w-0 flex-1">
-        <p className={`text-title-large ${textColor}`}>{title}</p>
+        <p
+          className={`text-[15px] font-semibold leading-[22px] tracking-[-0.3px] ${textColor}`}
+        >
+          {title}
+        </p>
         {description && (
-          <p className="mt-1 text-body-medium text-muted-foreground">
-            {description}
-          </p>
+          <p className={screenUI.rowDescription}>{description}</p>
         )}
       </div>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-[18px] text-muted-foreground"
+        strokeWidth={1.5}
+      />
     </button>
   );
 }

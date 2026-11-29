@@ -1,7 +1,7 @@
 "use client";
 
-import { Play } from "lucide-react";
-import EntryButton from "@/app/(questionbank)/questionbank/_components/EntryButton";
+import { Play } from "@/components/home/icons";
+import HomeFeatureAction from "@/components/home/HomeFeatureAction";
 import type { DashboardAttempt } from "@/lib/learning/dashboard";
 import {
   learningDisplayTitle,
@@ -25,39 +25,33 @@ export default function ResumeLearningCard({
       )
     : 0;
   return (
-    <div className="mt-2">
-      <EntryButton
-        compact
+    <div>
+      <HomeFeatureAction
+        primary
+        action="이어서"
         icon={
           <Play
             aria-hidden="true"
-            className="h-6 w-6 text-primary"
+            className="size-7 text-brand"
             strokeWidth={1.5}
           />
         }
         title={learningDisplayTitle(attempt.source, attempt.title)}
-        subtitle={
+        description={
           <>
-            <span className="block">
-              {[
-                attempt.subject,
-                attempt.topic,
-                learningSourceLabel(attempt.source, attempt.title),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+            <span>
+              {attempt.topic ||
+                attempt.subject ||
+                learningSourceLabel(attempt.source, attempt.title)}
             </span>
-            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-small">
-              <span>
-                응답 {attempt.answeredCount}/{attempt.questionCount}문제
-              </span>
-              <span>
-                진행률{" "}
-                <strong className="font-semibold tabular-nums text-primary">
-                  {percentage}%
-                </strong>
-              </span>
-              <span className="text-primary">이어서 풀기</span>
+            {" · "}
+            <span className="whitespace-nowrap tabular-nums">
+              {attempt.answeredCount}/{attempt.questionCount}문제
+            </span>
+            <span className="sr-only">
+              {" "}
+              · 응답 {attempt.answeredCount}/{attempt.questionCount}문제 ·
+              진행률 {percentage}%
             </span>
           </>
         }

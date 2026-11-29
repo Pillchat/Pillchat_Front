@@ -7,6 +7,7 @@ export const homeUI = {
     "relative flex min-h-[34px] w-[72px] items-center justify-center rounded-[8px] px-2 py-1.5 text-[13px] font-semibold leading-5 after:absolute after:-inset-y-[5px] after:inset-x-0 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary enabled:active:opacity-75 disabled:bg-muted disabled:text-muted-foreground dark:disabled:bg-muted dark:disabled:text-muted-foreground",
   secondaryButton:
     "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800",
+  pointerAwareFocus: "[&:focus[data-pointer-focus]]:outline-0",
   heading: "text-[19px] font-bold leading-7 tracking-[-0.5px]",
   context:
     "mt-2 break-words text-sm font-normal leading-[22px] text-muted-foreground",

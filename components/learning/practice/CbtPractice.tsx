@@ -1,4 +1,6 @@
 "use client";
+import { screenUI } from "@/components/ui/screen-styles";
+import { BookOpen, Clock } from "@/components/home/icons";
 import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
 
 import { LearningBetaNotice } from "@/components/learning/LearningBetaNotice";
@@ -8,7 +10,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  BookOpenCheck,
   Calculator,
   Check,
   ChevronLeft,
@@ -249,7 +250,7 @@ export default function CbtPractice({
               setBank(item.bankId);
               setOrdinal(0);
             }}
-            className={`rounded-xl border px-4 py-3 text-sm ${bank?.bankId === item.bankId ? "border-primary bg-brandSecondary text-primary" : "border-border"}`}
+            className={`${screenUI.choice} ${bank?.bankId === item.bankId ? screenUI.selected : "text-muted-foreground"}`}
           >
             {item.title}
           </button>
@@ -266,16 +267,17 @@ export default function CbtPractice({
         .sort((a, b) => retryTime(b) - retryTime(a))[0];
 
       return (
-        <main className="min-h-dvh bg-white pb-8">
+        <main className="learning-brand-palette mx-auto min-h-dvh w-full max-w-app bg-background pb-8">
           <PracticeHeader
             title="약사국시 CBT 실전 연습"
+            separator={false}
             rightSlot={<TutorialButton onClick={() => setTutorial(true)} />}
           />
           {feedback}
-          <div className="mx-auto max-w-[1024px] px-4 pt-4 sm:px-6">
+          <div className={screenUI.content}>
             <LearningBetaNotice />
             <section className="mt-7">
-              <h1 className="text-xl font-semibold leading-snug sm:text-2xl">
+              <h1 className={screenUI.title}>
                 실제 시험 흐름으로
                 <br />
                 시간 관리와 답안 선택을 연습해요
@@ -285,7 +287,7 @@ export default function CbtPractice({
               </p>
             </section>
             {bankPicker}
-            <p className="mt-4 rounded-xl bg-brandSecondary p-4 text-sm">
+            <p className="mt-4 text-xs leading-5 text-muted-foreground">
               새 문제에서는 이미 푼 문제와 진행 중인 문제를 제외해요. 이전
               문제는 재도전을 선택할 때만 다시 나와요.
             </p>
@@ -296,7 +298,7 @@ export default function CbtPractice({
                   type="button"
                   disabled={s.disabled}
                   onClick={() => setRetryAttempt(latestRetry.attemptId)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left text-sm"
+                  className="flex min-h-16 w-full items-center justify-between gap-3 py-3 text-left text-[15px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
                 >
                   <span>{learningDisplayTitle("CBT", latestRetry.title)}</span>
                   <RotateCcw
@@ -331,14 +333,14 @@ export default function CbtPractice({
             )}
             <div className="mt-5 flex flex-col gap-3">
               <ModeCard
-                icon={<BookOpenCheck className="h-7 w-7 text-primary" />}
+                icon={<BookOpen className="size-7 text-brand" />}
                 title="교시별 연습"
                 description="1~4교시 · 100문제 실전 / 25문제 연습"
                 disabled={s.disabled || !sections.length}
                 onClick={() => setStage("session-select")}
               />
               <ModeCard
-                icon={<Clock3 className="h-7 w-7 text-primary" />}
+                icon={<Clock className="size-7 text-brand" />}
                 title={`전체 ${sections.length || ""}교시 실전`}
                 description="새 문제 100문항 · 쉬는 시간 포함"
                 disabled={
@@ -354,7 +356,7 @@ export default function CbtPractice({
               />
               <Link
                 href="/learning/weakness"
-                className="flex min-h-24 items-center gap-4 rounded-2xl bg-accent/50 p-5"
+                className="flex min-h-20 items-center gap-3 py-4"
               >
                 <RotateCcw className="h-7 w-7 text-primary" />
                 <div>
@@ -393,7 +395,7 @@ export default function CbtPractice({
                   setOrdinal(item.ordinal);
                   setStage("exam-info");
                 }}
-                className="min-h-36 rounded-2xl bg-accent/60 p-5 text-left hover:bg-primary-980"
+                className="min-h-24 rounded-[10px] bg-muted/30 p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
               >
                 <span className="text-sm font-extrabold text-primary">
                   {item.title}
@@ -492,11 +494,12 @@ export default function CbtPractice({
           title="유의사항·동의"
           onBack={() => setStage("device-check")}
         >
-          <ul className="space-y-3 rounded-2xl bg-accent/40 p-5 text-sm leading-6">
+          <ul className="space-y-4 py-2 text-[13px] leading-6">
             {[
               "시간이 종료되면 답안이 자동 제출됩니다.",
               "시험 중에는 정답과 해설이 보이지 않습니다.",
               "앱을 나가도 시험 시간은 계속 흐릅니다.",
+              "CBT는 학습용 모의 기능이며, 결과는 실제 국가시험 점수나 합격 여부를 보장하지 않습니다.",
               "문항과 자료를 외부에 무단 배포할 수 없습니다.",
             ].map((item) => (
               <li key={item} className="flex gap-2">
@@ -505,7 +508,7 @@ export default function CbtPractice({
               </li>
             ))}
           </ul>
-          <label className="mt-5 flex min-h-14 items-center gap-3 rounded-xl bg-accent/40 px-4 py-3 text-sm font-semibold">
+          <label className="mt-5 flex min-h-14 items-center gap-3 py-3 text-[13px] font-medium">
             <input
               type="checkbox"
               checked={consented}

@@ -12,6 +12,12 @@
 
 # testing
 /coverage
+/cypress/screenshots/
+/cypress/videos/
+
+# local design previews, captures, and checkpoints
+/output/design-exploration*/
+/output/design-review/
 
 # next.js
 /.next/

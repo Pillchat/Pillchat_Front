@@ -1,14 +1,12 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import HomeEventIcon from "@/components/home/HomeEventIcon";
-import HomeFeatureAction from "@/components/home/HomeFeatureAction";
 import { Button } from "@/components/ui/button";
-import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
-import { readMembership } from "@/lib/client/membership";
-import { APP_BACKGROUND } from "@/lib/client/nativeApp";
+import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
+import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
   getPreviewQuestion,
   getPreviewQuestionIds,
@@ -24,35 +22,25 @@ import { cn } from "@/lib/utils";
 import { LearningNoticeBoundary } from "@/components/legal/LearningNoticeGate";
 import { homeUI } from "@/components/home/styles";
 
-export default function HomeQuestionPreview({
-  attendance,
-}: {
-  attendance: ReactNode;
-}) {
+export default function HomeQuestionPreview() {
   const userId = useAuthIdentity();
 
-  return (
-    <QuestionPreview
-      key={userId ?? "guest"}
-      userId={userId}
-      attendance={attendance}
-    />
-  );
+  return <QuestionPreview key={userId ?? "guest"} userId={userId} />;
 }
 
-function QuestionPreview({
-  userId,
-  attendance,
-}: {
-  userId: string | null;
-  attendance: ReactNode;
-}) {
+function QuestionPreview({ userId }: { userId: string | null }) {
   const router = useRouter();
+  const { focusProps, restoreFocus } = usePointerAwareFocus();
   // shortcut: Progress is local to this device until preview questions have server catalog IDs.
   const storageKey = userId ? `pillchat:home-preview:v1:${userId}` : null;
+  // A display preference survives daily question resets without changing answers.
+  const expandedStorageKey = userId
+    ? `pillchat:home-preview:expanded:v1:${userId}`
+    : null;
   const [progress, setProgress] = useState<PreviewProgress | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const expandedPreference = useRef(true);
   const questionStart = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<HTMLHeadingElement>(null);
   const actionButton = useRef<HTMLButtonElement>(null);
@@ -67,13 +55,29 @@ function QuestionPreview({
       let stored: string | null = null;
       try {
         if (storageKey) stored = localStorage.getItem(storageKey);
+        if (expandedStorageKey)
+          expandedPreference.current =
+            localStorage.getItem(expandedStorageKey) !== "false";
       } catch {
         // The quiz stays available if storage is blocked.
       }
       const restored = readPreviewProgress(stored, today);
+      if (!restored.attempt) {
+        const questionIds = getPreviewQuestionIds(restored.submitted);
+        if (questionIds.length) {
+          restored.chapters = previewChapters;
+          restored.attempt = { questionIds, answers: [], position: 0 };
+        }
+      }
+      try {
+        if (storageKey)
+          localStorage.setItem(storageKey, JSON.stringify(restored));
+      } catch {
+        // Showing a question does not submit an answer; storage is optional.
+      }
       setProgress(restored);
       setSelected(null);
-      setExpanded(false);
+      setExpanded(expandedPreference.current);
       window.clearTimeout(timer);
       timer = window.setTimeout(
         restore,
@@ -81,34 +85,38 @@ function QuestionPreview({
       );
     };
     const sync = (event: StorageEvent) => {
-      if (storageKey && event.key === storageKey) restore();
+      if (expandedStorageKey && event.key === expandedStorageKey) {
+        expandedPreference.current = event.newValue !== "false";
+        setExpanded(expandedPreference.current);
+      } else if (
+        storageKey &&
+        (event.key === storageKey || event.key === null)
+      ) {
+        restore();
+      }
+    };
+    const clearSelection = () => setSelected(null);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") clearSelection();
+      else restore();
     };
     restore();
     window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener(APP_RESUME, restore);
+    window.addEventListener("pagehide", clearSelection);
+    window.addEventListener(APP_BACKGROUND, clearSelection);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("storage", sync);
-    };
-  }, [storageKey]);
-
-  useEffect(() => {
-    // Expansion belongs to this visit, never to the saved learning progress.
-    const collapse = () => {
-      setExpanded(false);
-      setSelected(null);
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") collapse();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", collapse);
-    window.addEventListener(APP_BACKGROUND, collapse);
-    return () => {
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener(APP_RESUME, restore);
+      window.removeEventListener("pagehide", clearSelection);
+      window.removeEventListener(APP_BACKGROUND, clearSelection);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", collapse);
-      window.removeEventListener(APP_BACKGROUND, collapse);
     };
-  }, []);
+  }, [storageKey, expandedStorageKey]);
 
   function save(next: PreviewProgress) {
     if (next.studyDate !== previewStudyDate()) {
@@ -138,6 +146,23 @@ function QuestionPreview({
     ? Math.max(0, DAILY_PREVIEW_LIMIT - progress.submitted.length)
     : 0;
   const quizId = `${titleId}-quiz`;
+  const descriptionId = `${titleId}-description`;
+  const isQuestionOpen = expanded && !!question;
+  const isComplete = !!progress && !question && !remainingCount;
+  const title = isComplete ? "오늘의 문제 완료" : "오늘의 문제";
+  const action = !progress
+    ? "준비 중"
+    : attempt
+      ? question
+        ? isQuestionOpen
+          ? "문제 접기"
+          : attempt.answers.length
+            ? "이어서 풀기"
+            : `${DAILY_PREVIEW_LIMIT}문제 풀기`
+        : "더 풀기"
+      : remainingCount
+        ? `${DAILY_PREVIEW_LIMIT}문제 풀기`
+        : "완료";
 
   function focusPrompt() {
     requestAnimationFrame(() => {
@@ -166,89 +191,107 @@ function QuestionPreview({
     openQuestion();
   }
 
+  function saveExpanded(next: boolean) {
+    expandedPreference.current = next;
+    setExpanded(next);
+    try {
+      if (expandedStorageKey)
+        localStorage.setItem(expandedStorageKey, String(next));
+    } catch {
+      // Keep the user's choice in memory when browser storage is unavailable.
+    }
+  }
+
   function openQuestion() {
-    setExpanded(true);
+    saveExpanded(true);
     focusPrompt();
   }
 
-  async function continueLearning() {
+  function closeQuestion() {
+    saveExpanded(false);
+    requestAnimationFrame(() => restoreFocus(actionButton.current));
+  }
+
+  function continueLearning() {
     if (!progress) return;
-    if (remainingCount) {
-      save({ ...progress, attempt: null });
-      router.push("/questionbank/handcrafted");
-      return;
-    }
-    if (!MEMBERSHIP_CHECKOUT_ENABLED) {
-      router.push("/questionbank/handcrafted");
-      return;
-    }
-    const membership = await readMembership().catch(() => null);
-    router.push(
-      membership?.passDays ? "/questionbank/handcrafted" : "/membership",
-    );
+    if (remainingCount) save({ ...progress, attempt: null });
+    router.push("/questionbank/handcrafted");
   }
 
   return (
     <>
       <section aria-label="오늘의 문제" aria-busy={!progress}>
-        <HomeFeatureAction
-          ref={actionButton}
-          icon={<HomeEventIcon kind="quiz" />}
-          title={
-            progress && !question && !remainingCount
-              ? "오늘의 문제를 마쳤어요"
-              : "짧게 풀고 감을 유지해요"
-          }
-          titleId={titleId}
-          description={
-            <>
-              오늘의 문제 ·{" "}
-              <span className="whitespace-nowrap tabular-nums">
-                {attempt && !question ? (
-                  <>
-                    <span className={homeUI.accent}>
-                      {correctCount}/{attempt.questionIds.length}
-                    </span>{" "}
-                    문제 정답
-                  </>
-                ) : attempt ? (
-                  `${attempt.position + 1} / ${attempt.questionIds.length}문제`
-                ) : progress && !remainingCount ? (
-                  `${DAILY_PREVIEW_LIMIT}문제 완료`
-                ) : (
-                  "랜덤 3문제"
-                )}
-              </span>
-            </>
-          }
-          disabled={!progress || (!attempt && !remainingCount)}
-          onClick={
-            attempt ? (question ? openQuestion : continueLearning) : start
-          }
-          aria-controls={question ? quizId : undefined}
-          aria-expanded={question ? expanded : undefined}
-          action={
-            !progress
-              ? "준비 중"
-              : attempt
+        <div className="grid min-h-[88px] grid-cols-[36px_minmax(0,1fr)_88px] items-center gap-3 py-3.5">
+          <span
+            aria-hidden="true"
+            className="flex size-9 items-center justify-center text-brand [&_svg]:size-7"
+          >
+            <HomeEventIcon kind="quiz" />
+          </span>
+          <div className="min-w-0 break-words">
+            <h2
+              id={titleId}
+              className="text-[15px] font-semibold leading-[22px] tracking-[-0.3px] text-foreground"
+            >
+              {title}
+            </h2>
+            <p
+              id={descriptionId}
+              className="mt-1 text-xs tabular-nums leading-[18px] text-muted-foreground"
+            >
+              {attempt && !question ? (
+                <>
+                  <span className={homeUI.accent}>
+                    {correctCount}/{attempt.questionIds.length}
+                  </span>{" "}
+                  문제 정답
+                </>
+              ) : attempt?.answers.length ? (
+                `${attempt.answers.length}/${attempt.questionIds.length}문제 완료`
+              ) : progress && !remainingCount ? (
+                `${DAILY_PREVIEW_LIMIT}문제 완료`
+              ) : (
+                `전문검수 ${DAILY_PREVIEW_LIMIT}문제 · 무료`
+              )}
+            </p>
+          </div>
+          <button
+            {...focusProps}
+            ref={actionButton}
+            type="button"
+            className={cn(
+              "flex min-h-11 w-full items-center justify-center rounded-[8px] px-2 py-2.5 text-[13px] font-semibold leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary enabled:active:brightness-95 disabled:bg-muted disabled:text-muted-foreground",
+              isQuestionOpen || isComplete
+                ? homeUI.secondaryButton
+                : "bg-brand text-brand-foreground",
+              homeUI.pointerAwareFocus,
+            )}
+            aria-label={`${title}, ${action}`}
+            aria-describedby={descriptionId}
+            disabled={!progress || (!attempt && !remainingCount)}
+            onClick={
+              attempt
                 ? question
-                  ? "이어서"
-                  : "더 풀기"
-                : remainingCount
-                  ? "풀어보기"
-                  : "완료"
-          }
-        />
+                  ? expanded
+                    ? closeQuestion
+                    : openQuestion
+                  : continueLearning
+                : start
+            }
+            aria-controls={question ? quizId : undefined}
+            aria-expanded={question ? expanded : undefined}
+          >
+            {action}
+          </button>
+        </div>
         <div id={quizId}>
           {expanded && progress && attempt && question && userId ? (
             <LearningNoticeBoundary
               userId={userId}
+              deferDialog
               onCancel={() => {
-                setExpanded(false);
+                closeQuestion();
                 setSelected(null);
-                requestAnimationFrame(() =>
-                  actionButton.current?.focus({ preventScroll: true }),
-                );
               }}
             >
               <div className="mt-3">
@@ -375,7 +418,7 @@ function QuestionPreview({
 
                 <Button
                   type="button"
-                  className="mt-3 w-full hover:bg-primary active:bg-primary active:brightness-95"
+                  className="mt-3 h-12 w-full rounded-[10px] bg-brand text-[15px] font-semibold text-brand-foreground hover:bg-brand active:bg-brand active:brightness-95 disabled:bg-muted disabled:text-muted-foreground"
                   disabled={!choiceId}
                   onClick={() => {
                     if (submittedAnswer) {
@@ -401,7 +444,6 @@ function QuestionPreview({
           ) : null}
         </div>
       </section>
-      {attendance}
     </>
   );
 }

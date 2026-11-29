@@ -50,7 +50,7 @@ const SolvePage = () => {
       router.replace(
         saved
           ? `/learning/ai?session=${encodeURIComponent(saved)}`
-          : "/questionbank",
+          : "/questionbank/generate",
       );
     }
     if (session) {
@@ -63,44 +63,53 @@ const SolvePage = () => {
   // 모든 문제 완료 시 퀴즈 종료 API 호출 → 결과 페이지 이동
   useEffect(() => {
     if (!session?.isComplete) return;
+    let active = true;
 
     const finishQuiz = async () => {
       try {
         await fetchAPI(`/api/questionbank/quiz/${session.sessionId}`, "POST", {
           action: "finish",
         });
+        if (!active) return;
         setFinishError(false);
-        router.push(
+        router.replace(
           `/questionbank/result?session=${encodeURIComponent(String(session.sessionId))}`,
         );
       } catch {
-        setFinishError(true);
+        if (active) setFinishError(true);
       }
     };
     finishQuiz();
+    return () => {
+      active = false;
+    };
   }, [session?.isComplete, session?.sessionId, router, finishRetry]);
 
   if (finishError)
     return (
-      <div className="p-6">
-        <p role="alert">제출 결과를 확인하지 못했습니다.</p>
-        <button
-          onClick={() => {
-            setFinishError(false);
-            setFinishRetry((n) => n + 1);
-          }}
-        >
-          종료 요청 다시 시도
-        </button>
+      <div>
+        <CustomHeader title="AI 문제 풀이" backHref="/questionbank/generate" />
+        <div className="p-6">
+          <p role="alert">제출 결과를 확인하지 못했습니다.</p>
+          <button
+            onClick={() => {
+              setFinishError(false);
+              setFinishRetry((n) => n + 1);
+            }}
+          >
+            종료 요청 다시 시도
+          </button>
+        </div>
       </div>
     );
 
   if (!session || !currentQuestion) {
     return (
-      <div className="flex h-dvh items-center justify-center">
+      <div className="flex h-dvh flex-col">
+        <CustomHeader title="AI 문제 풀이" backHref="/questionbank/generate" />
         <LoadingIndicator
           label="로딩 중..."
-          className="text-muted-foreground"
+          className="flex-1 text-muted-foreground"
         />
       </div>
     );
@@ -265,7 +274,11 @@ const SolvePage = () => {
 
   return (
     <div className="flex h-dvh select-none flex-col">
-      <CustomHeader title={session.title} showIcon />
+      <CustomHeader
+        title={session.title}
+        backHref="/questionbank/generate"
+        showIcon
+      />
       <QuizProgressBar />
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">

@@ -20,7 +20,7 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (
     !MEMBERSHIP_CHECKOUT_ENABLED &&
-    pathname.replace(/\/$/, "") === "/membership"
+    (pathname === "/membership" || pathname.startsWith("/membership/"))
   ) {
     return NextResponse.redirect(new URL("/mypage", request.url));
   }

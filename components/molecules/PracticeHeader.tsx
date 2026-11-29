@@ -11,6 +11,7 @@ interface PracticeHeaderProps {
   subtitle?: string;
   onBack?: () => void;
   backHref?: string;
+  showBackButton?: boolean;
   rightSlot?: ReactNode;
   separator?: boolean;
   className?: string;
@@ -21,6 +22,7 @@ export function PracticeHeader({
   subtitle,
   onBack,
   backHref,
+  showBackButton = true,
   rightSlot,
   separator = true,
   className,
@@ -49,14 +51,18 @@ export function PracticeHeader({
         className,
       )}
     >
-      <button
-        type="button"
-        onClick={handleBack}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-gray-100"
-        aria-label="이전 화면"
-      >
-        <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-      </button>
+      {showBackButton ? (
+        <button
+          type="button"
+          onClick={handleBack}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-gray-100"
+          aria-label="이전 화면"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+      ) : (
+        <div aria-hidden="true" className="size-10 shrink-0" />
+      )}
 
       <div className="min-w-0 text-center">
         <p className="text-sm font-bold text-foreground">{title}</p>

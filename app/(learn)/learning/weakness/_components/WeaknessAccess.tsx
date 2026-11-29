@@ -10,16 +10,23 @@ import { Button } from "@/components/ui/button";
 export function WeaknessAccess({
   returnTo,
   children,
+  showBackButton = true,
 }: {
   returnTo: string;
   children: ReactNode;
+  showBackButton?: boolean;
 }) {
   const userId = useAuthIdentity();
   if (userId) return children;
 
   return (
     <AppShell>
-      <PracticeHeader title="약점공략" backHref="/" separator={false} />
+      <PracticeHeader
+        title="약점공략"
+        backHref="/"
+        showBackButton={showBackButton}
+        separator={false}
+      />
       <main className="px-6 py-8">
         <div className="space-y-4 rounded-2xl bg-gray-50 p-5">
           <h1 className="text-headline-small">

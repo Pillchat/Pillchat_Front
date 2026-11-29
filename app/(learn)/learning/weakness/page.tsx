@@ -9,7 +9,7 @@ export default async function Page({
 }) {
   const filters = readWeaknessFilters(await searchParams);
   return (
-    <WeaknessAccess returnTo={weaknessHref(filters)}>
+    <WeaknessAccess returnTo={weaknessHref(filters)} showBackButton={false}>
       <WeaknessMain filters={filters} />
     </WeaknessAccess>
   );

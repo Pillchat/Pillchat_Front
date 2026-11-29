@@ -8,7 +8,9 @@ import {
 } from "@/store/profile";
 
 import { useState, useRef, ChangeEvent } from "react";
-import { CustomHeader, IconInputField } from "@/components/molecules";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
+import { X } from "lucide-react";
 import { ProfileImg, SolidButton, Toast } from "@/components/atoms";
 import { useRouter } from "next/navigation";
 import { uploadProfile } from "@/lib/client/upload";
@@ -62,17 +64,21 @@ const EditProfile = () => {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center">
-      <CustomHeader title="프로필 편집" />
+    <div className="learning-brand-palette mx-auto flex min-h-dvh w-full max-w-app flex-col bg-background">
+      <PracticeHeader title="프로필 편집" separator={false} />
 
       <div className="mt-7 flex w-full flex-col items-center gap-4">
-        <ProfileImg src={tempProfileImg} />
-        <div
+        <ProfileImg
+          src={tempProfileImg}
+          className="size-20 rounded-2xl border-0"
+        />
+        <button
+          type="button"
           onClick={handleProfileImgClick}
-          className="cursor-pointer rounded-3xl bg-muted px-5 py-3 transition-colors hover:bg-muted/80"
+          className="min-h-11 px-3 text-[13px] font-semibold text-brand focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
         >
           프로필 이미지 변경
-        </div>
+        </button>
         <input
           type="file"
           accept="image/*"
@@ -82,18 +88,40 @@ const EditProfile = () => {
         />
       </div>
 
-      <div className="mt-5 flex w-[90%] flex-col gap-[5px]">
-        <IconInputField
-          content="닉네임"
-          value={tempNickname}
-          onChange={(e) => setTempNickname(e.target.value)}
-          onIconClick={() => setTempNickname("")}
-          placeholder="닉네임을 적어주세요"
-        />
+      <div className="mt-7 px-6">
+        <label htmlFor="profile-nickname" className={screenUI.sectionLabel}>
+          닉네임
+        </label>
+        <div className="relative mt-3">
+          <input
+            id="profile-nickname"
+            value={tempNickname}
+            onChange={(e) => setTempNickname(e.target.value)}
+            placeholder="닉네임을 적어주세요"
+            className={`${screenUI.input} pr-12`}
+          />
+          {tempNickname && (
+            <button
+              type="button"
+              aria-label="닉네임 지우기"
+              onClick={() => setTempNickname("")}
+              className="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center text-muted-foreground"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          )}
+        </div>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          2자 이상으로 입력해 주세요.
+        </p>
       </div>
 
       <div className="mt-auto w-full px-[5%] pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8">
-        <SolidButton content="변경" onClick={handleSave} />
+        <SolidButton
+          content="변경"
+          onClick={handleSave}
+          className={`${screenUI.primary} h-12`}
+        />
       </div>
 
       <Toast
