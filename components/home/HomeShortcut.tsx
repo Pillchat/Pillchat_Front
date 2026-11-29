@@ -1,21 +1,27 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 export default function HomeShortcut({
   title,
   description,
   icon,
   onClick,
+  className,
 }: {
   title: string;
   description: string;
   icon: ReactNode;
   onClick: () => void;
+  className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="grid min-h-20 min-w-0 grid-cols-[24px_minmax(0,1fr)] content-start items-center gap-x-2 gap-y-2.5 py-2 text-left focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-75"
+      className={cn(
+        "grid min-h-20 min-w-0 grid-cols-[24px_minmax(0,1fr)] content-start items-center gap-x-2 gap-y-2.5 py-2 text-left focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-75",
+        className,
+      )}
     >
       <span
         aria-hidden="true"

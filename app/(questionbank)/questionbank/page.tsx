@@ -12,7 +12,11 @@ export default function QuestionBankPage() {
   const router = useRouter();
   return (
     <AppShell className="learning-brand-palette">
-      <PracticeHeader title="문제 풀기" backHref="/" separator={false} />
+      <PracticeHeader
+        title="문제 풀기"
+        showBackButton={false}
+        separator={false}
+      />
       <main className="space-y-8 px-6 py-6">
         <PracticeResume />
         <section aria-labelledby="practice-options">

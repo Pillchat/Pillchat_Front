@@ -222,7 +222,11 @@ export default function WeaknessMain({
       className="learning-brand-palette flex flex-col"
       bottomSpacing="nav"
     >
-      <PracticeHeader title="약점공략" backHref="/" separator={false} />
+      <PracticeHeader
+        title="약점공략"
+        showBackButton={false}
+        separator={false}
+      />
       <h1 className="sr-only">약점공략</h1>
       <main className="flex flex-col gap-8 px-6 pb-6 pt-4 md:px-10">
         <section

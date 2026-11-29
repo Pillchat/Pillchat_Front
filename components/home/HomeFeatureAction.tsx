@@ -10,6 +10,7 @@ import { homeUI } from "./styles";
 type Props = Omit<ComponentPropsWithoutRef<"button">, "title" | "children"> & {
   title: string;
   titleId?: string;
+  titleClassName?: string;
   description: ReactNode;
   icon: ReactNode;
   action: string;
@@ -21,6 +22,7 @@ const HomeFeatureAction = forwardRef<HTMLButtonElement, Props>(
     {
       title,
       titleId,
+      titleClassName,
       description,
       icon,
       action,
@@ -42,7 +44,10 @@ const HomeFeatureAction = forwardRef<HTMLButtonElement, Props>(
         <div className="min-w-0 break-words">
           <p
             id={titleId}
-            className="text-[15px] font-semibold leading-[22px] tracking-[-0.3px] text-foreground"
+            className={cn(
+              "text-[15px] font-semibold leading-[22px] tracking-[-0.3px] text-foreground",
+              titleClassName,
+            )}
           >
             {title}
           </p>

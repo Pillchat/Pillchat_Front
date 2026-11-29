@@ -69,6 +69,29 @@ export const CircleHelp = previewIcon("circle-help", [
   ["path", { d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" }],
   ["path", { d: "M12 17h.01" }],
 ]);
+
+// Three overlapping question sheets, using the same solid silhouette as home.
+export const DailyQuestions = previewIcon(
+  "daily-questions",
+  [
+    [
+      "path",
+      { d: "M10 2h10a2 2 0 0 1 2 2v12a1 1 0 0 1-2 0V4H10a1 1 0 0 1 0-2Z" },
+    ],
+    [
+      "path",
+      { d: "M7 5h10a2 2 0 0 1 2 2v12a1 1 0 0 1-2 0V7H7a1 1 0 0 1 0-2Z" },
+    ],
+    [
+      "path",
+      {
+        d: "M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Zm1.5 4v1.5h7V12h-7Zm0 4v1.5h5V16h-5Z",
+        fillRule: "evenodd",
+      },
+    ],
+  ],
+  { stroke: "none" },
+);
 export const House = previewIcon("house", [
   ["path", { d: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" }],
   [
