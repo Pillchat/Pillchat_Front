@@ -11,11 +11,7 @@
       "icons": 13,
       "placeholders": 0,
       "font": "Pretendard, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", sans-serif",
-      "loadedFonts": [
-        "Pretendard",
-        "Pretendard",
-        "Pretendard"
-      ],
+      "loadedFonts": ["Pretendard", "Pretendard", "Pretendard"],
       "images": [
         {
           "complete": true,
@@ -39,12 +35,7 @@
       "icons": 12,
       "placeholders": 0,
       "font": "Pretendard, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", sans-serif",
-      "loadedFonts": [
-        "Pretendard",
-        "Pretendard",
-        "Pretendard",
-        "Pretendard"
-      ],
+      "loadedFonts": ["Pretendard", "Pretendard", "Pretendard", "Pretendard"],
       "images": [],
       "overflow": []
     }

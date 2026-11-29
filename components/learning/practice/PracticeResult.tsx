@@ -353,9 +353,7 @@ export function PracticeResult({
       {body}
     </div>
   ) : (
-    <AppShell
-      className="learning-brand-palette bg-background"
-    >
+    <AppShell className="learning-brand-palette bg-background">
       <PracticeHeader
         separator={false}
         className="bg-background"

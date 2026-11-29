@@ -187,14 +187,19 @@ describe("전문검수문제 실제 학습 범위 선택", () => {
       .contains("button", "심혈관계질환")
       .focus()
       .then(($button) => $button[0].click());
-    group("세부주제 선택").contains("button", /^전체$/).should("be.focused");
+    group("세부주제 선택")
+      .contains("button", /^전체$/)
+      .should("be.focused");
     chooseTopic("고혈압");
     cy.get('button[aria-label^="단원 변경"]')
       .focus()
       .then(($button) => $button[0].click());
-    group("단원 선택").contains("button", "심혈관계질환").should("be.focused")
+    group("단원 선택")
+      .contains("button", "심혈관계질환")
+      .should("be.focused")
       .then(($button) => $button[0].click());
-    group("세부주제 선택").contains("button", "고혈압")
+    group("세부주제 선택")
+      .contains("button", "고혈압")
       .should("be.focused")
       .should("have.attr", "aria-pressed", "true");
   });
