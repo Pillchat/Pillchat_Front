@@ -5,16 +5,9 @@ import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 import { PillLoader } from "@/components/atoms/PillLoader";
 
 import Link from "next/link";
-import {
-  Check,
-  List,
-  Plus,
-  RotateCcw,
-  Shuffle,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, List, Plus, RotateCcw, Shuffle, Trash2, X } from "lucide-react";
+import { screenUI } from "@/components/ui/screen-styles";
+import { Flashcards } from "@/components/home/icons";
 import {
   useEffect,
   useImperativeHandle,
@@ -107,7 +100,8 @@ export function FlashcardLibraryPanel({
           if (busy) event.preventDefault();
         }}
         className={cn(
-          "mb-6 flex min-h-[58px] w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-base font-semibold text-white transition hover:bg-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
+          screenUI.secondary,
+          "mb-6 ml-auto flex w-fit items-center justify-center gap-2",
           busy && "pointer-events-none opacity-50",
         )}
       >
@@ -117,10 +111,7 @@ export function FlashcardLibraryPanel({
       <section aria-labelledby="flashcard-packs-heading">
         <div className="mb-5">
           <div>
-            <h1
-              id="flashcard-packs-heading"
-              className="text-xl font-bold tracking-tight text-foreground"
-            >
+            <h1 id="flashcard-packs-heading" className={screenUI.title}>
               내 카드팩
             </h1>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -132,7 +123,7 @@ export function FlashcardLibraryPanel({
         </div>
 
         {selectedGroup && (
-          <div data-flashcard-tutorial="packs" className="flex flex-col gap-3">
+          <div data-flashcard-tutorial="packs" className="flex flex-col gap-1">
             {groups.map((group) => {
               const selected = group.id === selectedGroup.id;
               return (
@@ -145,31 +136,35 @@ export function FlashcardLibraryPanel({
                     onSelectCollection(packs ? group.id : group.name)
                   }
                   className={cn(
-                    "block w-full min-w-0 rounded-2xl p-4 text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 disabled:cursor-wait",
-                    selected ? "bg-accent" : "bg-accent/50 hover:bg-accent",
+                    "grid min-h-24 w-full min-w-0 grid-cols-[36px_minmax(0,1fr)_20px] items-center gap-3 rounded-[10px] px-3 py-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait",
+                    selected && "bg-brandSecondary",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "block truncate text-sm text-brand",
-                      selected ? "font-bold" : "font-medium",
-                    )}
-                    title={group.name}
-                  >
-                    {group.name}
+                  <Flashcards
+                    aria-hidden="true"
+                    className="size-7 text-brand"
+                  />
+                  <span className="min-w-0">
+                    <span className={`block break-words ${screenUI.rowTitle}`}>
+                      {group.name}
+                    </span>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      카드 {group.cards.length}장 · 학습 {group.reviewedCount}/
+                      {group.cards.length}장
+                      <span className="ml-2 font-medium tabular-nums text-brand">
+                        {group.progress}%
+                      </span>
+                    </span>
+                    <span className="block text-[11px] leading-5 text-muted-foreground">
+                      최근 학습 {flashcardReviewDate(group.lastReviewed)}
+                    </span>
                   </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    카드 {group.cards.length}장
-                  </span>
-                  <span className="mt-2 block text-body-small text-muted-foreground">
-                    최근 학습 {flashcardReviewDate(group.lastReviewed)}
-                  </span>
-                  <span className="mt-1 block text-body-small text-muted-foreground">
-                    학습 진행 {group.reviewedCount}/{group.cards.length}장 ·{" "}
-                    <strong className="font-semibold tabular-nums text-brand">
-                      {group.progress}%
-                    </strong>
-                  </span>
+                  {selected && (
+                    <Check
+                      aria-hidden="true"
+                      className="size-[18px] text-brand"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -178,7 +173,7 @@ export function FlashcardLibraryPanel({
       </section>
 
       {selectedGroup?.cards.length ? (
-        <div className="pt-20 sm:pt-24">
+        <div className="pt-9 sm:pt-12">
           <PackViewer
             key={selectedGroup.id}
             name={selectedGroup.name}
@@ -197,10 +192,10 @@ export function FlashcardLibraryPanel({
             aria-hidden="true"
             className="mx-auto mb-8 flex flex-col items-center gap-4"
           >
-            <Sparkles className="h-10 w-10 text-brand" strokeWidth={1.5} />
+            <Flashcards className="size-10 text-brand" />
             <span className="text-xs font-bold text-brand">나의 첫 카드</span>
           </div>
-          <h2 className="text-xl font-bold text-foreground">
+          <h2 className="text-lg font-semibold text-foreground">
             {selectedGroup
               ? "카드팩에 카드를 추가해보세요"
               : "첫 카드팩을 만들어보세요"}

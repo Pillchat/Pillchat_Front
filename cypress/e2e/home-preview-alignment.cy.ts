@@ -84,11 +84,61 @@ describe("미리보기 기준 홈과 조회 실패 상태", () => {
     cy.get('img[alt="필챗 홈"]').should(($image) => {
       expect(($image[0] as HTMLImageElement).naturalWidth).to.be.greaterThan(0);
     });
+    const dailyEntry = () =>
+      cy.get('section[aria-label="오늘의 문제"] button[aria-expanded]');
+    dailyEntry().should("have.attr", "aria-expanded", "true").click();
+    dailyEntry()
+      .should("have.attr", "aria-expanded", "false")
+      .and("have.text", "3문제 풀기")
+      .and("not.contain.text", "→");
+    cy.get('section[aria-label="오늘의 문제"]')
+      .find('[data-home-icon="daily-questions"]')
+      .should("exist");
     cy.document().then((doc) => doc.fonts.ready);
-    cy.screenshot("home-preview-restored-393", { capture: "viewport" });
-    for (const width of [320, 360, 430]) {
+    cy.scrollTo("top", { ensureScrollable: false });
+    cy.screenshot("home-lesson-entry-393", { capture: "fullPage" });
+    for (const width of [393, 320, 360, 430]) {
       cy.viewport(width, 838);
       checkHorizontalBounds();
+      dailyEntry().then(($entry) => {
+        const button = $entry[0];
+        const row = button.ownerDocument.querySelector(
+          'section[aria-labelledby="continue-learning-title"]',
+        )!;
+        const entryBounds = button.getBoundingClientRect();
+        const rowBounds = row.getBoundingClientRect();
+        expect(entryBounds.height).to.equal(44);
+        expect(entryBounds.width).to.equal(88);
+        const section = button.closest("section")!;
+        const title = section.querySelector("h2")!;
+        expect(entryBounds.right).to.equal(rowBounds.right);
+        const copyBounds = title.parentElement!.getBoundingClientRect();
+        expect(entryBounds.left).to.be.greaterThan(copyBounds.right);
+        expect(entryBounds.top + entryBounds.height / 2).to.be.closeTo(
+          copyBounds.top + copyBounds.height / 2,
+          1,
+        );
+        expect(title.getBoundingClientRect().left).to.equal(
+          row.querySelector("p")!.getBoundingClientRect().left,
+        );
+        expect(rowBounds.top - section.getBoundingClientRect().bottom).to.equal(
+          0,
+        );
+        expect(section.getBoundingClientRect().height).to.equal(88);
+        const referenceTitle = row.querySelector("p")!;
+        for (const property of [
+          "fontSize",
+          "fontWeight",
+          "lineHeight",
+        ] as const) {
+          expect(getComputedStyle(title)[property]).to.equal(
+            getComputedStyle(referenceTitle)[property],
+          );
+        }
+        expect(getComputedStyle(button).backgroundColor).to.equal(
+          getComputedStyle(row.querySelector("button")!).backgroundColor,
+        );
+      });
       shortcuts()
         .find("button")
         .each(($button) => {
@@ -96,6 +146,10 @@ describe("미리보기 기준 홈과 조회 실패 상태", () => {
             $button[0].clientWidth + 1,
           );
         });
+      if (width === 320) {
+        cy.scrollTo("top", { ensureScrollable: false });
+        cy.screenshot("home-lesson-entry-320", { capture: "fullPage" });
+      }
     }
     shortcuts().contains("button", "전문검수문제").click();
     cy.location("pathname", { timeout: 15000 }).should(
@@ -119,7 +173,9 @@ describe("미리보기 기준 홈과 조회 실패 상태", () => {
       .and("not.contain.text", "풀던 문제를 마저 풀어요")
       .and("not.contain.text", "오늘 출석을 남겨요");
     cy.get("main [role=alert]").should("not.exist");
-    cy.contains("짧게 풀고 감을 유지해요").should("be.visible");
+    cy.get('section[aria-label="오늘의 문제"]')
+      .contains("전문검수 3문제 · 무료")
+      .should("be.visible");
     cy.get('[aria-label="페이지 이동 중"]').should("not.exist");
     cy.screenshot("home-preview-error-393", { capture: "viewport" });
     cy.then(() => {

@@ -39,10 +39,12 @@ export function LearningNoticeBoundary({
   userId,
   children,
   onCancel,
+  deferDialog = false,
 }: {
   userId: string;
   children: ReactNode;
   onCancel?: () => void;
+  deferDialog?: boolean;
 }) {
   const client = useQueryClient();
   const query = useQuery({
@@ -54,6 +56,7 @@ export function LearningNoticeBoundary({
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [noticeRequested, setNoticeRequested] = useState(!deferDialog);
   if (
     query.data &&
     String(query.data.userId) === userId &&
@@ -62,6 +65,22 @@ export function LearningNoticeBoundary({
     return children;
   if (query.isPending)
     return <LoadingIndicator label="학습 안내 확인 중" className="py-16" />;
+  // An automatically expanded home preview must not open a blocking dialog
+  // before the user chooses to study. Content still requires acknowledgment.
+  if (!noticeRequested) {
+    return (
+      <div className="py-4 text-sm text-muted-foreground">
+        <p>오늘의 문제를 풀기 전에 콘텐츠 이용 안내를 확인해 주세요.</p>
+        <button
+          type="button"
+          onClick={() => setNoticeRequested(true)}
+          className="mt-2 min-h-11 font-semibold text-brand"
+        >
+          학습 안내 확인
+        </button>
+      </div>
+    );
+  }
   async function confirm() {
     if (!checked || saving || getCurrentUserId() !== userId) return;
     setSaving(true);

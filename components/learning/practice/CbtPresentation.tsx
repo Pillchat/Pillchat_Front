@@ -1,4 +1,6 @@
 "use client";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
 import { useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -113,24 +115,14 @@ export function FlowPage({
   rightSlot?: ReactNode;
 }) {
   return (
-    <main className="min-h-dvh bg-white px-4 pb-8 pt-[calc(2rem+env(safe-area-inset-top))] text-foreground sm:px-6">
-      <div className="mx-auto max-w-[860px]">
-        <header className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="이전 화면"
-            className="flex h-11 w-11 items-center justify-center rounded-xl transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <h1 className="text-xl font-semibold text-primary sm:text-2xl">
-            {title}
-          </h1>
-          {rightSlot && <div className="ml-auto">{rightSlot}</div>}
-        </header>
-        <section className="mt-6">{children}</section>
-      </div>
+    <main className="learning-brand-palette mx-auto min-h-dvh w-full max-w-app bg-background text-foreground">
+      <PracticeHeader
+        title={title}
+        onBack={onBack}
+        rightSlot={rightSlot}
+        separator={false}
+      />
+      <section className={screenUI.content}>{children}</section>
     </main>
   );
 }
@@ -469,16 +461,12 @@ export function ModeCard({
       onClick={onClick}
       disabled={disabled}
       aria-disabled={disabled}
-      className="flex w-full items-center gap-4 py-3 text-left transition-transform active:scale-[0.98] disabled:cursor-default disabled:opacity-60"
+      className="flex min-h-20 w-full items-center gap-3 py-3.5 text-left focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default disabled:opacity-60"
     >
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent text-primary-600">
-        {icon}
-      </span>
+      <span className={screenUI.icon}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <strong className="block text-base font-semibold leading-6 text-foreground">
-          {title}
-        </strong>
-        <span className="mt-1 block text-sm leading-5 text-muted-foreground">
+        <strong className={`block ${screenUI.rowTitle}`}>{title}</strong>
+        <span className={`block ${screenUI.rowDescription}`}>
           {description}
         </span>
       </span>
@@ -502,11 +490,11 @@ export function ChoiceCard({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "min-h-28 rounded-xl p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-        active ? "bg-accent text-primary" : "bg-accent/30 hover:bg-accent/50",
+        "min-h-24 rounded-[10px] p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        active ? screenUI.selected : "bg-muted/30",
       )}
     >
-      <strong className="block font-extrabold">{title}</strong>
+      <strong className="block text-[15px] font-semibold">{title}</strong>
       <span className="mt-1 block text-sm text-muted-foreground">
         {description}
       </span>
@@ -529,8 +517,7 @@ export function CheckRow({
   return (
     <label
       className={cn(
-        "mt-3 flex min-h-16 items-center gap-3 rounded-xl px-4 py-3",
-        checked ? "bg-accent/60" : "bg-accent/30",
+        "mt-2 flex min-h-16 items-center gap-3 py-3",
         readOnly ? "cursor-default" : "cursor-pointer",
       )}
     >
@@ -567,7 +554,7 @@ export function InfoGrid({ items }: { items: Array<[string, string]> }) {
   return (
     <dl className="grid grid-cols-2 gap-4">
       {items.map(([label, value]) => (
-        <div key={label} className="rounded-xl bg-accent/40 p-4">
+        <div key={label} className="py-3">
           <dt className="text-xs font-semibold text-muted-foreground">
             {label}
           </dt>

@@ -17,7 +17,8 @@ type Props = {
   pending: boolean;
   isError: boolean;
   onRetry: () => void;
-  dailyActions?: ReactNode;
+  dailyQuestion?: ReactNode;
+  attendance?: ReactNode;
 };
 
 export default function HomeLearningOverview({
@@ -25,19 +26,15 @@ export default function HomeLearningOverview({
   pending,
   isError,
   onRetry,
-  dailyActions,
+  dailyQuestion,
+  attendance,
 }: Props) {
   const router = useRouter();
   const latest = data?.latestAttempt;
 
   return (
     <div className="mt-4 pb-4">
-      <HomeLearningRecord
-        data={data}
-        pending={pending}
-        isError={isError}
-        onRetry={onRetry}
-      />
+      {dailyQuestion}
 
       <section aria-labelledby="continue-learning-title" aria-busy={pending}>
         <h2 id="continue-learning-title" className="sr-only">
@@ -102,7 +99,14 @@ export default function HomeLearningOverview({
         )}
       </section>
 
-      {dailyActions}
+      {attendance}
+
+      <HomeLearningRecord
+        data={data}
+        pending={pending}
+        isError={isError}
+        onRetry={onRetry}
+      />
 
       <section className="mt-7" aria-label="학습 바로가기">
         <p className="text-sm font-normal leading-[22px] text-muted-foreground">
@@ -116,6 +120,7 @@ export default function HomeLearningOverview({
             onClick={() => router.push("/questionbank/handcrafted")}
           />
           <HomeShortcut
+            className="pl-2"
             icon={<Zap aria-hidden="true" />}
             title="약점공략"
             description="북마크·오답·미응답 복습"

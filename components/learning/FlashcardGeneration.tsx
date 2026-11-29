@@ -1,6 +1,8 @@
 "use client";
+import { screenUI } from "@/components/ui/screen-styles";
 import { useUploadConfirmation } from "@/components/legal/useUploadConfirmation";
-import { CheckCircle2, CircleAlert, FileUp, FileText } from "lucide-react";
+import { CheckCircle2, CircleAlert, FileUp } from "lucide-react";
+import { FileText } from "@/components/home/icons";
 import {
   flashcardErrorMessage,
   generationFailureMessage,
@@ -344,13 +346,13 @@ export default function FlashcardGeneration({
     onBusyChange?.(inputDisabled);
   }, [inputDisabled, onBusyChange]);
   return (
-    <section className="space-y-4 rounded-2xl border p-4">
+    <section className="space-y-5">
       {(working || generation) && (
         <div
           role="status"
           aria-live="polite"
           aria-busy={working}
-          className="space-y-4 rounded-xl border border-gray-300 bg-primary-980 p-4"
+          className="space-y-4 rounded-[10px] bg-brandSecondary p-4"
         >
           <div className="flex items-start gap-3">
             {working ? (
@@ -432,7 +434,7 @@ export default function FlashcardGeneration({
         학습자료를 선택하면 AI가 카드를 만들어요. 내용을 확인하고 카드팩에
         저장해 주세요.
       </p>
-      <div className="space-y-3 rounded-xl bg-accent/40 p-4">
+      <div className="space-y-3 rounded-[10px] bg-muted/40 p-4">
         <input
           ref={fileInput}
           className="sr-only"
@@ -461,7 +463,7 @@ export default function FlashcardGeneration({
         <Button
           type="button"
           variant="outline"
-          className="w-full bg-white"
+          className={`${screenUI.secondary} w-full border-0`}
           disabled={inputDisabled}
           onClick={() => fileInput.current?.click()}
         >
@@ -492,10 +494,10 @@ export default function FlashcardGeneration({
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <label className="space-y-2 text-sm font-semibold">
+        <label className={`space-y-2 ${screenUI.sectionLabel}`}>
           카드 형태
           <select
-            className="h-11 w-full rounded-xl border bg-white px-3 font-normal"
+            className={`${screenUI.input} mt-2 font-normal`}
             aria-label="카드 유형"
             value={cardType}
             disabled={inputDisabled}
@@ -508,11 +510,11 @@ export default function FlashcardGeneration({
             ))}
           </select>
         </label>
-        <label className="space-y-2 text-sm font-semibold">
+        <label className={`space-y-2 ${screenUI.sectionLabel}`}>
           만들 카드 수
           <input
             aria-label="카드 수"
-            className="h-11 w-full rounded-xl border p-3 font-normal"
+            className={`${screenUI.input} mt-2 font-normal`}
             type="number"
             min={1}
             max={30}
@@ -524,6 +526,7 @@ export default function FlashcardGeneration({
       </div>
       {uploadConfirmation.dialog}
       <Button
+        className={`${screenUI.primary} w-full`}
         disabled={
           inputDisabled ||
           !file ||

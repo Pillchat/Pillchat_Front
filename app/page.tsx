@@ -512,24 +512,21 @@ const Home: FC = () => {
           pending={learning.isLoading}
           isError={learning.isError}
           onRetry={() => void learning.refetch()}
-          dailyActions={
-            <HomeQuestionPreview
-              attendance={
-                <AttendanceSummary
-                  days={attendance.data?.totalDays}
-                  completed={attendance.data?.todayChecked ?? false}
-                  pending={attendance.isLoading || attendance.isCheckingIn}
-                  isError={attendance.isError}
-                  onRetry={() => void attendance.refetch()}
-                  onCheckIn={() => {
-                    void attendance.checkIn().catch(() => {
-                      showDdayToast(
-                        "출석을 저장하지 못했어요. 다시 시도해 주세요.",
-                      );
-                    });
-                  }}
-                />
-              }
+          dailyQuestion={<HomeQuestionPreview />}
+          attendance={
+            <AttendanceSummary
+              days={attendance.data?.totalDays}
+              completed={attendance.data?.todayChecked ?? false}
+              pending={attendance.isLoading || attendance.isCheckingIn}
+              isError={attendance.isError}
+              onRetry={() => void attendance.refetch()}
+              onCheckIn={() => {
+                void attendance.checkIn().catch(() => {
+                  showDdayToast(
+                    "출석을 저장하지 못했어요. 다시 시도해 주세요.",
+                  );
+                });
+              }}
             />
           }
         />

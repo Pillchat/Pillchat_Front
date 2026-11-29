@@ -4,7 +4,11 @@ import { createElement, type SVGProps } from "react";
 // stable instead of changing icons across the app with a dependency upgrade.
 // Copyright (c) 2026 Lucide Icons and Contributors. See icons.LICENSE.
 type IconNode = ["path" | "rect" | "circle", Record<string, string>];
-function previewIcon(name: string, nodes: IconNode[]) {
+function previewIcon(
+  name: string,
+  nodes: IconNode[],
+  defaults: SVGProps<SVGSVGElement> = {},
+) {
   return function PreviewIcon(props: SVGProps<SVGSVGElement>) {
     return (
       <svg
@@ -19,6 +23,7 @@ function previewIcon(name: string, nodes: IconNode[]) {
         strokeLinejoin="round"
         aria-hidden="true"
         data-home-icon={name}
+        {...defaults}
         {...props}
       >
         {nodes.map(([tag, attributes], key) =>
@@ -64,6 +69,29 @@ export const CircleHelp = previewIcon("circle-help", [
   ["path", { d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" }],
   ["path", { d: "M12 17h.01" }],
 ]);
+
+// Three overlapping question sheets, using the same solid silhouette as home.
+export const DailyQuestions = previewIcon(
+  "daily-questions",
+  [
+    [
+      "path",
+      { d: "M10 2h10a2 2 0 0 1 2 2v12a1 1 0 0 1-2 0V4H10a1 1 0 0 1 0-2Z" },
+    ],
+    [
+      "path",
+      { d: "M7 5h10a2 2 0 0 1 2 2v12a1 1 0 0 1-2 0V7H7a1 1 0 0 1 0-2Z" },
+    ],
+    [
+      "path",
+      {
+        d: "M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Zm1.5 4v1.5h7V12h-7Zm0 4v1.5h5V16h-5Z",
+        fillRule: "evenodd",
+      },
+    ],
+  ],
+  { stroke: "none" },
+);
 export const House = previewIcon("house", [
   ["path", { d: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" }],
   [
@@ -93,3 +121,74 @@ export const Zap = previewIcon("zap", [
     },
   ],
 ]);
+
+// Learning feature icons share the home's filled, single-color silhouettes.
+// Keep open strokes (the small sparkles) separate from closed filled shapes.
+export const Sparkles = previewIcon("sparkles", [
+  [
+    "path",
+    {
+      d: "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z",
+    },
+  ],
+  ["path", { d: "M20 3v4M22 5h-4M4 17v2M5 18H3", fill: "none" }],
+]);
+
+export const Monitor = previewIcon(
+  "monitor",
+  [
+    [
+      "path",
+      {
+        d: "M4 3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H4Zm2 4h8v1.5H6V7Zm0 4h5v1.5H6V11Z",
+        fillRule: "evenodd",
+      },
+    ],
+    ["path", { d: "M10.5 17h3v3H17a1 1 0 0 1 0 2H7a1 1 0 0 1 0-2h3.5v-3Z" }],
+  ],
+  { stroke: "none" },
+);
+
+export const Flashcards = previewIcon(
+  "flashcards",
+  [
+    ["rect", { x: "6", y: "2", width: "12", height: "2", rx: "1" }],
+    ["rect", { x: "4", y: "5.5", width: "16", height: "2", rx: "1" }],
+    [
+      "path",
+      {
+        d: "M4 9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2H4Zm3 5.5h10V16H7v-1.5Z",
+        fillRule: "evenodd",
+      },
+    ],
+  ],
+  { stroke: "none" },
+);
+
+export const FileText = previewIcon(
+  "file-text",
+  [
+    [
+      "path",
+      {
+        d: "M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6H6Zm8 2v4h4l-4-4ZM8 12h8v1.5H8V12Zm0 4h6v1.5H8V16Z",
+        fillRule: "evenodd",
+      },
+    ],
+  ],
+  { stroke: "none" },
+);
+
+export const Clock = previewIcon(
+  "clock",
+  [
+    [
+      "path",
+      {
+        d: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 4h2v5.5l3.5 2-.8 1.5-4.7-2.7V6Z",
+        fillRule: "evenodd",
+      },
+    ],
+  ],
+  { stroke: "none" },
+);

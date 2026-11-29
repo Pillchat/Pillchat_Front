@@ -100,6 +100,7 @@ test("history return links retain the actual list and filter without allowing an
   );
 });
 const overrides = {
+  "lucide-react": { ChevronRight: () => null },
   "next/navigation": { useSearchParams: () => new URLSearchParams() },
   "@/components/molecules/PracticeHeader": {
     PracticeHeader: ({ title }) => React.createElement("h1", null, title),

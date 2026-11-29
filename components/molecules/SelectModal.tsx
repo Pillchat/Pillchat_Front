@@ -1,6 +1,7 @@
 "use client";
 
 import { FC, useEffect, useState } from "react";
+import { screenUI } from "@/components/ui/screen-styles";
 import { ModalSurface } from "./ModalSurface";
 
 interface ModalProps {
@@ -34,12 +35,14 @@ export const SelectModal: FC<ModalProps> = ({
 
   return (
     <ModalSurface onClose={onClose} title={title || "확인"}>
-      <div className="relative max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-80 max-w-[90%] overflow-y-auto overscroll-contain rounded-lg bg-white shadow-lg">
-        <div className="p-6 text-center">
+      <div className="learning-brand-palette relative max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-80 max-w-[90%] overflow-y-auto overscroll-contain rounded-2xl bg-background">
+        <div className="p-6 text-left">
           {title && <h2 className="mb-2 text-lg font-semibold">{title}</h2>}
 
           {message && (
-            <p className="whitespace-pre-line text-gray-600">{message}</p>
+            <p className="whitespace-pre-line text-[13px] leading-6 text-muted-foreground">
+              {message}
+            </p>
           )}
 
           {checkBox && checkMessage && (
@@ -57,21 +60,17 @@ export const SelectModal: FC<ModalProps> = ({
           )}
         </div>
 
-        <div className="flex border-t border-gray-200">
+        <div className="grid grid-cols-2 gap-3 px-6 pb-6">
           <button
             onClick={onClose}
-            className="w-1/2 py-3 text-center font-semibold text-gray-600 hover:bg-gray-50"
+            className="min-h-11 rounded-[8px] bg-muted py-3 text-center text-[13px] font-semibold text-muted-foreground"
           >
             취소
           </button>
           <button
             onClick={onConfirm}
             disabled={!canConfirm}
-            className={`w-1/2 border-l border-gray-200 py-3 text-center font-semibold ${
-              canConfirm
-                ? "text-brand hover:bg-gray-50"
-                : "cursor-not-allowed text-gray-300"
-            }`}
+            className={screenUI.primary}
           >
             확인
           </button>

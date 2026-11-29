@@ -4,6 +4,7 @@ import { useLearningDashboardQuery } from "@/hooks/queries/useLearningDashboardQ
 import { dashboardAttemptHref } from "@/lib/learning/dashboard";
 import { useRouter } from "@/lib/navigation";
 import ResumeLearningCard from "./ResumeLearningCard";
+import { screenUI } from "@/components/ui/screen-styles";
 
 export default function PracticeResume() {
   const router = useRouter();
@@ -15,16 +16,19 @@ export default function PracticeResume() {
       aria-labelledby="practice-resume-title"
       aria-busy={query.isPending}
     >
-      <h2 id="practice-resume-title" className="text-headline-small">
+      <h2 id="practice-resume-title" className={screenUI.sectionLabel}>
         이어서 학습해요
       </h2>
       {query.isError ? (
-        <p role="alert" className="mt-3 text-body-medium text-muted-foreground">
+        <p
+          role="alert"
+          className="mt-3 text-[13px] leading-5 text-muted-foreground"
+        >
           진행 중인 학습을 불러오지 못했어요.{" "}
           <button
             type="button"
             onClick={() => void query.refetch()}
-            className="text-primary underline"
+            className="inline-flex min-h-11 items-center text-brand underline underline-offset-4"
           >
             다시 시도
           </button>
@@ -32,7 +36,7 @@ export default function PracticeResume() {
       ) : query.isPending ? (
         <p
           role="status"
-          className="mt-3 text-body-medium text-muted-foreground"
+          className="mt-3 text-[13px] leading-5 text-muted-foreground"
         >
           진행 중인 학습을 불러오는 중이에요.
         </p>
@@ -42,7 +46,7 @@ export default function PracticeResume() {
           onClick={() => router.push(dashboardAttemptHref(attempt))}
         />
       ) : (
-        <p className="mt-3 py-2 text-body-medium text-muted-foreground">
+        <p className="mt-3 py-2 text-[13px] leading-5 text-muted-foreground">
           진행 중인 학습이 없어요. 아래에서 새 문제를 골라 시작해보세요.
         </p>
       )}

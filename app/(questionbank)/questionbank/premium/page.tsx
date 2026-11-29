@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { House } from "@/components/home/icons";
+import AiContentNotice from "@/components/learning/AiContentNotice";
 import { startQuiz } from "@/lib/client/startQuiz";
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
@@ -9,7 +11,8 @@ import { useRouter } from "@/lib/navigation";
 import { useSetAtom } from "jotai";
 import { fetchAPI } from "@/lib/client/fetch";
 import { initQuizSessionAtom, mapChoices } from "@/store/quizSession";
-import { CustomHeader } from "@/components/molecules";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
 import { SolidButton } from "@/components/atoms";
 import LoadingOverlay from "../_components/LoadingOverlay";
 import SubjectTopicModal from "../_components/SubjectTopicModal";
@@ -264,15 +267,25 @@ const PremiumPage = () => {
   };
 
   return (
-    <div className="flex h-dvh flex-col">
-      <CustomHeader title="주제로 문제 만들기" showIcon />
+    <div className="learning-brand-palette mx-auto flex h-dvh w-full max-w-app flex-col bg-background">
+      <PracticeHeader
+        title="주제로 문제 만들기"
+        separator={false}
+        rightSlot={
+          <Link
+            href="/"
+            aria-label="홈으로"
+            className="flex size-11 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+          >
+            <House aria-hidden="true" className="size-5" />
+          </Link>
+        }
+      />
 
       <div className="flex-1 overflow-y-auto px-6 py-4">
         {/* 과목 선택 */}
         <div className="mb-6">
-          <h3 className="mb-3 text-base font-semibold text-foreground">
-            과목 선택
-          </h3>
+          <h3 className={`mb-3 ${screenUI.sectionLabel}`}>과목 선택</h3>
           {Object.entries(subjects).map(([category, subs]) => (
             <div key={category} className="mb-4">
               <p className="mb-2 text-sm font-medium text-muted-foreground">
@@ -282,11 +295,16 @@ const PremiumPage = () => {
                 {subs.map((subject) => (
                   <React.Fragment key={subject.subjectId}>
                     <button
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-4 py-2 text-sm transition-colors",
+                      type="button"
+                      aria-pressed={
                         selectedSubject?.subjectId === subject.subjectId
-                          ? "border-brand bg-brandSecondary font-medium text-brand"
-                          : "border-gray-200 text-muted-foreground",
+                      }
+                      className={cn(
+                        screenUI.choice,
+                        "inline-flex items-center gap-1",
+                        selectedSubject?.subjectId === subject.subjectId
+                          ? screenUI.selected
+                          : "text-muted-foreground",
                       )}
                       onClick={() => handleSubjectClick(subject)}
                     >
@@ -310,7 +328,9 @@ const PremiumPage = () => {
                     {/* 해당 과목이 선택되었고 토픽이 있으면 칩 옆에 표시 */}
                     {selectedSubject?.subjectId === subject.subjectId &&
                       selectedTopic && (
-                        <span className="rounded-full border border-brand bg-brandSecondary px-3 py-2 text-sm font-medium text-brand">
+                        <span
+                          className={`${screenUI.choice} ${screenUI.selected}`}
+                        >
                           {selectedTopic.name.replace(/\s*\(.*?\)\s*/g, "")}
                         </span>
                       )}
@@ -329,18 +349,18 @@ const PremiumPage = () => {
 
         {/* 문제 유형 선택 */}
         <div className="mb-6">
-          <h3 className="mb-3 text-base font-semibold text-foreground">
-            문제 유형
-          </h3>
+          <h3 className={`mb-3 ${screenUI.sectionLabel}`}>문제 유형</h3>
           <div className="flex flex-wrap gap-2">
             {QUESTION_TYPES.map((qt) => (
               <button
                 key={qt.value}
+                type="button"
+                aria-pressed={selectedQuestionType === qt.value}
                 className={cn(
-                  "rounded-full border px-4 py-2 text-sm transition-colors",
+                  screenUI.choice,
                   selectedQuestionType === qt.value
-                    ? "border-brand bg-brandSecondary font-medium text-brand"
-                    : "border-gray-200 text-muted-foreground",
+                    ? screenUI.selected
+                    : "text-muted-foreground",
                 )}
                 onClick={() => setSelectedQuestionType(qt.value)}
               >
@@ -352,10 +372,14 @@ const PremiumPage = () => {
 
         {/* 문제 수 입력 */}
         <div className="mb-6">
-          <h3 className="mb-3 text-base font-semibold text-foreground">
+          <label
+            htmlFor="ai-question-count"
+            className={`mb-3 block ${screenUI.sectionLabel}`}
+          >
             문제 수
-          </h3>
+          </label>
           <input
+            id="ai-question-count"
             type="number"
             min="1"
             max="20"
@@ -374,21 +398,21 @@ const PremiumPage = () => {
 
               setQuestionCount(String(Math.min(20, numericValue)));
             }}
-            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-base outline-none focus:border-brand"
+            className={screenUI.input}
             placeholder="문제 수를 입력하세요 (최대 20개)"
           />
         </div>
 
         <section className="mb-6 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="ai-topic" className="font-semibold">
+            <label htmlFor="ai-topic" className={screenUI.sectionLabel}>
               세부 주제 (선택)
             </label>
             <button
               type="button"
               disabled={!selectedSubject}
               onClick={() => void openTopics()}
-              className="text-sm text-primary disabled:opacity-50"
+              className="min-h-11 text-xs font-semibold text-brand disabled:opacity-50"
             >
               주제 목록에서 선택
             </button>
@@ -401,7 +425,7 @@ const PremiumPage = () => {
               setSubjectHint(e.target.value);
               setSelectedTopic(null);
             }}
-            className="w-full rounded-xl border p-4 text-sm"
+            className={screenUI.input}
             placeholder="예: 약물 상호작용"
           />
           <p className="text-xs text-muted-foreground">
@@ -409,7 +433,7 @@ const PremiumPage = () => {
           </p>
           <Link
             href="/questionbank/generate/pdf"
-            className="block rounded-xl bg-primary-980 p-4 text-sm font-medium text-primary"
+            className="inline-flex min-h-11 items-center text-[13px] font-semibold text-brand"
           >
             PDF 학습자료로 만들기
           </Link>
@@ -422,10 +446,12 @@ const PremiumPage = () => {
       <div className="flex-shrink-0 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <SolidButton
           content="문제 생성"
+          className={`${screenUI.primary} h-12`}
           disabled={!isFormValid || isLoading}
           variant={isFormValid && !isLoading ? "brand" : "disabled"}
           onClick={handleGenerate}
         />
+        <AiContentNotice />
       </div>
       {isLoading && <LoadingOverlay />}
 

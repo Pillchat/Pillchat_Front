@@ -1,10 +1,19 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError } from "@/lib/client/fetch";
 import Link from "next/link";
 import LearningSourceIcon from "@/components/learning/LearningSourceIcon";
 import SettingsIcon from "@/public/icons/settings.svg";
-import { ChevronRight, CircleHelp, Info, RotateCcw } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Info,
+  RotateCcw,
+  Search,
+} from "lucide-react";
+import { Zap } from "@/components/home/icons";
+import { homeUI } from "@/components/home/styles";
 import { AppShell } from "@/components/molecules/AppShell";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
 import { Button } from "@/components/ui/button";
@@ -17,12 +26,12 @@ import {
 import { useRouter } from "@/lib/navigation";
 import { useWeaknessQuery } from "@/hooks/queries/useWeaknessQuery";
 import { useStartWeaknessMutation } from "@/hooks/mutations/useStartWeaknessMutation";
+import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
 import { reviewAttemptHref } from "@/lib/learning/review";
 import { learningDisplayTitle } from "@/lib/learning/attemptLabels";
 import type { ReviewSource } from "@/types/review";
 import {
   WEAKNESS_SOURCE_LABELS,
-  WEAKNESS_SORTS,
   weaknessHref,
   weaknessQuestions,
   scheduledWeaknessQuestions,
@@ -36,6 +45,9 @@ import {
 } from "@/lib/learning/weakness";
 import { WeaknessReadError } from "./WeaknessParts";
 
+const pointerAwareFocusClass =
+  "focus:outline-none [&:focus-visible:not([data-pointer-focus])]:outline [&:focus-visible:not([data-pointer-focus])]:outline-2 [&:focus-visible:not([data-pointer-focus])]:outline-offset-2 [&:focus-visible:not([data-pointer-focus])]:outline-brand";
+
 export default function WeaknessMain({
   filters,
 }: {
@@ -44,47 +56,64 @@ export default function WeaknessMain({
   const router = useRouter();
   const query = useWeaknessQuery();
   const start = useStartWeaknessMutation();
+  const { focusProps, restoreFocus } = usePointerAwareFocus();
   const startLock = useRef(false);
-  const [tab, setTab] = useState<"all" | "subjects">("all");
   const [subject, setSubject] = useState<string | null>(null);
   const [chooseSource, setChooseSource] = useState(false);
+  const combinedTrigger = useRef<HTMLButtonElement>(null);
   const [showFieldHelp, setShowFieldHelp] = useState(false);
-  const fieldHelp = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!showFieldHelp) return;
-    const dismiss = (event: Event) => {
-      if (!fieldHelp.current?.contains(event.target as Node))
-        setShowFieldHelp(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setShowFieldHelp(false);
-      fieldHelp.current?.querySelector("button")?.focus();
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("focusin", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("focusin", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [showFieldHelp]);
+  const fieldHelp = useRef<HTMLButtonElement>(null);
+  const [chooseSubject, setChooseSubject] = useState(false);
+  const [subjectSearch, setSubjectSearch] = useState("");
+  const subjectTrigger = useRef<HTMLButtonElement>(null);
+  const subjectTitle = useRef<HTMLHeadingElement>(null);
+  const selectedOption = useRef<HTMLButtonElement>(null);
+  const [detailRef, setDetailRef] = useState<string | null>(null);
+  const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const questions = weaknessQuestions(query.data, filters);
   const scheduled = scheduledWeaknessQuestions(query.data, filters);
+  const subjects = [...new Set(scheduled.map((q) => q.subject))];
+  const selectedSubject =
+    subject && subjects.includes(subject)
+      ? subject
+      : (questions[0]?.subject ?? subjects[0] ?? null);
+  const searchTerm = subjectSearch.replace(/\s/g, "").toLocaleLowerCase();
+  const subjectOptions = subjects
+    .filter((name) =>
+      name.replace(/\s/g, "").toLocaleLowerCase().includes(searchTerm),
+    )
+    .sort((a, b) => a.localeCompare(b, "ko"));
+  const changeSubjectPicker = (open: boolean) => {
+    setChooseSubject(open);
+    if (!open) setSubjectSearch("");
+  };
   const practiceQuestions = questions.filter(
-    (q) => !subject || q.subject === subject,
+    (q) => q.subject === selectedSubject,
   );
-  const count = query.data ? practiceQuestions.length : null;
+  const canCombine =
+    new Set(practiceQuestions.map((q) => q.collectionRef)).size > 1;
   const reviewSteps = query.data?.reviewSteps ?? 2;
   const sessionSize = query.data?.reviewSessionSize;
+  const reviewedToday = query.data?.reviewedToday;
+  const progressKnown =
+    sessionSize !== undefined && reviewedToday !== undefined;
+  const goalProgress =
+    sessionSize && reviewedToday !== undefined
+      ? Math.min(1, Math.max(0, reviewedToday / sessionSize))
+      : 0;
+  const goalReached = !!sessionSize && goalProgress === 1;
   const fields = weaknessFields(query.data, filters);
-  const subjects = [...new Set(scheduled.map((q) => q.subject))];
-  const visible = scheduled.filter((q) => !subject || q.subject === subject);
+  const visible = scheduled.filter((q) => q.subject === selectedSubject);
   const collections = [...new Set(visible.map((q) => q.collectionRef))].flatMap(
     (reference) =>
       query.data?.collections.filter((c) => c.collectionRef === reference) ??
       [],
+  );
+  const detailCollection = collections.find(
+    (collection) => collection.collectionRef === detailRef,
+  );
+  const detailQuestions = visible.filter(
+    (question) => question.collectionRef === detailRef,
   );
   const sources = filters.sources.filter((source) =>
     practiceQuestions.some((q) => q.source === source),
@@ -107,6 +136,8 @@ export default function WeaknessMain({
   };
   const launch = (source: ReviewSource, collectionRef?: string) => {
     if (
+      query.isPending ||
+      query.isError ||
       pending ||
       !practiceQuestions.some(
         (q) =>
@@ -121,7 +152,7 @@ export default function WeaknessMain({
       collectionRef,
       range: filters.range,
       sort: filters.sort,
-      ...(subject ? { subject } : {}),
+      ...(selectedSubject ? { subject: selectedSubject } : {}),
       idempotencyKey: crypto.randomUUID(),
     });
   };
@@ -130,10 +161,6 @@ export default function WeaknessMain({
         (q) => q.status === "MASTERED" && filters.sources.includes(q.source),
       ).length
     : null;
-  const featured = collections.find((collection) =>
-    practiceQuestions.some((q) => q.collectionRef === collection.collectionRef),
-  );
-  const remaining = collections.filter((collection) => collection !== featured);
   const renderCollection = (collection: WeaknessCollection) => {
     const items = visible.filter(
       (q) => q.collectionRef === collection.collectionRef,
@@ -141,119 +168,155 @@ export default function WeaknessMain({
     const available = practiceQuestions.filter(
       (q) => q.collectionRef === collection.collectionRef,
     );
-    const dueDate = items.reduce<string | null>(
-      (earliest, q) =>
-        q.dueDate && (!earliest || q.dueDate < earliest) ? q.dueDate : earliest,
-      null,
-    );
-    const reviewDay = weaknessReviewDay(dueDate, query.data?.serverDate);
     const canPractice = available.length > 0;
+    const fullTitle = learningDisplayTitle(collection.source, collection.title);
+    // Keep the original name in the detail view; hide only a leading date here.
+    const title = fullTitle.replace(/^\d{4}\.\d{2}\.\d{2}\s+(?=\S)/, "");
     return (
       <div
         key={collection.collectionRef}
-        className="relative rounded-xl border border-gray-200 p-3"
+        className="grid grid-cols-[minmax(0,1fr)_64px] items-center gap-4 py-2"
+        data-review-collection={collection.collectionRef}
       >
         <button
-          key={collection.collectionRef}
+          {...focusProps}
           type="button"
-          disabled={pending || !canPractice}
-          onClick={() => launch(collection.source, collection.collectionRef)}
-          className={`flex min-h-12 w-full items-center gap-3 rounded-lg pr-14 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default ${pending ? "opacity-50" : ""}`}
+          aria-label={`${fullTitle} 복습 현황 보기`}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            detailTrigger.current = event.currentTarget;
+            setDetailRef(collection.collectionRef);
+          }}
+          className={`grid min-h-14 min-w-0 grid-cols-[28px_minmax(0,1fr)] items-center gap-3 rounded-lg text-left ${pointerAwareFocusClass}`}
         >
           <LearningSourceIcon
             source={collection.source}
-            className="h-6 w-6 shrink-0 text-primary"
+            className="block size-7 shrink-0 text-brand"
           />
-          <span className="min-w-0 flex-1">
-            <span className="block break-words text-title-large">
-              {learningDisplayTitle(collection.source, collection.title)}
+          <span className="min-w-0">
+            <span className="block break-words text-base font-semibold leading-6 tracking-[-0.3px]">
+              {title}
             </span>
-            <span className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-body-small text-muted-foreground">
-              {reviewDay && <span>복습 예정 {reviewDay}</span>}
-              <span>{WEAKNESS_SOURCE_LABELS[collection.source]}</span>
-              <span>{canPractice ? available.length : items.length}문제</span>
-            </span>
-            <span
-              className={
-                canPractice
-                  ? "sr-only"
-                  : "mt-1 block text-body-small text-muted-foreground"
-              }
-            >
-              {canPractice ? "복습하기" : "내일 복습"}
+            <span className="mt-0.5 flex items-center gap-1 text-[13px] leading-5 text-muted-foreground">
+              {WEAKNESS_SOURCE_LABELS[collection.source]} ·{" "}
+              {canPractice ? available.length : items.length}문제
+              <ChevronRight aria-hidden="true" className="size-3 shrink-0" />
             </span>
           </span>
         </button>
-        <details className="group">
-          <summary className="absolute right-2 top-4 flex min-h-11 w-12 cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
-            <span className="text-label-small">현황 보기</span>
-            <span className="sr-only">
-              문제별 복습 현황 · {items.length}문제 · 복습 일정과 단계 보기
-            </span>
-          </summary>
-          <ul className="mt-3 space-y-4 border-t border-gray-100 pt-3">
-            {items.map((q, index) => (
-              <li key={q.id} className="space-y-2">
-                <p className="text-title-small">
-                  {index + 1}. {q.subject}
-                  {q.topic ? ` · ${q.topic}` : ""}
-                </p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-small">
-                  <span>
-                    다음 복습{" "}
-                    {weaknessReviewDay(q.dueDate, query.data?.serverDate) ??
-                      q.dueDate ??
-                      "–"}
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    완료한 단계{" "}
-                    <strong className="tabular-nums">
-                      {q.consecutiveCorrect}/{reviewSteps}
-                    </strong>
-                    <span aria-hidden="true" className="inline-flex gap-1">
-                      {Array.from(
-                        { length: reviewSteps },
-                        (_, index) => index + 1,
-                      ).map((step) => (
-                        <span
-                          key={step}
-                          className={`h-1.5 w-6 rounded-full ${q.consecutiveCorrect >= step ? "bg-primary" : "bg-gray-100"}`}
-                        />
-                      ))}
-                    </span>
-                  </span>
-                </div>
-                <p className="text-body-small text-muted-foreground">
-                  최근 오답 {koreanStudyDate(q.lastWrongAt) ?? "없음"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </details>
+        <button
+          key={collection.collectionRef}
+          type="button"
+          disabled={query.isError || pending || !canPractice}
+          onClick={() => launch(collection.source, collection.collectionRef)}
+          aria-label={`${fullTitle}, ${canPractice ? `${available.length}문제 복습하기` : "내일 복습 예정"}`}
+          className={`${homeUI.compactButton} ${homeUI.secondaryButton} !w-16 disabled:cursor-default`}
+        >
+          {canPractice ? "복습" : "내일"}
+        </button>
       </div>
     );
   };
   return (
-    <AppShell className="flex flex-col" bottomSpacing="cta">
-      <PracticeHeader title="약점공략" backHref="/" separator={false} />
+    <AppShell
+      className="learning-brand-palette flex flex-col"
+      bottomSpacing="nav"
+    >
+      <PracticeHeader
+        title="약점공략"
+        showBackButton={false}
+        separator={false}
+      />
       <h1 className="sr-only">약점공략</h1>
-      <main className="space-y-4 px-6 pb-6 pt-4">
-        <section aria-label="오늘 복습할 문제" aria-busy={query.isPending}>
-          <h2 className="text-headline-small">오늘 복습할 문제</h2>
-          <p
-            id="weakness-today-count"
+      <main className="flex flex-col gap-8 px-6 pb-6 pt-4 md:px-10">
+        <section
+          aria-label="오늘의 복습 목표"
+          aria-busy={query.isPending}
+          className="flex items-center justify-between gap-4"
+        >
+          <h2
             aria-live="polite"
-            className="mt-3 text-3xl font-bold tabular-nums"
+            className="min-w-0 break-keep text-xl font-semibold leading-8 tracking-[-0.5px]"
           >
-            {count ?? "–"}
-            <span className="ml-1 text-title-large">문제</span>
-          </p>
-          {query.data?.reviewedToday !== undefined &&
-            sessionSize !== undefined && (
-              <p className="mt-1 text-body-small text-muted-foreground">
-                오늘 복습 {query.data.reviewedToday}/{sessionSize}
-              </p>
+            {sessionSize !== undefined ? (
+              <>
+                오늘{" "}
+                <span
+                  id="weakness-today-count"
+                  className="whitespace-nowrap tabular-nums text-brand"
+                >
+                  {sessionSize}
+                  <span>문제</span>
+                </span>{" "}
+                {goalReached ? "복습 완료" : "복습해요"}
+              </>
+            ) : (
+              "오늘의 복습"
             )}
+          </h2>
+          <div
+            role="progressbar"
+            aria-label="오늘 복습 진행"
+            aria-valuemin={0}
+            aria-valuemax={sessionSize}
+            aria-valuenow={
+              progressKnown ? Math.min(reviewedToday, sessionSize) : undefined
+            }
+            aria-valuetext={
+              progressKnown
+                ? `오늘 ${reviewedToday}문제 완료, 목표 ${sessionSize}문제`
+                : undefined
+            }
+            title={
+              progressKnown
+                ? `오늘 ${reviewedToday}문제 완료, 목표 ${sessionSize}문제`
+                : undefined
+            }
+            className="relative flex size-16 shrink-0 items-center justify-center"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 80 80"
+              className="absolute inset-0 size-16 -rotate-90 text-brand"
+              fill="none"
+            >
+              <circle
+                cx="40"
+                cy="40"
+                r="35"
+                stroke="currentColor"
+                strokeWidth="4"
+                className="text-muted"
+              />
+              <circle
+                cx="40"
+                cy="40"
+                r="35"
+                stroke="currentColor"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="219.912"
+                strokeDashoffset={219.912 * (1 - goalProgress)}
+                opacity={goalProgress ? 1 : 0}
+              />
+            </svg>
+            {!progressKnown ? (
+              <span
+                aria-hidden="true"
+                className="text-sm text-muted-foreground"
+              >
+                –
+              </span>
+            ) : goalReached ? (
+              <Check
+                aria-hidden="true"
+                className="size-6 text-brand"
+                strokeWidth={2.5}
+              />
+            ) : (
+              <Zap className="size-6 text-brand" />
+            )}
+          </div>
         </section>
         {query.isError && (
           <WeaknessReadError onRetry={() => void query.refetch()} />
@@ -280,80 +343,165 @@ export default function WeaknessMain({
             학습 기록을 불러오는 중이에요.
           </p>
         )}
-        {featured && renderCollection(featured)}
-        <section aria-label="나의 약점 분야" className="space-y-3">
+        {(start.isPending || start.isSuccess) && (
+          <p role="status" className="text-sm text-muted-foreground">
+            복습을 준비하고 있어요.
+          </p>
+        )}
+        <section
+          aria-labelledby="weakness-practice-title"
+          className="flex flex-col"
+        >
+          <h2 id="weakness-practice-title" className="sr-only">
+            복습할 과목
+          </h2>
+          {selectedSubject && (
+            <button
+              {...focusProps}
+              type="button"
+              ref={subjectTrigger}
+              aria-label={`복습 과목 변경, 현재 ${selectedSubject}`}
+              aria-haspopup="dialog"
+              aria-expanded={chooseSubject}
+              disabled={query.isPending || query.isError || pending}
+              onClick={() => changeSubjectPicker(true)}
+              className={`flex min-h-11 w-full items-center justify-between gap-4 rounded-lg text-left ${pointerAwareFocusClass}`}
+            >
+              <span className="min-w-0 break-words text-lg font-semibold leading-7 tracking-[-0.4px]">
+                {selectedSubject}
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                변경 <ChevronDown aria-hidden="true" className="size-4" />
+              </span>
+            </button>
+          )}
+          {selectedSubject && (
+            <p aria-live="polite" className="sr-only">
+              {selectedSubject} · 지금 복습 {practiceQuestions.length}문제
+              {visible.length > practiceQuestions.length &&
+                ` · 내일 예정 ${visible.length - practiceQuestions.length}문제`}
+            </p>
+          )}
+          <div aria-busy={query.isPending} className="space-y-1">
+            {collections.map(renderCollection)}
+            {!query.isPending && !query.isError && !scheduled.length && (
+              <div className="py-4 text-center">
+                <RotateCcw
+                  aria-hidden="true"
+                  className="mx-auto mb-3 h-8 w-8 text-gray-300"
+                />
+                <p className="text-body-medium text-muted-foreground">
+                  오늘 다시 풀 약점 문제가 없어요.
+                </p>
+              </div>
+            )}
+          </div>
+          {canCombine && (
+            <button
+              {...focusProps}
+              ref={combinedTrigger}
+              type="button"
+              aria-label="모아서 복습"
+              aria-describedby="weakness-practice-title"
+              className={`ml-auto mt-1 flex min-h-11 items-center gap-1 rounded-md text-[13px] font-medium text-brand disabled:opacity-50 ${pointerAwareFocusClass}`}
+              disabled={query.isPending || query.isError || pending}
+              onClick={() =>
+                sources.length === 1
+                  ? launch(sources[0])
+                  : setChooseSource(true)
+              }
+            >
+              모아서 복습{" "}
+              <ChevronRight aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
+        </section>
+        <section aria-label="나의 약점 분야">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center">
-              <h2 className="text-headline-small">나의 약점 분야</h2>
-              <div ref={fieldHelp} className="relative shrink-0">
+              <h2 className="text-[15px] font-semibold leading-6 tracking-[-0.3px]">
+                조금 더 복습할 과목
+              </h2>
+              <div className="shrink-0">
                 <button
+                  {...focusProps}
                   type="button"
+                  ref={fieldHelp}
                   aria-label="나의 약점 분야 안내"
+                  aria-haspopup="dialog"
                   aria-expanded={showFieldHelp}
-                  aria-controls={
-                    showFieldHelp ? "weakness-field-help" : undefined
-                  }
-                  aria-describedby={
-                    showFieldHelp ? "weakness-field-help" : undefined
-                  }
                   onClick={() => setShowFieldHelp((open) => !open)}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground ${pointerAwareFocusClass}`}
                 >
                   <Info
                     aria-hidden="true"
-                    className="h-5 w-5"
+                    className="h-4 w-4"
                     strokeWidth={1.5}
                   />
                 </button>
-                {showFieldHelp && (
-                  <div
-                    id="weakness-field-help"
-                    role="note"
-                    className="absolute left-1/2 top-full z-20 mt-1 w-64 -translate-x-1/2 space-y-2 rounded-xl bg-white p-3 text-body-small text-foreground shadow-md ring-1 ring-gray-100"
-                  >
-                    <p>
-                      북마크·오답·미응답 문제를 복습해요. 예정일에 맞힐 때마다
-                      복습 간격이 늘어나요.
-                    </p>
-                    <p className="text-muted-foreground">
-                      최근 30일 최초 풀이 기준 · 오답·미응답 또는 현재 북마크한
-                      문제 비율
-                    </p>
-                  </div>
-                )}
               </div>
             </div>
             <Link
               href={weaknessHref(filters, "areas")}
               aria-label="나의 약점 분야 설정"
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg text-body-small focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <SettingsIcon
                 aria-hidden="true"
                 viewBox="0 0 32 32"
-                className="h-5 w-5 shrink-0"
+                className="h-4 w-4 shrink-0"
               />
               필터 설정
             </Link>
           </div>
           {fields.length ? (
-            <ol
-              className="grid grid-cols-3 gap-3"
+            <table
+              className="mt-2 w-full table-fixed border-collapse"
               aria-label="복습 대상 비율 상위 3개 분야"
             >
-              {fields.slice(0, 3).map((field) => (
-                <li key={field.subject} className="min-w-0">
-                  <p className="break-words text-title-small">
-                    {field.subject}
-                  </p>
-                  <strong className="mt-2 block text-xl tabular-nums text-primary">
-                    {Math.round(field.wrongRate * 10) / 10}%
-                  </strong>
-                </li>
-              ))}
-            </ol>
+              <colgroup>
+                <col className="w-[38%]" />
+                <col />
+              </colgroup>
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">과목</th>
+                  <th scope="col">복습 대상 비율</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fields.slice(0, 3).map((field) => (
+                  <tr key={field.subject} className="h-16">
+                    <th
+                      scope="row"
+                      className="break-words py-3 pr-4 text-left align-middle text-sm font-medium leading-5"
+                    >
+                      {field.subject}
+                    </th>
+                    <td className="py-3 align-middle">
+                      <div className="flex items-center gap-3">
+                        <div
+                          aria-hidden="true"
+                          className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+                        >
+                          <div
+                            className="h-full rounded-full bg-brand/60"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, field.wrongRate))}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="w-[58px] shrink-0 text-right text-lg font-semibold tabular-nums">
+                          {Math.round(field.wrongRate * 10) / 10}%
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           ) : (
-            <p className="text-body-medium text-muted-foreground">
+            <p className="mt-2 text-body-medium text-muted-foreground">
               {query.isPending
                 ? "약점 분야를 불러오는 중이에요."
                 : query.data
@@ -363,11 +511,11 @@ export default function WeaknessMain({
           )}
           <Link
             href={weaknessHref(filters, "mastered")}
-            className="flex min-h-11 items-center justify-between gap-3 rounded-lg text-body-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-lg text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <span>
               지난 7일 극복한 문제{" "}
-              <strong className="text-primary">
+              <strong className="font-semibold text-brand">
                 {recentlyMastered(query.data, filters) ?? "–"}개
               </strong>
               <span className="sr-only">
@@ -381,143 +529,193 @@ export default function WeaknessMain({
             />
           </Link>
         </section>
-        <section
-          aria-labelledby="weakness-practice-title"
-          aria-label="문제 모음별 복습"
-          className="relative space-y-3"
+      </main>
+      <Dialog open={chooseSubject} onOpenChange={changeSubjectPicker}>
+        <DialogContent
+          className="learning-brand-palette flex max-h-[min(36rem,calc(100dvh-2rem))] flex-col overflow-hidden rounded-2xl border-0 shadow-none"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            subjectTitle.current?.focus({ preventScroll: true });
+            selectedOption.current?.scrollIntoView({ block: "nearest" });
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreFocus(subjectTrigger.current);
+          }}
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2
-              id="weakness-practice-title"
-              className="min-w-0 text-title-large"
-            >
-              {tab === "all" &&
-              remaining.length > 0 &&
-              remaining.every(
-                (c) =>
-                  !practiceQuestions.some(
-                    (q) => q.collectionRef === c.collectionRef,
-                  ),
-              )
-                ? "내일 복습 예정"
-                : "문제 모음별 복습"}
-            </h2>
+          <DialogTitle
+            ref={subjectTitle}
+            tabIndex={-1}
+            className="pr-5 text-lg font-semibold outline-none"
+          >
+            복습할 과목
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            과목을 검색하거나 목록에서 선택하세요. 문제 수는 지금 복습할 수 있는
+            문제를 기준으로 표시해요.
+          </DialogDescription>
+          <label className="flex shrink-0 items-center gap-2 rounded-lg bg-muted/60 px-3 focus-within:ring-2 focus-within:ring-brand">
+            <Search
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+            <span className="sr-only">과목 검색</span>
+            <input
+              type="search"
+              value={subjectSearch}
+              onChange={(event) => setSubjectSearch(event.target.value)}
+              placeholder="과목 검색"
+              className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+          <div
+            role="group"
+            aria-label="복습 과목 선택"
+            className="min-h-0 overflow-y-auto overscroll-contain"
+          >
+            {subjectOptions.map((name) => {
+              const available = questions.filter(
+                (q) => q.subject === name,
+              ).length;
+              const selected = selectedSubject === name;
+              return (
+                <button
+                  {...focusProps}
+                  key={name}
+                  type="button"
+                  ref={selected ? selectedOption : undefined}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setSubject(name);
+                    changeSubjectPicker(false);
+                  }}
+                  className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-3 text-left ${pointerAwareFocusClass} ${selected ? "bg-brandSecondary text-brand" : "text-foreground"}`}
+                >
+                  <span className="min-w-0 flex-1 break-words text-sm font-medium leading-6">
+                    {name}
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {available ? `${available}문제` : "내일 예정"}
+                  </span>
+                  <Check
+                    aria-hidden="true"
+                    className={`size-4 shrink-0 ${selected ? "" : "invisible"}`}
+                  />
+                </button>
+              );
+            })}
+            {!subjectOptions.length && (
+              <p
+                role="status"
+                className="py-8 text-center text-sm text-muted-foreground"
+              >
+                검색 결과가 없어요.
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!detailCollection}
+        onOpenChange={(open) => {
+          if (!open) setDetailRef(null);
+        }}
+      >
+        <DialogContent
+          className="learning-brand-palette rounded-2xl border-0 shadow-none"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreFocus(detailTrigger.current);
+          }}
+        >
+          <DialogTitle className="break-words pr-5 text-base font-semibold leading-6">
+            {detailCollection &&
+              learningDisplayTitle(
+                detailCollection.source,
+                detailCollection.title,
+              )}
+          </DialogTitle>
+          <DialogDescription className="text-sm">
+            {detailCollection &&
+              WEAKNESS_SOURCE_LABELS[detailCollection.source]}{" "}
+            · {detailQuestions.length}문제의 복습 현황
+          </DialogDescription>
+          <ul className="space-y-6 py-2">
+            {detailQuestions.map((q, index) => (
+              <li key={q.id} className="space-y-2">
+                <p className="break-words text-sm font-medium leading-6">
+                  {index + 1}. {q.subject}
+                  {q.topic ? ` · ${q.topic}` : ""}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-muted-foreground">
+                  <span>
+                    다음 복습{" "}
+                    {weaknessReviewDay(q.dueDate, query.data?.serverDate) ??
+                      q.dueDate ??
+                      "–"}
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    완료한 단계{" "}
+                    <strong className="tabular-nums">
+                      {q.consecutiveCorrect}/{reviewSteps}
+                    </strong>
+                    <span aria-hidden="true" className="inline-flex gap-1">
+                      {Array.from(
+                        { length: reviewSteps },
+                        (_, step) => step + 1,
+                      ).map((step) => (
+                        <span
+                          key={step}
+                          className={`h-1 w-4 rounded-full ${q.consecutiveCorrect >= step ? "bg-brand" : "bg-gray-100"}`}
+                        />
+                      ))}
+                    </span>
+                  </span>
+                </div>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  최근 오답 {koreanStudyDate(q.lastWrongAt) ?? "없음"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={showFieldHelp} onOpenChange={setShowFieldHelp}>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreFocus(fieldHelp.current);
+          }}
+        >
+          <DialogTitle>복습 비율은 어떻게 계산하나요?</DialogTitle>
+          <DialogDescription>
+            최근 30일 최초 풀이 기준 · 오답·미응답 또는 현재 북마크한 문제 비율
+          </DialogDescription>
+          <div className="space-y-3 text-sm leading-6 text-muted-foreground">
+            <p>
+              북마크·오답·미응답 문제를 복습해요. 예정일에 맞힐 때마다 복습
+              간격이 늘어나요.
+            </p>
+            <p>오늘 푼 문제는 내일부터 다시 보여요.</p>
             <Link
               href={weaknessHref(filters, "classification")}
               aria-label="학습 분류 기준 보기"
-              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 text-body-small text-muted-foreground"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand"
             >
-              <CircleHelp aria-hidden="true" className="h-4 w-4" />
-              <span className="hidden min-[375px]:inline">분류 기준</span>
+              분류 기준 보기{" "}
+              <ChevronRight aria-hidden="true" className="size-4" />
             </Link>
           </div>
-          <div
-            role="group"
-            aria-label="문제풀이 목록 보기"
-            className="flex gap-6"
-          >
-            {(
-              [
-                ["all", "전체"],
-                ["subjects", "과목별"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                id={`weakness-tab-${value}`}
-                type="button"
-                aria-pressed={tab === value}
-                onClick={() => {
-                  setTab(value);
-                  setSubject(null);
-                }}
-                className={`min-h-11 text-title-small underline-offset-8 ${tab === value ? "text-primary underline decoration-2" : "text-muted-foreground"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="text-body-small text-muted-foreground">
-            {WEAKNESS_SORTS[filters.sort]} · 오늘 푼 문제는 내일부터 다시
-            보여요.
-          </p>
-          {subject && (
-            <button
-              type="button"
-              className="min-h-11 text-body-medium text-primary underline"
-              onClick={() => setSubject(null)}
-            >
-              {subject} · 전체 과목 보기
-            </button>
-          )}
-          <div aria-busy={query.isPending} className="space-y-3">
-            {!query.isPending && !query.isError && !scheduled.length && (
-              <div className="py-4 text-center">
-                <RotateCcw
-                  aria-hidden="true"
-                  className="mx-auto mb-3 h-8 w-8 text-gray-300"
-                />
-                <p className="text-body-medium text-muted-foreground">
-                  오늘 다시 풀 약점 문제가 없어요.
-                </p>
-              </div>
-            )}
-            {tab === "subjects" && !subject ? (
-              subjects.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => setSubject(name)}
-                  className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_5rem_1rem] items-center gap-3 rounded-xl border border-gray-200 p-3 text-left"
-                >
-                  <span className="min-w-0 break-words text-title-large">
-                    {name}
-                  </span>
-                  <span className="text-right text-body-small tabular-nums text-muted-foreground">
-                    {scheduled.filter((q) => q.subject === name).length}문제
-                  </span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="h-4 w-4 shrink-0"
-                  />
-                </button>
-              ))
-            ) : (
-              <>
-                {remaining.length > 0 &&
-                  remaining.every(
-                    (c) =>
-                      !practiceQuestions.some(
-                        (q) => q.collectionRef === c.collectionRef,
-                      ),
-                  ) && <span className="sr-only">내일 복습 예정</span>}
-                {remaining.map(renderCollection)}
-                {!remaining.length && featured && (
-                  <p className="text-body-small text-muted-foreground">
-                    오늘 복습할 문제 모음은 위에서 바로 시작할 수 있어요.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        </section>
-      </main>
-      <footer className="fixed bottom-[var(--bottom-nav-height)] left-1/2 z-40 w-full max-w-app -translate-x-1/2 bg-white px-6 py-3">
-        <Button
-          aria-label="복습 시작"
-          aria-describedby="weakness-today-count"
-          className="h-12 w-full text-white"
-          disabled={query.isPending || !practiceQuestions.length || pending}
-          onClick={() =>
-            sources.length === 1 ? launch(sources[0]) : setChooseSource(true)
-          }
-        >
-          {count === null ? "–" : Math.min(count, sessionSize ?? count)}문제
-          복습 시작
-        </Button>
-      </footer>
+        </DialogContent>
+      </Dialog>
       <Dialog open={chooseSource} onOpenChange={setChooseSource}>
-        <DialogContent>
+        <DialogContent
+          className="learning-brand-palette"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreFocus(combinedTrigger.current);
+          }}
+        >
           <DialogTitle>복습할 문제 출처</DialogTitle>
           <DialogDescription>
             선택한 범위와 정렬 순서로 출처별 약점공략을 시작해요.
@@ -531,13 +729,25 @@ export default function WeaknessMain({
               <Button
                 key={source}
                 variant="ghost"
-                className="h-14 w-full border border-solid border-gray-300"
+                className="h-14 w-full justify-start gap-3 text-sm font-medium"
                 disabled={pending}
                 onClick={() => launch(source)}
               >
-                {WEAKNESS_SOURCE_LABELS[source]} ·{" "}
-                {practiceQuestions.filter((q) => q.source === source).length}
-                문제
+                <LearningSourceIcon
+                  source={source}
+                  className="!size-6 text-brand"
+                />
+                <span className="flex-1 text-left">
+                  {WEAKNESS_SOURCE_LABELS[source]}
+                </span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {practiceQuestions.filter((q) => q.source === source).length}
+                  문제
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="!size-4 text-muted-foreground"
+                />
               </Button>
             ))}
           </div>
