@@ -5,7 +5,7 @@ import { LegalContent } from "@/components/legal/LegalContent";
 import { TERMS_TEXT, PRIVACY_TEXT } from "@/app/(auth)/signup/_hooks/content";
 import documents from "@/lib/legal/documents-2026-12-06.json";
 import { POLICY_VERSION, policyVersionFor } from "@/lib/legal/policy";
-import { PRIVACY_ANNEX_READY } from "@/lib/legal/privacy-annex-draft";
+import { parsePrivacyAnnex } from "@/lib/server/privacyAnnex";
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +43,16 @@ export default async function LegalPage({
       <main className="px-6 py-6">
         <h1 className="mb-6 text-xl font-semibold">{title}</h1>
         <LegalContent content={content} />
-        {document === "privacy" && revised && PRIVACY_ANNEX_READY && (
-          <Link
-            href="/legal/privacy-annex"
-            className="mt-5 flex min-h-11 items-center text-sm text-primary underline"
-          >
-            별첨. 개인정보 처리 현황
-          </Link>
-        )}
+        {document === "privacy" &&
+          revised &&
+          parsePrivacyAnnex(process.env.PILLCHAT_PRIVACY_ANNEX_JSON) && (
+            <Link
+              href="/legal/privacy-annex"
+              className="mt-5 flex min-h-11 items-center text-sm text-primary underline"
+            >
+              별첨. 개인정보 처리 현황
+            </Link>
+          )}
         {document !== "refund" && (
           <nav
             aria-label="정책 이전 버전"

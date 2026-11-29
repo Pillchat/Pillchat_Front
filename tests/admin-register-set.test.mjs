@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loader } from "./helpers/load-ts.mjs";
+
+const { registerSetKey, registerSetPayload } = loader({ TextEncoder })(
+  "lib/admin/registerSet.ts",
+);
+const draft = {
+  kind: "CBT",
+  title: "문제 세트",
+  sessionId: 2,
+  durationMinutes: 30,
+  isActive: false,
+  questions: [
+    {
+      id: "question-1",
+      subject: "약물치료학",
+      topic: "심혈관계 질환",
+      subtopic: "고혈압",
+      prompt: "예시 문항",
+      referenceContent: "예시 사례",
+      choices: [{ id: "A", text: "예시", explanation: "" }],
+      correctChoiceId: "A",
+      explanation: "예시 해설",
+      isActive: true,
+    },
+    { isActive: false },
+  ],
+};
+const directory = [
+  {
+    subjectId: "2",
+    name: "약물치료학",
+    topics: [{ topicId: "3", name: "고혈압" }],
+  },
+];
+
+test("admin editor resolves server IDs and keeps inactive sets as server drafts", () => {
+  const command = registerSetPayload(draft, directory);
+  assert.equal(command.publish, false);
+  assert.equal(command.sections[0].durationSec, 1800);
+  assert.equal(command.sections[0].title, "2교시");
+  assert.equal(command.sections[0].questions.length, 1);
+  assert.equal(command.sections[0].questions[0].topicId, "3");
+  assert.equal(command.sections[0].questions[0].presentationType, "CASE");
+  assert.throws(() => registerSetPayload(draft, []), /과목/);
+  assert.throws(
+    () => registerSetPayload(draft, [{ ...directory[0], topics: [] }]),
+    /세부 주제/,
+  );
+});
+
+test("the same registration can be retried after a reload", async () => {
+  const payload = registerSetPayload(draft, directory);
+  const key = await registerSetKey(payload);
+  assert.match(
+    key,
+    /^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+  );
+  assert.equal(await registerSetKey(JSON.parse(JSON.stringify(payload))), key);
+  assert.notEqual(await registerSetKey({ ...payload, publish: true }), key);
+});

@@ -1,4 +1,7 @@
-import { validSignupConsents } from "@/lib/legal/consents";
+import {
+  toAccountPolicyConsent,
+  validSignupConsents,
+} from "@/lib/legal/consents";
 import { NextRequest, NextResponse } from "next/server";
 
 const pickToken = (data: any, keys: string[]) => {
@@ -88,7 +91,10 @@ export const POST = async (request: NextRequest) => {
 
     const response = await fetch(`${apiHost}${completeSignupPath}`, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        ...body,
+        policyConsent: toAccountPolicyConsent(body.consents),
+      }),
       headers: {
         "Content-Type": "application/json",
       },

@@ -278,7 +278,7 @@ test("uncertain review creation keeps the original body and UUID for retry", asy
   await h.settle();
   h.cards()[0].props.onClick();
   h.render();
-  assert.equal(h.sheet().props.allowBookmarks, false);
+  assert.notEqual(h.sheet().props.allowBookmarks, false);
   h.sheet().props.onSelectMode("wrong");
   h.sheet().props.onClose();
   await h.settle();

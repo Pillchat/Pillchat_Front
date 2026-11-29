@@ -405,7 +405,6 @@ const ReviewListPage = () => {
         unansweredCount={
           selectedCollection ? reviewCounts(selectedCollection).unanswered : 0
         }
-        allowBookmarks={selectedCollection?.source !== "CBT"}
         bookmarkedCount={
           selectedCollection
             ? reviewCounts(selectedCollection).bookmarked

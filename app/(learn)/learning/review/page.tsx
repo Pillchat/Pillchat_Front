@@ -330,7 +330,6 @@ function ReviewLibrary() {
         onSelectMode={(mode) => void start(mode)}
         totalCount={selected?.total ?? 0}
         wrongCount={selected?.wrong ?? 0}
-        allowBookmarks={source !== "CBT"}
         bookmarkedCount={selected?.bookmarked ?? 0}
         questionsLoading={disabled}
       />
