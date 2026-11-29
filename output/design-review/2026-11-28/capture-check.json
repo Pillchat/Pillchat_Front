@@ -1,0 +1,48 @@
+{
+  "reports": [
+    {
+      "name": "home",
+      "filename": "home-review.png",
+      "x": 0,
+      "y": 84,
+      "width": 393,
+      "height": 795,
+      "scrollHeight": 1100,
+      "icons": 13,
+      "placeholders": 0,
+      "font": "Pretendard, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", sans-serif",
+      "loadedFonts": ["Pretendard", "Pretendard", "Pretendard"],
+      "images": [
+        {
+          "complete": true,
+          "width": 160
+        },
+        {
+          "complete": true,
+          "width": 1254
+        }
+      ],
+      "overflow": []
+    },
+    {
+      "name": "handcrafted",
+      "filename": "handcrafted-selected-review.png",
+      "x": 0,
+      "y": 80,
+      "width": 393,
+      "height": 870.5,
+      "scrollHeight": 1100,
+      "icons": 12,
+      "placeholders": 0,
+      "font": "Pretendard, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", sans-serif",
+      "loadedFonts": ["Pretendard", "Pretendard", "Pretendard", "Pretendard"],
+      "images": [],
+      "overflow": []
+    }
+  ],
+  "errors": [
+    "SyntaxError: Unexpected token '_', \"__CODEX_VI\"... is not valid JSON\n    at parse (<anonymous>)\n    at file:///Users/jingeonhui/Documents/Pillchat/Yakchat_Front/output/design-review/2026-11-28/handcrafted-content.html:1530:26\n    at file:///Users/jingeonhui/Documents/Pillchat/Yakchat_Front/output/design-review/2026-11-28/handcrafted-content.html:1878:3",
+    "SyntaxError: Unexpected token '_', \"__CODEX_VI\"... is not valid JSON\n    at parse (<anonymous>)\n    at file:///Users/jingeonhui/Documents/Pillchat/Yakchat_Front/output/design-review/2026-11-28/home-content.html:1530:26\n    at file:///Users/jingeonhui/Documents/Pillchat/Yakchat_Front/output/design-review/2026-11-28/home-content.html:1878:3",
+    "SyntaxError: Unexpected token '_', \"__CODEX_VI\"... is not valid JSON\n    at parse (<anonymous>)\n    at file:///Users/jingeonhui/Documents/Pillchat/Yakchat_Front/output/design-review/2026-11-28/handcrafted-content.html:1530:26\n    at file:///Users/jingeonhui/Documents/Pillchat/Yakchat_Front/output/design-review/2026-11-28/handcrafted-content.html:1878:3"
+  ]
+}

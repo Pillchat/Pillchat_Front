@@ -62,6 +62,7 @@ export type Result = {
   questions: { question: Question; answer: SavedAnswer; grade: Grade }[];
 };
 export type Catalog = {
+  capabilities?: { handcraftedMultiTopic?: boolean };
   banks: {
     bankId: string;
     revisionId: string;
@@ -80,6 +81,7 @@ export type Catalog = {
     availableCount: number;
     sourceRevisions: { bankId: string; revisionId: string }[];
     topics: { topicId: string; name: string; availableCount: number }[];
+    units?: { unitId: string; name: string; topicIds: string[] }[];
   }[];
 };
 

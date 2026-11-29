@@ -44,8 +44,8 @@ export default function WeaknessSettings({
           count={count}
           pending={query.isPending}
         />
-        <WeaknessNotice title="오답과 북마크한 문제를 복습해요">
-          오답을 제출하거나 정답 후 북마크한 문제는 다음 날 복습할 수 있어요.
+        <WeaknessNotice title="북마크·오답·미응답 문제를 복습해요">
+          북마크·오답·미응답 문제 중 복습 예정일이 된 문제를 풀 수 있어요.
         </WeaknessNotice>
         {query.isError && (
           <WeaknessReadError onRetry={() => void query.refetch()} />

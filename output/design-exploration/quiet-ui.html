@@ -1,0 +1,633 @@
+<div id="yakchat-quiet-ui" aria-label="약챗 디자인 규칙 미리보기">
+  <style>
+    #yakchat-quiet-ui {
+      --q-canvas: light-dark(#ffffff, #141618);
+      --q-text: light-dark(#1d2229, #f4f5f6);
+      --q-secondary: light-dark(#545d69, #c0c6ce);
+      --q-muted: light-dark(#68717d, #a3adb9);
+      --q-action: light-dark(#c73524, #ff9a88);
+      --q-error: light-dark(#b42318, #ffb4ab);
+      --q-gap: 40px;
+      color: var(--q-text);
+      font-family:
+        Pretendard,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Apple SD Gothic Neo",
+        "Noto Sans KR",
+        sans-serif;
+    }
+    #yakchat-quiet-ui * {
+      box-sizing: border-box;
+    }
+    #yakchat-quiet-ui [hidden] {
+      display: none !important;
+    }
+    #yakchat-quiet-ui p,
+    #yakchat-quiet-ui h2,
+    #yakchat-quiet-ui h3 {
+      margin: 0;
+    }
+    #yakchat-quiet-ui button,
+    #yakchat-quiet-ui input {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+    #yakchat-quiet-ui button {
+      touch-action: manipulation;
+      min-height: 44px;
+      padding: 8px 0;
+      text-align: left;
+    }
+    #yakchat-quiet-ui button:active {
+      transform: scale(0.99);
+    }
+    #yakchat-quiet-ui button:focus-visible,
+    #yakchat-quiet-ui input:focus-visible {
+      outline: 2px solid var(--q-action);
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+    #yakchat-quiet-ui .q-review {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 24px;
+      margin-bottom: 16px;
+      padding-right: 90px;
+    }
+    #yakchat-quiet-ui .q-review button {
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--q-secondary);
+    }
+    #yakchat-quiet-ui .q-review button[aria-pressed="true"] {
+      color: var(--q-text);
+      font-weight: 700;
+    }
+    #yakchat-quiet-ui .q-review button[aria-pressed="true"]::before {
+      content: "✓ ";
+    }
+    #yakchat-quiet-ui .q-stage {
+      background: var(--q-canvas);
+      max-width: 432px;
+      margin: auto;
+      padding: 24px;
+      min-height: 660px;
+    }
+    #yakchat-quiet-ui .q-eyebrow {
+      color: var(--q-muted);
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+    }
+    #yakchat-quiet-ui .q-header {
+      margin-bottom: var(--q-gap);
+    }
+    #yakchat-quiet-ui .q-header h2 {
+      margin-top: 8px;
+      font-size: 28px;
+      line-height: 38px;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      word-break: keep-all;
+    }
+    #yakchat-quiet-ui .q-header p:last-child {
+      margin-top: 8px;
+      font-size: 15px;
+      line-height: 24px;
+      color: var(--q-secondary);
+      word-break: keep-all;
+    }
+    #yakchat-quiet-ui .q-section + .q-section {
+      margin-top: var(--q-gap);
+    }
+    #yakchat-quiet-ui h3 {
+      font-size: 20px;
+      line-height: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    #yakchat-quiet-ui .q-sub {
+      font-size: 14px;
+      line-height: 21px;
+      color: var(--q-secondary);
+    }
+    #yakchat-quiet-ui .q-detail {
+      margin-top: 12px;
+    }
+    #yakchat-quiet-ui .q-title {
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 600;
+    }
+    #yakchat-quiet-ui .q-primary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      color: var(--q-action);
+      font-weight: 700;
+      font-size: 18px;
+      line-height: 26px;
+      min-height: 52px;
+      margin-top: 8px;
+    }
+    #yakchat-quiet-ui .q-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 16px;
+    }
+    #yakchat-quiet-ui .q-metric-label {
+      color: var(--q-secondary);
+      font-size: 14px;
+      line-height: 20px;
+    }
+    #yakchat-quiet-ui .q-number {
+      font-size: 32px;
+      line-height: 40px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+      letter-spacing: -0.03em;
+    }
+    #yakchat-quiet-ui .q-number small {
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 500;
+      margin-left: 3px;
+    }
+    #yakchat-quiet-ui .q-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 0;
+      min-height: 76px;
+      width: 100%;
+    }
+    #yakchat-quiet-ui .q-copy {
+      flex: 1;
+      min-width: 0;
+    }
+    #yakchat-quiet-ui .q-copy .q-sub {
+      margin-top: 4px;
+    }
+    #yakchat-quiet-ui .q-row > svg {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+    }
+    #yakchat-quiet-ui .q-arrow {
+      color: var(--q-secondary);
+    }
+    #yakchat-quiet-ui .q-action {
+      color: var(--q-action);
+    }
+    #yakchat-quiet-ui .q-meta {
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--q-muted);
+    }
+    #yakchat-quiet-ui .q-result {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    #yakchat-quiet-ui .q-result strong {
+      font-size: 18px;
+      line-height: 26px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    #yakchat-quiet-ui .q-history {
+      margin-top: 12px;
+    }
+    #yakchat-quiet-ui .q-history article + article {
+      margin-top: 24px;
+    }
+    #yakchat-quiet-ui fieldset {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    #yakchat-quiet-ui legend {
+      padding: 0;
+      font-size: 20px;
+      line-height: 28px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    #yakchat-quiet-ui .q-choice {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      min-height: 56px;
+      font-size: 16px;
+      line-height: 24px;
+    }
+    #yakchat-quiet-ui .q-choice[aria-pressed="true"] {
+      font-weight: 600;
+      color: var(--q-action);
+    }
+    #yakchat-quiet-ui .q-check {
+      min-width: 60px;
+      text-align: right;
+      font-size: 13px;
+    }
+    #yakchat-quiet-ui label {
+      display: block;
+      font-size: 14px;
+      line-height: 22px;
+      font-weight: 600;
+    }
+    #yakchat-quiet-ui input {
+      padding: 12px 0;
+      width: 100%;
+      min-height: 52px;
+      font-size: 16px;
+      line-height: 24px;
+    }
+    #yakchat-quiet-ui input::placeholder {
+      color: var(--q-muted);
+      opacity: 1;
+    }
+    #yakchat-quiet-ui .q-feedback {
+      font-size: 14px;
+      line-height: 22px;
+      margin-top: 8px;
+      color: var(--q-secondary);
+      min-height: 22px;
+    }
+    #yakchat-quiet-ui .q-feedback[data-error="true"] {
+      color: var(--q-error);
+    }
+    #yakchat-quiet-ui .q-footnote {
+      font-size: 12px;
+      line-height: 20px;
+      color: var(--q-muted);
+      margin-top: 32px;
+    }
+    #yakchat-quiet-ui .q-notice {
+      font-size: 14px;
+      line-height: 22px;
+      color: var(--q-secondary);
+      margin-top: 12px;
+    }
+    @media (max-width: 360px) {
+      #yakchat-quiet-ui .q-stage {
+        padding: 24px 20px;
+      }
+      #yakchat-quiet-ui .q-review {
+        column-gap: 20px;
+        padding-right: 0;
+        padding-top: 40px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #yakchat-quiet-ui button:active {
+        transform: none;
+      }
+    }
+  </style>
+  <div class="q-review" role="group" aria-label="규칙을 확인할 화면">
+    <button
+      type="button"
+      class="cursor-interaction"
+      data-screen="home"
+      aria-pressed="true"
+    >
+      학습 홈
+    </button>
+    <button
+      type="button"
+      class="cursor-interaction"
+      data-screen="history"
+      aria-pressed="false"
+    >
+      학습 기록
+    </button>
+    <button
+      type="button"
+      class="cursor-interaction"
+      data-screen="states"
+      aria-pressed="false"
+    >
+      선택·입력
+    </button>
+  </div>
+  <article class="q-stage" aria-label="약챗 화면 제안">
+    <section data-panel="home" aria-label="학습 홈 예시">
+      <header class="q-header">
+        <p class="q-eyebrow">약챗</p>
+        <h2>오늘도 한 걸음씩</h2>
+        <p>풀던 문제부터 이어가 볼까요?</p>
+      </header>
+      <section class="q-section" aria-labelledby="q-resume-heading">
+        <p class="q-eyebrow">이어서 학습</p>
+        <h3 id="q-resume-heading" style="margin-top: 8px">
+          약물학 · 자율신경계
+        </h3>
+        <p class="q-sub q-detail">20문제 중 12문제를 풀었어요</p>
+        <button
+          type="button"
+          class="q-primary cursor-interaction"
+          data-local="resume"
+        >
+          이어서 풀기 <i data-lucide="arrow-right" aria-hidden="true"></i>
+        </button>
+        <p class="q-notice" id="q-resume-notice" hidden>
+          이 화면은 디자인 예시예요. 실제 학습은 시작되지 않아요.
+        </p>
+      </section>
+      <section class="q-section" aria-labelledby="q-today-heading">
+        <h3 id="q-today-heading">오늘의 학습</h3>
+        <div class="q-metrics">
+          <div>
+            <p class="q-metric-label">푼 문제</p>
+            <p class="q-number">24<small>문제</small></p>
+          </div>
+          <div>
+            <p class="q-metric-label">정답률</p>
+            <p class="q-number">83<small>%</small></p>
+          </div>
+        </div>
+      </section>
+      <section class="q-section" aria-labelledby="q-next-heading">
+        <h3 id="q-next-heading">다음 학습</h3>
+        <button
+          type="button"
+          class="q-row cursor-interaction"
+          data-local="history"
+        >
+          <i data-lucide="book-open" aria-hidden="true"></i>
+          <span class="q-copy"
+            ><span class="q-title">학습 기록</span
+            ><span class="q-sub" style="display: block"
+              >최근에 푼 문제를 확인해요</span
+            ></span
+          >
+          <i class="q-arrow" data-lucide="chevron-right" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="q-row cursor-interaction"
+          data-local="states"
+        >
+          <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+          <span class="q-copy"
+            ><span class="q-title">약점공략</span
+            ><span class="q-sub" style="display: block"
+              >틀리거나 헷갈린 문제를 복습해요</span
+            ></span
+          >
+          <i class="q-arrow" data-lucide="chevron-right" aria-hidden="true"></i>
+        </button>
+      </section>
+    </section>
+    <section data-panel="history" aria-label="학습 기록 예시" hidden>
+      <header class="q-header">
+        <p class="q-eyebrow">약챗</p>
+        <h2>학습 기록</h2>
+        <p>쌓아온 학습을 한눈에 확인해요</p>
+      </header>
+      <section class="q-section">
+        <h3>오늘</h3>
+        <div class="q-history">
+          <article>
+            <p class="q-title">약물학 · 자율신경계</p>
+            <p class="q-sub" style="margin-top: 4px">수제 제작 문제 · 20문제</p>
+            <div class="q-result">
+              <strong>진행 중</strong><span class="q-meta">12 / 20문제</span>
+            </div>
+          </article>
+          <article>
+            <p class="q-title">약제학 · 제제 설계</p>
+            <p class="q-sub" style="margin-top: 4px">수제 제작 문제 · 10문제</p>
+            <div class="q-result">
+              <strong>80%</strong><span class="q-meta">완료 · 정답 8개</span>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="q-section">
+        <h3>어제</h3>
+        <div class="q-history">
+          <article>
+            <p class="q-title">약점공략 · 약물학</p>
+            <p class="q-sub" style="margin-top: 4px">틀린 문제 복습 · 15문제</p>
+            <div class="q-result">
+              <strong>93%</strong><span class="q-meta">완료 · 정답 14개</span>
+            </div>
+          </article>
+        </div>
+      </section>
+      <button
+        type="button"
+        class="q-primary cursor-interaction"
+        data-local="home"
+        style="margin-top: 32px"
+      >
+        학습 홈으로 <i data-lucide="arrow-right" aria-hidden="true"></i>
+      </button>
+    </section>
+    <section data-panel="states" aria-label="선택 및 입력 상태 예시" hidden>
+      <header class="q-header">
+        <p class="q-eyebrow">약점공략</p>
+        <h2>어떤 문제를 복습할까요?</h2>
+        <p>학습할 문제를 선택해 주세요</p>
+      </header>
+      <fieldset class="q-section">
+        <legend>학습 범위</legend>
+        <button
+          type="button"
+          class="q-choice cursor-interaction"
+          data-choice="wrong"
+          aria-pressed="true"
+        >
+          <span>틀린 문제</span><span class="q-check">✓ 선택</span>
+        </button>
+        <button
+          type="button"
+          class="q-choice cursor-interaction"
+          data-choice="unsure"
+          aria-pressed="false"
+        >
+          <span>헷갈린 문제</span><span class="q-check"></span>
+        </button>
+        <button
+          type="button"
+          class="q-choice cursor-interaction"
+          data-choice="all"
+          aria-pressed="false"
+        >
+          <span>전체 문제</span><span class="q-check"></span>
+        </button>
+      </fieldset>
+      <form class="q-section" id="q-name-form" novalidate>
+        <label for="q-name-input">학습 이름</label>
+        <input
+          id="q-name-input"
+          name="studyName"
+          type="text"
+          maxlength="30"
+          placeholder="학습 이름 입력하기"
+          aria-describedby="q-form-feedback"
+          autocomplete="off"
+        />
+        <p class="q-sub">나중에 학습 기록에서 찾을 이름이에요</p>
+        <button
+          type="button"
+          id="q-validate-name"
+          class="q-primary cursor-interaction"
+        >
+          이 이름으로 정하기
+          <i data-lucide="arrow-right" aria-hidden="true"></i>
+        </button>
+        <p class="q-feedback" id="q-form-feedback" aria-live="polite"></p>
+      </form>
+    </section>
+    <p class="q-footnote">디자인 초안 · 가상 학습 데이터</p>
+    <span
+      id="q-screen-status"
+      aria-live="polite"
+      style="
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      "
+    ></span>
+  </article>
+  <script>
+    (() => {
+      const root = document.getElementById("yakchat-quiet-ui");
+      const initial = window.openai?.widgetState?.modelContent || {};
+      const validScreens = ["home", "history", "states"];
+      const validChoices = ["wrong", "unsure", "all"];
+      const state = {
+        screen: validScreens.includes(initial.screen) ? initial.screen : "home",
+        choice: validChoices.includes(initial.choice)
+          ? initial.choice
+          : "wrong",
+        sectionGap: 40,
+      };
+      const labels = {
+        home: "학습 홈",
+        history: "학습 기록",
+        states: "선택·입력",
+      };
+      function save() {
+        window.openai
+          ?.setWidgetState?.({
+            modelContent: { screen: state.screen, choice: state.choice },
+            privateContent: null,
+          })
+          ?.catch(() => {});
+      }
+      function render() {
+        root.style.setProperty("--q-gap", `${state.sectionGap}px`);
+        root.querySelectorAll("[data-panel]").forEach((el) => {
+          el.hidden = el.dataset.panel !== state.screen;
+        });
+        root.querySelectorAll("[data-screen]").forEach((el) => {
+          el.setAttribute(
+            "aria-pressed",
+            String(el.dataset.screen === state.screen),
+          );
+        });
+        root.querySelectorAll("[data-choice]").forEach((el) => {
+          const chosen = el.dataset.choice === state.choice;
+          el.setAttribute("aria-pressed", String(chosen));
+          el.querySelector(".q-check").textContent = chosen ? "✓ 선택" : "";
+        });
+      }
+      function show(screen) {
+        state.screen = screen;
+        render();
+        root.querySelector("#q-screen-status").textContent =
+          `${labels[screen]} 예시를 표시했어요`;
+        save();
+      }
+      root
+        .querySelectorAll("[data-screen]")
+        .forEach((el) =>
+          el.addEventListener("click", () => show(el.dataset.screen)),
+        );
+      root.querySelectorAll("[data-local]").forEach((el) =>
+        el.addEventListener("click", () => {
+          if (el.dataset.local === "resume") {
+            const notice = root.querySelector("#q-resume-notice");
+            notice.hidden = !notice.hidden;
+          } else {
+            show(el.dataset.local);
+            root.querySelector(`[data-screen="${state.screen}"]`).focus();
+          }
+        }),
+      );
+      root.querySelectorAll("[data-choice]").forEach((el) =>
+        el.addEventListener("click", () => {
+          state.choice = el.dataset.choice;
+          render();
+          save();
+        }),
+      );
+      const input = root.querySelector("#q-name-input");
+      const feedback = root.querySelector("#q-form-feedback");
+      function validateName() {
+        const missing = !input.value.trim();
+        input.setAttribute("aria-invalid", String(missing));
+        feedback.dataset.error = String(missing);
+        feedback.textContent = missing
+          ? "학습 이름을 입력해 주세요."
+          : `✓ “${input.value.trim()}”(으)로 정했어요. 미리보기 안에서만 반영돼요.`;
+        if (missing) input.focus();
+      }
+      root
+        .querySelector("#q-validate-name")
+        .addEventListener("click", validateName);
+      root.querySelector("#q-name-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        validateName();
+      });
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          validateName();
+        }
+      });
+      input.addEventListener("input", () => {
+        input.removeAttribute("aria-invalid");
+        feedback.textContent = "";
+      });
+      window.addEventListener("openai:set_globals", (event) => {
+        const incoming = event.detail?.globals?.widgetState?.modelContent;
+        if (!incoming) return;
+        if (validScreens.includes(incoming.screen))
+          state.screen = incoming.screen;
+        if (validChoices.includes(incoming.choice))
+          state.choice = incoming.choice;
+        render();
+      });
+      render();
+      if (globalThis.Tweak) {
+        const tweak = new Tweak({ container: root, onChange: render });
+        tweak.addSlider(state, "sectionGap", {
+          label: "섹션 간격",
+          min: 32,
+          max: 48,
+          step: 8,
+          unit: "px",
+          reference: "--q-gap",
+        });
+      }
+    })();
+  </script>
+</div>

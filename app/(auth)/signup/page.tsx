@@ -1,17 +1,12 @@
 "use client";
 
 import { PUBLIC_ASSETS } from "@/constants/assets";
+import { SignupConsentForm } from "@/components/legal/SignupConsentForm";
+import { emptySignupConsents, validSignupConsents } from "@/lib/legal/consents";
 
 import { FC, useEffect, useState } from "react";
 import { useRouter } from "@/lib/navigation";
-import {
-  Step,
-  useStep,
-  useVerify,
-  useCheckVerify,
-  TERMS_TEXT,
-  PRIVACY_TEXT,
-} from "./_hooks";
+import { Step, useStep, useVerify, useCheckVerify } from "./_hooks";
 import { useManualSubmit } from "./_hooks/useManualSubmit";
 
 import { SolidButton } from "@/components/atoms";
@@ -51,8 +46,7 @@ const SignupPage: FC = () => {
     error: submitError,
   } = useManualSubmit();
 
-  const [checkedTerms, setCheckedTerms] = useState(false);
-  const [checkedPrivacy, setCheckedPrivacy] = useState(false);
+  const [consents, setConsents] = useState(emptySignupConsents);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordRe, setShowPasswordRe] = useState(false);
   const router = useRouter();
@@ -91,8 +85,7 @@ const SignupPage: FC = () => {
     setGrade(draft.grade);
     setUniversity(draft.university);
     setSignupSource(draft.signupSource);
-    setCheckedTerms(draft.agreeToTerms);
-    setCheckedPrivacy(draft.agreeToPrivacy);
+    if (draft.consents) setConsents(draft.consents);
     setStep(Step.AuthMethod);
   }, [setStep]);
 
@@ -143,8 +136,9 @@ const SignupPage: FC = () => {
       grade,
       university: university.trim(),
       signupSource,
-      agreeToTerms: checkedTerms,
-      agreeToPrivacy: checkedPrivacy,
+      agreeToTerms: consents.terms,
+      agreeToPrivacy: consents.privacy,
+      consents,
     });
     return true;
   };
@@ -165,8 +159,7 @@ const SignupPage: FC = () => {
       emailVerificationToken &&
       password.length >= 8 &&
       passwordRe === password &&
-      checkedTerms &&
-      checkedPrivacy,
+      validSignupConsents(consents),
   );
 
   const handleSubmit = async () => {
@@ -186,6 +179,7 @@ const SignupPage: FC = () => {
       password,
       nickname: nickname.trim(),
       agreeToTerms: true,
+      consents,
       realName: realName.trim(),
       documentType: "student",
       university: university.trim(),
@@ -222,117 +216,16 @@ const SignupPage: FC = () => {
           onUniversityChange={setUniversity}
           onSignupSourceChange={setSignupSource}
           onExit={leaveSignup}
-          onComplete={nextStep}
+          onComplete={() => setStep(Step.AuthMethod)}
         />
-      )}
-
-      {/* 서비스 이용약관 동의 (ServiceRule) */}
-      {step === Step.ServiceRule && (
-        <div className="flex w-full flex-1 flex-col">
-          <StepHeader content="서비스 이용약관" onIconClick={prevStep} />
-
-          <div className="mx-auto flex min-h-0 w-[90%] flex-1 flex-col">
-            <textarea
-              className="scrollbar-hide min-h-0 w-full flex-1 overflow-y-auto whitespace-pre-wrap bg-white text-[13px] font-medium"
-              readOnly
-              disabled
-              value={TERMS_TEXT}
-            />
-          </div>
-
-          <div className="z-[1] mb-14 mt-auto flex w-full flex-col items-center bg-[linear-gradient(to_top,_#FFFFFF_0%,_#FFFFFF_24%,_transparent_100%)] shadow-[0_-22px_24px_rgba(255,255,255,0.3),_0_-50px_40px_rgba(255,255,255,0.6)]">
-            <button
-              type="button"
-              aria-pressed={checkedTerms}
-              className="mt-[1rem] flex flex-row items-center justify-center gap-[0.15rem]"
-              onClick={() => setCheckedTerms(!checkedTerms)}
-            >
-              <Image
-                className="h-[26px] w-[26px]"
-                width={26}
-                height={26}
-                src={
-                  checkedTerms
-                    ? PUBLIC_ASSETS.icons.checkCircleFilled
-                    : PUBLIC_ASSETS.icons.checkCircleMuted
-                }
-                alt=""
-              />
-              <div className="flex flex-row text-sm font-medium">
-                <p className="text-brand underline underline-offset-2">
-                  서비스 이용약관
-                </p>
-                <p>에 동의합니다.</p>
-              </div>
-            </button>
-
-            <div className="font-regular mt-[1rem] w-[90%]">
-              <SolidButton
-                content="다음"
-                variant={checkedTerms ? "brand" : "disabled"}
-                disabled={!checkedTerms}
-                onClick={() => nextStep()}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 개인정보 처리방침 동의 (PrivacyPolicy) */}
-      {step === Step.PrivacyPolicy && (
-        <div className="flex w-full flex-1 flex-col">
-          <StepHeader content="개인정보 처리방침" onIconClick={prevStep} />
-
-          <div className="mx-auto flex min-h-0 w-[90%] flex-1 flex-col">
-            <textarea
-              className="scrollbar-hide min-h-0 w-full flex-1 overflow-y-auto whitespace-pre-wrap bg-white text-[13px] font-medium"
-              readOnly
-              disabled
-              value={PRIVACY_TEXT}
-            />
-          </div>
-
-          <div className="z-[1] mb-14 mt-auto flex w-full flex-col items-center bg-[linear-gradient(to_top,_#FFFFFF_0%,_#FFFFFF_24%,_transparent_100%)] shadow-[0_-22px_24px_rgba(255,255,255,0.3),_0_-50px_40px_rgba(255,255,255,0.6)]">
-            <button
-              type="button"
-              aria-pressed={checkedPrivacy}
-              className="mt-[1rem] flex flex-row items-center justify-center gap-[0.15rem]"
-              onClick={() => setCheckedPrivacy(!checkedPrivacy)}
-            >
-              <Image
-                className="h-[26px] w-[26px]"
-                width={26}
-                height={26}
-                src={
-                  checkedPrivacy
-                    ? PUBLIC_ASSETS.icons.checkCircleFilled
-                    : PUBLIC_ASSETS.icons.checkCircleMuted
-                }
-                alt=""
-              />
-              <div className="flex flex-row text-sm font-medium">
-                <p className="text-brand underline underline-offset-2">
-                  개인정보 처리방침
-                </p>
-                <p>에 동의합니다.</p>
-              </div>
-            </button>
-
-            <div className="font-regular mt-[1rem] w-[90%]">
-              <SolidButton
-                content="다음"
-                variant={checkedPrivacy ? "brand" : "disabled"}
-                disabled={!checkedPrivacy}
-                onClick={() => nextStep()}
-              />
-            </div>
-          </div>
-        </div>
       )}
 
       {step === Step.AuthMethod && (
         <>
-          <StepHeader content="회원가입" onIconClick={prevStep} />
+          <StepHeader
+            content="회원가입"
+            onIconClick={() => setStep(Step.DepartMent)}
+          />
 
           <div className="mt-[3rem] flex w-[90%] flex-col gap-[20px]">
             <div className="flex flex-col gap-2">
@@ -515,10 +408,15 @@ const SignupPage: FC = () => {
               </div>
             )}
 
-            <div className="mt-[4rem]">
+            <div className="mt-6 space-y-6 pb-8">
+              <SignupConsentForm
+                value={consents}
+                onChange={setConsents}
+                disabled={isSubmitLoading}
+              />
               <SolidButton
                 loading={isSubmitLoading}
-                content={isSubmitLoading ? "가입 중..." : "완료"}
+                content={isSubmitLoading ? "가입 중..." : "동의하고 가입하기"}
                 variant={isSignupReady ? "brand" : "disabled"}
                 disabled={!isSignupReady || isSubmitLoading}
                 onClick={async () => {

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
-import { readNotice, readNotices } from "@/lib/client/notices";
+import { readNotice, readNoticeFeed, readNotices } from "@/lib/client/notices";
 import { fetchAPI } from "@/lib/client/fetch";
 
 export function useNoticesQuery(page = 0, size = 20, enabled = true) {
@@ -12,6 +12,17 @@ export function useNoticesQuery(page = 0, size = 20, enabled = true) {
     queryFn: () => readNotices(page, size),
     enabled: enabled && !!userId,
     staleTime: 0,
+    retry: 1,
+  });
+}
+
+export function useNoticeFeedQuery(enabled = true) {
+  const userId = useAuthIdentity();
+  return useQuery({
+    queryKey: ["notices", userId, "feed"],
+    queryFn: readNoticeFeed,
+    enabled: enabled && !!userId,
+    staleTime: 60_000,
     retry: 1,
   });
 }

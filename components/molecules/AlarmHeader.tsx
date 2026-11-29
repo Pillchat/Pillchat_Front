@@ -8,6 +8,7 @@ import { useAtomValue } from "jotai";
 
 import { useRouter } from "@/lib/navigation";
 import { useNotifications } from "@/hooks/useNotifications";
+import { Bell } from "@/components/home/icons";
 
 interface AlarmHeaderProps {
   hideBottomBorder?: boolean;
@@ -118,31 +119,41 @@ export const AlarmHeader: FC<AlarmHeaderProps> = ({
           <>
             <Link
               href="/"
-              className="flex h-[3.625rem] cursor-pointer items-center"
+              className={`flex cursor-pointer items-center ${compact ? "h-11" : "h-[3.625rem]"}`}
             >
               <img
                 src={PUBLIC_ASSETS.brand.pillchatLogo}
-                alt="logo"
+                alt="필챗 홈"
                 width={82}
                 height={32}
               />
             </Link>
 
             <div className="flex items-center gap-4">
-              <div
-                className="relative flex h-[3.625rem] cursor-pointer items-center"
+              <button
+                type="button"
+                aria-label={
+                  unreadCount > 0
+                    ? `알림, 읽지 않은 알림 ${unreadCount}개`
+                    : "알림"
+                }
+                className={`relative flex min-w-11 cursor-pointer items-center justify-center ${compact ? "h-11" : "h-[3.625rem]"}`}
                 onClick={() => router.push("/notifications")}
               >
-                <img
-                  src={PUBLIC_ASSETS.icons.bell}
-                  alt="notification"
-                  width={32}
-                  height={32}
-                />
-                {unreadCount > 0 && (
-                  <span className="absolute right-0 top-3 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand" />
+                {compact ? (
+                  <Bell className="size-[23px]" fill="none" strokeWidth={1.8} />
+                ) : (
+                  <img
+                    src={PUBLIC_ASSETS.icons.bell}
+                    alt=""
+                    width={32}
+                    height={32}
+                  />
                 )}
-              </div>
+                {unreadCount > 0 && (
+                  <span className="absolute right-1 top-2 h-2 w-2 rounded-full bg-brand" />
+                )}
+              </button>
             </div>
           </>
         )}

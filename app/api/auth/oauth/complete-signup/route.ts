@@ -1,3 +1,7 @@
+import {
+  toAccountPolicyConsent,
+  validSignupConsents,
+} from "@/lib/legal/consents";
 import { NextRequest, NextResponse } from "next/server";
 
 const pickToken = (data: any, keys: string[]) => {
@@ -41,6 +45,11 @@ const getErrorMessage = (data: any) => {
 export const POST = async (request: NextRequest) => {
   try {
     const body = await request.json();
+    if (!validSignupConsents(body.consents))
+      return NextResponse.json(
+        { success: false, message: "필수 동의 내용을 확인해주세요." },
+        { status: 400 },
+      );
 
     if (!body?.oauthSignupToken || typeof body.oauthSignupToken !== "string") {
       return NextResponse.json(
@@ -82,7 +91,10 @@ export const POST = async (request: NextRequest) => {
 
     const response = await fetch(`${apiHost}${completeSignupPath}`, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        ...body,
+        policyConsent: toAccountPolicyConsent(body.consents),
+      }),
       headers: {
         "Content-Type": "application/json",
       },

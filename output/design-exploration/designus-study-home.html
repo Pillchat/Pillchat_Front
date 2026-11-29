@@ -1,0 +1,634 @@
+<div id="yakchat-designus-preview" aria-label="약챗 학습 홈 디자인 미리보기">
+  <style>
+    @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css");
+    #yakchat-designus-preview {
+      --study-paper: light-dark(#fff, #191a1c);
+      --study-ink: light-dark(#242528, #f3f3f4);
+      --study-secondary: light-dark(#6f7178, #a7a9b0);
+      --study-quiet: light-dark(#94969c, #92949b);
+      --study-soft: light-dark(#eff0f2, #34363a);
+      --study-accent: light-dark(#ee4935, #ff806b);
+      --study-button: light-dark(#d83d2b, #ff806b);
+      --study-button-ink: light-dark(#fff, #291813);
+      --study-nav: light-dark(#74767d, #a7a9b0);
+      --study-radius: 16px;
+      --study-gap: 36px;
+      font-family:
+        Pretendard,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Apple SD Gothic Neo",
+        sans-serif;
+      color: var(--study-ink);
+    }
+    #yakchat-designus-preview * {
+      box-sizing: border-box;
+    }
+    #yakchat-designus-preview .study-app {
+      width: 100%;
+      max-width: 414px;
+      margin: 0 auto;
+      padding: 22px 26px 18px;
+      background: var(--study-paper);
+    }
+    #yakchat-designus-preview h1,
+    #yakchat-designus-preview h2,
+    #yakchat-designus-preview p {
+      margin: 0;
+    }
+    #yakchat-designus-preview button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    #yakchat-designus-preview .study-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 40px;
+      gap: 16px;
+    }
+    #yakchat-designus-preview .study-brand {
+      font-size: 25px;
+      line-height: 32px;
+      font-weight: 800;
+      letter-spacing: -1.2px;
+    }
+    #yakchat-designus-preview .study-date {
+      font-size: 12px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--study-secondary);
+    }
+    #yakchat-designus-preview .study-overview {
+      margin-top: 35px;
+    }
+    #yakchat-designus-preview .study-heading {
+      font-size: 19px;
+      line-height: 28px;
+      letter-spacing: -0.4px;
+      font-weight: 700;
+    }
+    #yakchat-designus-preview .study-totals {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      align-items: end;
+      gap: 28px;
+      margin-top: 17px;
+      font-variant-numeric: tabular-nums;
+    }
+    #yakchat-designus-preview .study-total {
+      min-width: 0;
+    }
+    #yakchat-designus-preview .study-total-label {
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--study-secondary);
+    }
+    #yakchat-designus-preview .study-count {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      height: 74px;
+      padding-top: 5px;
+    }
+    #yakchat-designus-preview .study-count strong {
+      font-size: 62px;
+      line-height: 68px;
+      font-weight: 700;
+      letter-spacing: -2.8px;
+      color: var(--study-accent);
+    }
+    #yakchat-designus-preview .study-count span {
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 500;
+      color: var(--study-secondary);
+    }
+    #yakchat-designus-preview .study-accuracy {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      height: 74px;
+      padding-top: 20px;
+    }
+    #yakchat-designus-preview .study-accuracy strong {
+      font-size: 39px;
+      line-height: 47px;
+      font-weight: 650;
+      letter-spacing: -1.4px;
+    }
+    #yakchat-designus-preview .study-accuracy span {
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 500;
+    }
+    #yakchat-designus-preview .study-week {
+      margin-top: 24px;
+    }
+    #yakchat-designus-preview .study-week-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      line-height: 20px;
+      color: var(--study-secondary);
+    }
+    #yakchat-designus-preview .study-week-top strong {
+      color: var(--study-ink);
+      font-weight: 600;
+    }
+    #yakchat-designus-preview .study-days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    #yakchat-designus-preview .study-day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      min-height: 81px;
+      border-radius: 8px;
+    }
+    #yakchat-designus-preview .study-day-name {
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--study-secondary);
+    }
+    #yakchat-designus-preview .study-day-number {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 16px;
+      line-height: 22px;
+      font-weight: 550;
+    }
+    #yakchat-designus-preview
+      .study-day[aria-pressed="true"]
+      .study-day-number {
+      background: var(--study-button);
+      color: var(--study-button-ink);
+      font-weight: 650;
+    }
+    #yakchat-designus-preview .study-day[aria-pressed="true"] .study-day-name {
+      color: var(--study-ink);
+      font-weight: 600;
+    }
+    #yakchat-designus-preview .study-day:disabled .study-day-number {
+      color: var(--study-quiet);
+    }
+    #yakchat-designus-preview .study-day-mark {
+      display: block;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: transparent;
+    }
+    #yakchat-designus-preview .study-day[data-complete="true"] .study-day-mark {
+      background: var(--study-accent);
+    }
+    #yakchat-designus-preview .study-resume {
+      margin-top: var(--study-gap);
+    }
+    #yakchat-designus-preview .study-resume-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    #yakchat-designus-preview .study-progress-count {
+      color: var(--study-secondary);
+      font-size: 13px;
+      line-height: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+    #yakchat-designus-preview .study-progress-count strong {
+      color: var(--study-ink);
+      font-weight: 650;
+    }
+    #yakchat-designus-preview .study-subject {
+      color: var(--study-secondary);
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+      margin-top: 19px;
+    }
+    #yakchat-designus-preview .study-course {
+      font-size: 24px;
+      line-height: 33px;
+      font-weight: 650;
+      letter-spacing: -0.7px;
+      margin-top: 3px;
+    }
+    #yakchat-designus-preview .study-progress {
+      display: grid;
+      grid-template-columns: repeat(20, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 17px;
+    }
+    #yakchat-designus-preview .study-progress span {
+      display: block;
+      height: 5px;
+      border-radius: 2px;
+      background: var(--study-soft);
+    }
+    #yakchat-designus-preview .study-progress span:nth-child(-n + 12) {
+      background: var(--study-accent);
+    }
+    #yakchat-designus-preview .study-start {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 55px;
+      margin-top: 23px;
+      padding: 14px 18px;
+      border-radius: var(--study-radius);
+      background: var(--study-button);
+      color: var(--study-button-ink);
+      font-size: 16px;
+      line-height: 24px;
+      letter-spacing: -0.2px;
+      font-weight: 650;
+      transition: filter 0.15s ease;
+    }
+    #yakchat-designus-preview .study-start:active {
+      filter: brightness(0.93);
+    }
+    #yakchat-designus-preview .study-start svg {
+      width: 15px !important;
+      height: 15px !important;
+      fill: currentColor;
+      stroke-width: 1.7;
+    }
+    #yakchat-designus-preview .study-new {
+      display: block;
+      min-height: 44px;
+      margin: 4px auto 0;
+      padding: 10px 16px;
+      color: var(--study-secondary);
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+    }
+    #yakchat-designus-preview .study-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 26px;
+    }
+    #yakchat-designus-preview .study-nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 54px;
+      min-height: 54px;
+      color: var(--study-nav);
+      font-size: 11px;
+      line-height: 16px;
+      font-weight: 550;
+    }
+    #yakchat-designus-preview .study-nav-item svg {
+      width: 23px !important;
+      height: 23px !important;
+      fill: currentColor;
+      stroke-width: 1.5;
+    }
+    #yakchat-designus-preview .study-nav-item[aria-current="page"] {
+      color: var(--study-ink);
+      font-weight: 650;
+    }
+    #yakchat-designus-preview .study-note {
+      max-width: 414px;
+      margin: 14px auto 0;
+      padding: 0 16px;
+      min-height: 18px;
+      text-align: center;
+      font-size: 11px;
+      line-height: 18px;
+      color: var(--study-secondary);
+    }
+    @media (max-width: 360px) {
+      #yakchat-designus-preview .study-app {
+        padding: 20px;
+      }
+      #yakchat-designus-preview .study-days {
+        gap: 2px;
+      }
+      #yakchat-designus-preview .study-day-number {
+        width: 34px;
+        height: 34px;
+      }
+      #yakchat-designus-preview .study-totals {
+        gap: 20px;
+      }
+      #yakchat-designus-preview .study-count strong {
+        font-size: 57px;
+      }
+      #yakchat-designus-preview .study-progress {
+        gap: 3px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #yakchat-designus-preview .study-start {
+        transition: none;
+      }
+    }
+  </style>
+  <article class="study-app" aria-label="학습 홈">
+    <header class="study-header">
+      <div class="study-brand">약챗</div>
+      <span class="study-date">11월 26일 목요일</span>
+    </header>
+    <section class="study-overview" aria-labelledby="study-overview-title">
+      <h1 class="study-heading" id="study-overview-title">오늘의 학습</h1>
+      <div class="study-totals" aria-live="polite" aria-atomic="true">
+        <div class="study-total">
+          <p class="study-total-label">푼 문제</p>
+          <div class="study-count">
+            <strong id="study-solved">24</strong><span>문제</span>
+          </div>
+        </div>
+        <div class="study-total">
+          <p class="study-total-label">정답률</p>
+          <div class="study-accuracy">
+            <strong id="study-correct">83</strong><span>%</span>
+          </div>
+        </div>
+      </div>
+      <div class="study-week">
+        <div class="study-week-top">
+          <span>11.23 – 11.29</span><strong>이번 주 4일 학습</strong>
+        </div>
+        <div
+          class="study-days"
+          role="group"
+          aria-label="이번 주 학습 날짜 선택"
+        >
+          <button
+            type="button"
+            class="study-day cursor-interaction"
+            data-day="23"
+            data-complete="true"
+            aria-label="11월 23일 월요일, 학습 완료"
+            aria-pressed="false"
+          >
+            <span class="study-day-name">월</span
+            ><span class="study-day-number">23</span
+            ><span class="study-day-mark" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            class="study-day cursor-interaction"
+            data-day="24"
+            data-complete="true"
+            aria-label="11월 24일 화요일, 학습 완료"
+            aria-pressed="false"
+          >
+            <span class="study-day-name">화</span
+            ><span class="study-day-number">24</span
+            ><span class="study-day-mark" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            class="study-day cursor-interaction"
+            data-day="25"
+            data-complete="true"
+            aria-label="11월 25일 수요일, 학습 완료"
+            aria-pressed="false"
+          >
+            <span class="study-day-name">수</span
+            ><span class="study-day-number">25</span
+            ><span class="study-day-mark" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            class="study-day cursor-interaction"
+            data-day="26"
+            data-complete="true"
+            aria-label="11월 26일 목요일, 오늘, 학습 완료"
+            aria-pressed="true"
+          >
+            <span class="study-day-name">목</span
+            ><span class="study-day-number">26</span
+            ><span class="study-day-mark" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            class="study-day"
+            data-day="27"
+            aria-label="11월 27일 금요일, 예정"
+            disabled
+          >
+            <span class="study-day-name">금</span
+            ><span class="study-day-number">27</span
+            ><span class="study-day-mark" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            class="study-day"
+            data-day="28"
+            aria-label="11월 28일 토요일, 예정"
+            disabled
+          >
+            <span class="study-day-name">토</span
+            ><span class="study-day-number">28</span
+            ><span class="study-day-mark" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            class="study-day"
+            data-day="29"
+            aria-label="11월 29일 일요일, 예정"
+            disabled
+          >
+            <span class="study-day-name">일</span
+            ><span class="study-day-number">29</span
+            ><span class="study-day-mark" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="study-resume" aria-labelledby="study-resume-title">
+      <div class="study-resume-top">
+        <h2 class="study-heading" id="study-resume-title">풀던 문제</h2>
+        <span class="study-progress-count"><strong>12</strong> / 20문제</span>
+      </div>
+      <p class="study-subject">약물학</p>
+      <p class="study-course">자율신경계</p>
+      <div
+        class="study-progress"
+        role="progressbar"
+        aria-label="자율신경계 문제 풀이"
+        aria-valuemin="0"
+        aria-valuemax="20"
+        aria-valuenow="12"
+        aria-valuetext="20문제 중 12문제 완료"
+      >
+        <span></span><span></span><span></span><span></span><span></span
+        ><span></span><span></span><span></span><span></span><span></span
+        ><span></span><span></span><span></span><span></span><span></span
+        ><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button
+        class="study-start cursor-interaction"
+        id="study-continue"
+        type="button"
+      >
+        <i data-lucide="play" aria-hidden="true"></i>남은 8문제 이어 풀기
+      </button>
+      <button
+        class="study-new cursor-interaction"
+        type="button"
+        data-destination="문제 풀기"
+      >
+        새 문제 풀기
+      </button>
+    </section>
+    <nav class="study-nav" aria-label="주요 메뉴">
+      <button
+        type="button"
+        class="study-nav-item cursor-interaction"
+        aria-current="page"
+        data-destination="홈"
+      >
+        <i data-lucide="house" aria-hidden="true"></i><span>홈</span>
+      </button>
+      <button
+        type="button"
+        class="study-nav-item cursor-interaction"
+        data-destination="문제 풀기"
+      >
+        <i data-lucide="book-open" aria-hidden="true"></i><span>문제 풀기</span>
+      </button>
+      <button
+        type="button"
+        class="study-nav-item cursor-interaction"
+        data-destination="약점공략"
+      >
+        <i data-lucide="zap" aria-hidden="true"></i><span>약점공략</span>
+      </button>
+      <button
+        type="button"
+        class="study-nav-item cursor-interaction"
+        data-destination="마이 페이지"
+      >
+        <i data-lucide="user-round" aria-hidden="true"></i
+        ><span>마이 페이지</span>
+      </button>
+    </nav>
+  </article>
+  <p class="study-note" id="study-preview-status" role="status">
+    디자인 미리보기 · 가상 학습 기록
+  </p>
+  <script>
+    (() => {
+      const root = document.getElementById("yakchat-designus-preview");
+      const records = {
+        23: { count: 18, accuracy: 78, label: "월요일의 학습" },
+        24: { count: 30, accuracy: 90, label: "화요일의 학습" },
+        25: { count: 16, accuracy: 75, label: "수요일의 학습" },
+        26: { count: 24, accuracy: 83, label: "오늘의 학습" },
+      };
+      const saved = window.openai?.widgetState?.modelContent;
+      const state = {
+        day: records[saved?.day] ? Number(saved.day) : 26,
+        radius: 16,
+        gap: 36,
+      };
+      const status = root.querySelector("#study-preview-status");
+      function render() {
+        const record = records[state.day];
+        root.querySelector("#study-overview-title").textContent = record.label;
+        root.querySelector("#study-solved").textContent = record.count;
+        root.querySelector("#study-correct").textContent = record.accuracy;
+        root
+          .querySelectorAll("[data-day]:not(:disabled)")
+          .forEach((button) =>
+            button.setAttribute(
+              "aria-pressed",
+              String(Number(button.dataset.day) === state.day),
+            ),
+          );
+        root.style.setProperty("--study-radius", `${state.radius}px`);
+        root.style.setProperty("--study-gap", `${state.gap}px`);
+      }
+      function save() {
+        window.openai
+          ?.setWidgetState?.({
+            modelContent: {
+              preview: "디자이너스 참고 학습 홈",
+              day: state.day,
+            },
+            privateContent: null,
+          })
+          ?.catch(() => {});
+      }
+      root.querySelectorAll("[data-day]:not(:disabled)").forEach((button) =>
+        button.addEventListener("click", () => {
+          state.day = Number(button.dataset.day);
+          render();
+          save();
+        }),
+      );
+      root.querySelector("#study-continue").addEventListener("click", () => {
+        status.textContent = "연결 예시: 자율신경계 13번 문제부터 이어 풀기";
+      });
+      root.querySelectorAll("[data-destination]").forEach((button) =>
+        button.addEventListener("click", () => {
+          const destination = button.dataset.destination;
+          if (destination === "홈") {
+            state.day = 26;
+            render();
+            save();
+            status.textContent = "디자인 미리보기 · 가상 학습 기록";
+          } else status.textContent = `연결 예시: ${destination} 화면으로 이동`;
+        }),
+      );
+      window.addEventListener("openai:set_globals", (event) => {
+        const next = event.detail?.globals?.widgetState?.modelContent;
+        if (records[next?.day]) {
+          state.day = Number(next.day);
+          render();
+        }
+      });
+      render();
+      if (globalThis.Tweak) {
+        const tweak = new Tweak({ container: root, onChange: render });
+        tweak.addSlider(state, "radius", {
+          label: "버튼 모서리",
+          min: 10,
+          max: 22,
+          step: 2,
+          unit: "px",
+          reference: "--study-radius",
+        });
+        tweak.addSlider(state, "gap", {
+          label: "학습 기록과 이어 풀기 간격",
+          min: 28,
+          max: 44,
+          step: 4,
+          unit: "px",
+          reference: "--study-gap",
+        });
+      }
+    })();
+  </script>
+</div>

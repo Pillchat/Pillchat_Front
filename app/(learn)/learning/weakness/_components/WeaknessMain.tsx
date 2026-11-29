@@ -312,11 +312,12 @@ export default function WeaknessMain({
                     className="absolute left-1/2 top-full z-20 mt-1 w-64 -translate-x-1/2 space-y-2 rounded-xl bg-white p-3 text-body-small text-foreground shadow-md ring-1 ring-gray-100"
                   >
                     <p>
-                      틀렸거나 정답 후 북마크한 문제를 복습해요. 예정일에 맞힐
-                      때마다 복습 간격이 늘어나요.
+                      북마크·오답·미응답 문제를 복습해요. 예정일에 맞힐 때마다
+                      복습 간격이 늘어나요.
                     </p>
                     <p className="text-muted-foreground">
-                      최근 30일 최초 풀이 기준 · 오답·‘헷갈려요’ 표시 비율
+                      최근 30일 최초 풀이 기준 · 오답·미응답 또는 현재 북마크한
+                      문제 비율
                     </p>
                   </div>
                 )}
@@ -338,7 +339,7 @@ export default function WeaknessMain({
           {fields.length ? (
             <ol
               className="grid grid-cols-3 gap-3"
-              aria-label="오답률 상위 3개 분야"
+              aria-label="복습 대상 비율 상위 3개 분야"
             >
               {fields.slice(0, 3).map((field) => (
                 <li key={field.subject} className="min-w-0">

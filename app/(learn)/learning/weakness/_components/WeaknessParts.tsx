@@ -47,7 +47,7 @@ export function WeaknessCount({
         {children}
       </div>
       <p className="mt-3 text-body-small text-muted-foreground">
-        예정일이 도래한 오답과 북마크 복습 문제예요.
+        복습 예정일이 된 북마크·오답·미응답 문제예요.
       </p>
     </section>
   );

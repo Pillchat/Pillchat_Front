@@ -114,6 +114,12 @@ function harness(
       },
       "@/components/atoms/PillLoader": { PillLoader: "loader" },
       "@/components/ui/button": { Button: "button" },
+      "@/components/legal/useUploadConfirmation": {
+        useUploadConfirmation: () => ({
+          check: async () => true,
+          dialog: null,
+        }),
+      },
       "@/lib/client/fetch": {
         fetchAPI,
         ApiError,

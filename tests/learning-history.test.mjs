@@ -63,13 +63,13 @@ test("history queries isolate accounts and filters and forward opaque cursors", 
   await options.queryFn({ pageParam: "opaque-cursor" });
   assert.equal(calls[0][2].cursor, "opaque-cursor");
   assert.equal(options.getNextPageParam({ nextCursor: null }), undefined);
-  hooks.useLearningHistoryDetail("AI", "id/with/slash", "confused");
+  hooks.useLearningHistoryDetail("AI", "id/with/slash", "all");
   await options.queryFn();
   assert.equal(calls[1][0], "/api/learning/history/AI/id%2Fwith%2Fslash");
 });
 test("history return links retain the actual list and filter without allowing another destination", () => {
   for (const view of ["recent", "all"]) {
-    for (const filter of ["all", "correct", "wrong", "confused"]) {
+    for (const filter of ["all", "correct", "wrong", "all"]) {
       const origin = model.historyListHref(view, filter);
       const detail = model.historyHref(entry, origin);
       assert.equal(
@@ -111,7 +111,14 @@ const overrides = {
   "@/lib/navigation": { useRouter: () => ({ push() {} }) },
   "next/link": ({ href, children }) =>
     React.createElement("a", { href }, children),
-  "@/components/learning/ConfusionToggle": { ConfusionToggle: () => null },
+  "@/components/learning/QuestionBookmark": { QuestionBookmark: () => null },
+  "@/hooks/useQuestionBookmarks": {
+    useQuestionBookmarks: () => ({
+      data: new Set(["question-1"]),
+      isPending: false,
+      isError: false,
+    }),
+  },
   "@/components/learning/LearningSourceIcon": () => null,
   "@/hooks/useLearningHistoryPosition": {
     useLearningHistoryPosition: () => () => {},
@@ -121,7 +128,12 @@ test("the full history list renders unnamed attempts and keeps their links", () 
   const { title, ...untitled } = entry;
   const items = [
     { ...untitled, title: null },
-    { ...untitled, attemptId: "ai-untitled", source: "AI", state: "IN_PROGRESS" },
+    {
+      ...untitled,
+      attemptId: "ai-untitled",
+      source: "AI",
+      state: "IN_PROGRESS",
+    },
     { ...untitled, attemptId: "cbt-untitled", source: "CBT", title: " " },
   ];
   const List = loader(
@@ -161,8 +173,9 @@ test("history metrics distinguish progress from accuracy and show unknown accura
   assert.doesNotMatch(ongoing, /<progress/);
 });
 test("automatic source-only titles omit the duplicate source description while subject titles retain it", () => {
-  const { learningSourceLabel: label, learningDisplayTitle: title } =
-    loader()("lib/learning/attemptLabels.ts");
+  const { learningSourceLabel: label, learningDisplayTitle: title } = loader()(
+    "lib/learning/attemptLabels.ts",
+  );
   assert.equal(label("AI", "AI 문제 풀이"), null);
   assert.equal(label("AI", "AI 생성 문제"), null);
   assert.equal(label("AI", "2026.11.05 약리학 - 1"), "AI 생성 문제");
@@ -172,10 +185,7 @@ test("automatic source-only titles omit the duplicate source description while s
     title("HANDCRAFTED", "약리학 수제 제작 문제 모음"),
     "약리학 전문검수문제 모음",
   );
-  assert.equal(
-    title("AI", "수제 문제에 대한 질문"),
-    "수제 문제에 대한 질문",
-  );
+  assert.equal(title("AI", "수제 문제에 대한 질문"), "수제 문제에 대한 질문");
   assert.equal(label("CBT", "약사고시 1교시 모의고사 1회"), "CBT");
 });
 test("list filters are URL-backed and its detail links carry the same origin", () => {
@@ -302,7 +312,7 @@ test("detail renders selected answers, case text, individual and full explanatio
     "선지별 근거",
     "전체 근거",
     "내 답안",
-    "헷갈림",
+    "북마크",
     "75%",
   ])
     assert.ok(html.includes(text));
@@ -310,7 +320,7 @@ test("detail renders selected answers, case text, individual and full explanatio
 test("detail header goes back to its recent or full-history list with the original filter", () => {
   for (const returnTo of [
     "/learning/recent?filter=wrong",
-    "/learning/history?filter=confused",
+    "/learning/history?filter=correct",
     "/questionbank",
   ]) {
     const View = loader(

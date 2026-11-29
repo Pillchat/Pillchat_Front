@@ -13,6 +13,7 @@ interface PracticeHeaderProps {
   backHref?: string;
   rightSlot?: ReactNode;
   separator?: boolean;
+  className?: string;
 }
 
 export function PracticeHeader({
@@ -22,6 +23,7 @@ export function PracticeHeader({
   backHref,
   rightSlot,
   separator = true,
+  className,
 }: PracticeHeaderProps) {
   const router = useRouter();
 
@@ -44,6 +46,7 @@ export function PracticeHeader({
       className={cn(
         "sticky top-0 z-30 grid min-h-[calc(4rem+env(safe-area-inset-top))] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 bg-white px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-8",
         separator && "border-b border-gray-200",
+        className,
       )}
     >
       <button

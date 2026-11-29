@@ -1,4 +1,5 @@
 import { fetchAPI } from "./fetch";
+import { POLICY_PUBLISHED_AT } from "@/lib/legal/policy";
 
 export type NoticeSummary = {
   id: string | number;
@@ -10,6 +11,14 @@ export type NoticeSummary = {
 export type Notice = NoticeSummary & { content: string };
 export type NoticePage = { content: NoticeSummary[]; last: boolean };
 export type NoticeDraft = { title: string; content: string; pinned: boolean };
+
+export const policyNoticeSummary: NoticeSummary = {
+  id: "policy-20261129",
+  title: "이용약관·개인정보 처리방침 개정 안내",
+  type: "POLICY",
+  pinned: true,
+  publishedAt: POLICY_PUBLISHED_AT,
+};
 
 export const noticeTypeLabel = (type: string) =>
   ({
@@ -46,6 +55,26 @@ export async function readNotices(page = 0, size = 20): Promise<NoticePage> {
   if (!Array.isArray(data?.content) || typeof data.last !== "boolean")
     throw new Error("공지 목록을 확인하지 못했어요. 다시 시도해 주세요.");
   return { content: data.content.map(summary), last: data.last };
+}
+
+// The existing API may place pinned notices first. Read all pages before
+// selecting the newest so older pinned entries cannot hide a newer notice.
+export async function readNoticeFeed(): Promise<NoticeSummary[]> {
+  const notices = new Map<string, NoticeSummary>();
+  for (let page = 0; ; page++) {
+    const result = await readNotices(page, 50);
+    const before = notices.size;
+    for (const notice of result.content) notices.set(String(notice.id), notice);
+    if (result.last) break;
+    if (notices.size === before)
+      throw new Error(
+        "공지 목록을 끝까지 불러오지 못했어요. 다시 시도해 주세요.",
+      );
+  }
+  notices.set(String(policyNoticeSummary.id), policyNoticeSummary);
+  return [...notices.values()].sort(
+    (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt),
+  );
 }
 
 export async function readNotice(id: string): Promise<Notice> {

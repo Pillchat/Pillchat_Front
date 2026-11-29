@@ -70,8 +70,11 @@ test("legal pages show the existing signup text and reject unknown documents", a
     ["terms", TERMS_TEXT, "서비스 이용약관"],
     ["privacy", PRIVACY_TEXT, "개인정보 처리방침"],
   ]) {
-    const tree = await Page({ params: Promise.resolve({ document }) });
-    assert.equal(tree.props.children[1].props.children, text);
+    const tree = await Page({
+      params: Promise.resolve({ document }),
+      searchParams: Promise.resolve({ version: "2026-02-09" }),
+    });
+    assert.equal(tree.props.children[1].props.children[1].props.content, text);
     assert.match(renderToStaticMarkup(tree), new RegExp(title));
   }
   await assert.rejects(

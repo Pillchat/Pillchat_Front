@@ -2,15 +2,31 @@
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
-import { PUBLIC_ASSETS } from "@/constants/assets";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { BottomNavbar, AlarmHeader } from "@/components/molecules";
 import { AttendanceSummary } from "@/components/molecules/AttendanceSummary";
 import { Toast } from "@/components/atoms";
 import HomeLearningOverview from "./_components/HomeLearningOverview";
 import HomeNotice from "./_components/HomeNotice";
 import HomeQuestionPreview from "./_components/HomeQuestionPreview";
+import {
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Content as DialogContent } from "@radix-ui/react-dialog";
+import {
+  Dialog,
+  DialogPortal,
+  DialogOverlay,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { homeUI } from "@/components/home/styles";
 import { useRouter } from "@/lib/navigation";
 import { getValidAccessToken } from "@/lib/client/fetch";
 import { useAttendance } from "@/hooks/useAttendance";
@@ -231,8 +247,7 @@ const Home: FC = () => {
     id: number;
     message: string;
   } | null>(null);
-  const ddayListRef = useRef<HTMLDivElement | null>(null);
-  const newDdayDraftListRef = useRef<HTMLDivElement | null>(null);
+  const ddayTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -341,32 +356,6 @@ const Home: FC = () => {
 
     window.localStorage.setItem(DDAY_ACTIVE_STORAGE_KEY, activeDdayId);
   }, [activeDdayId, isDdayReady]);
-
-  useEffect(() => {
-    if (!isDdayEditorOpen || !ddayListRef.current) return;
-
-    const frameId = window.requestAnimationFrame(() => {
-      const list = ddayListRef.current;
-      if (list) {
-        list.scrollTop = list.scrollHeight;
-      }
-    });
-
-    return () => window.cancelAnimationFrame(frameId);
-  }, [ddays.length, isDdayEditorOpen]);
-
-  useEffect(() => {
-    if (!isDdayEditorOpen || !newDdayDraftListRef.current) return;
-
-    const frameId = window.requestAnimationFrame(() => {
-      const list = newDdayDraftListRef.current;
-      if (list) {
-        list.scrollTop = list.scrollHeight;
-      }
-    });
-
-    return () => window.cancelAnimationFrame(frameId);
-  }, [newDdayDrafts.length, isDdayEditorOpen]);
 
   useEffect(() => {
     if (isAuthenticated === false) {
@@ -481,202 +470,211 @@ const Home: FC = () => {
     return <LoadingIndicator label="불러오는 중..." />;
   }
 
-  const handleClick = (e: React.MouseEvent<HTMLInputElement>) => {
-    if ("showPicker" in e.currentTarget) {
-      e.currentTarget.showPicker();
-    }
-  };
-
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-app flex-col bg-white">
-      <AlarmHeader compact />
+    <div className="home-brand-palette mx-auto flex min-h-dvh w-full max-w-app flex-col bg-background text-foreground">
+      <AlarmHeader compact hideBottomBorder />
 
-      <main className="flex-1 pb-[var(--bottom-nav-height)] pt-3">
+      <main className="flex-1 px-6 pb-[var(--bottom-nav-height)] pt-1 md:px-10">
         <HomeNotice enabled={isAuthenticated === true} />
-        <section className="px-5 md:px-10" aria-label="국가고시 D-Day">
+        <section aria-label="국가고시 D-Day">
           <button
             type="button"
+            className={`flex min-h-[72px] w-full items-center justify-between gap-4 py-3 text-left ${homeUI.focus}`}
+            ref={ddayTriggerRef}
             onClick={() => setIsDdayEditorOpen(true)}
             aria-label={`${activeDday?.label ?? "국시"}, ${isDdayReady ? formatDday(dday) : "D-Day 계산 중"}, D-Day 관리 열기`}
-            className="flex min-h-16 w-full items-center justify-between gap-4 bg-transparent px-1 py-3 text-left transition-opacity focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-70"
           >
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="truncate text-base font-semibold leading-6 text-foreground">
+            <span className="min-w-0 break-words">
+              <span className={homeUI.entryTitle}>
                 {activeDday?.label ?? "국시"}
               </span>
-              <span className="shrink-0 whitespace-nowrap text-xs leading-5 text-muted-foreground">
+              <span className={homeUI.entryDetail}>
                 {activeDday ? formatExamDate(activeDday.date) : "날짜 미설정"}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
-              <span className="text-[1.75rem] font-bold tabular-nums leading-none tracking-tight text-primary">
+              <strong
+                className={`text-[28px] font-bold tabular-nums leading-9 tracking-[-0.8px] ${homeUI.accent}`}
+              >
                 {isDdayReady ? formatDday(dday) : "–"}
-              </span>
+              </strong>
               <ChevronRight
                 aria-hidden="true"
-                className="h-4 w-4 text-muted-foreground"
-                strokeWidth={1.6}
+                strokeWidth={1.7}
+                className="size-4 text-muted-foreground"
               />
             </span>
           </button>
         </section>
-
-        <AttendanceSummary
-          days={attendance.data?.totalDays}
-          completed={attendance.data?.todayChecked ?? false}
-          pending={attendance.isLoading || attendance.isCheckingIn}
-          onCheckIn={() => {
-            void attendance.checkIn().catch(() => {
-              showDdayToast("출석을 저장하지 못했어요. 다시 시도해 주세요.");
-            });
-          }}
-        />
-        {attendance.isError && (
-          <p role="alert" className="mt-2 px-5 text-sm text-destructive">
-            출석 정보를 불러오지 못했어요.
-            <button
-              className="ml-2 underline"
-              onClick={() => void attendance.refetch()}
-            >
-              다시 시도
-            </button>
-          </p>
-        )}
-
-        <HomeQuestionPreview />
 
         <HomeLearningOverview
           data={learning.data}
           pending={learning.isLoading}
           isError={learning.isError}
           onRetry={() => void learning.refetch()}
+          dailyActions={
+            <HomeQuestionPreview
+              attendance={
+                <AttendanceSummary
+                  days={attendance.data?.totalDays}
+                  completed={attendance.data?.todayChecked ?? false}
+                  pending={attendance.isLoading || attendance.isCheckingIn}
+                  isError={attendance.isError}
+                  onRetry={() => void attendance.refetch()}
+                  onCheckIn={() => {
+                    void attendance.checkIn().catch(() => {
+                      showDdayToast(
+                        "출석을 저장하지 못했어요. 다시 시도해 주세요.",
+                      );
+                    });
+                  }}
+                />
+              }
+            />
+          }
         />
 
-        {isDdayEditorOpen && (
-          <div
-            className="fixed inset-0 z-[60] flex items-end bg-foreground/40"
-            onClick={() => setIsDdayEditorOpen(false)}
-          >
-            <div
-              className="mx-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-app flex-col rounded-t-2xl bg-card p-5 md:max-w-[40rem]"
-              onClick={(event) => event.stopPropagation()}
+        <Dialog open={isDdayEditorOpen} onOpenChange={setIsDdayEditorOpen}>
+          <DialogPortal>
+            <DialogOverlay className="bg-black/40" />
+            <DialogContent
+              data-app-dialog
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                ddayTriggerRef.current?.focus({ preventScroll: true });
+              }}
+              className="home-brand-palette fixed bottom-0 left-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-app -translate-x-1/2 flex-col rounded-t-3xl bg-background pb-[env(safe-area-inset-bottom)] text-foreground sm:bottom-auto sm:top-1/2 sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl"
             >
-              <div className="flex items-center justify-between">
-                <h2 className="text-headline-small text-foreground">
-                  D-Day 관리
-                </h2>
+              <div className="flex items-start justify-between gap-3 px-6 pb-3 pt-5">
+                <div>
+                  <DialogTitle className="text-xl font-bold leading-7 tracking-[-0.4px]">
+                    D-Day 관리
+                  </DialogTitle>
+                  <DialogDescription className="mt-1 text-[13px] leading-5">
+                    홈에 표시할 일정을 골라주세요.
+                  </DialogDescription>
+                </div>
+                <DialogClose asChild>
+                  <button
+                    type="button"
+                    aria-label="D-Day 관리 닫기"
+                    className="-mr-2 -mt-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </button>
+                </DialogClose>
               </div>
-
-              <div
-                ref={ddayListRef}
-                className="mt-4 max-h-[12rem] space-y-2 overflow-y-auto overscroll-contain pr-1 sm:max-h-[14rem]"
-              >
-                {ddays.map((item) => {
-                  const isActive = item.id === activeDdayId;
-
-                  return (
-                    <div
-                      key={item.id}
-                      className={`flex items-center justify-between rounded-lg border p-3 ${
-                        isActive
-                          ? "border-primary bg-primary-980"
-                          : "border-border"
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1 text-left">
-                        <p
-                          className={`text-title-small ${
-                            isActive
-                              ? "text-primary-600"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          {item.label}
-                        </p>
-                        <p
-                          className={`mt-1 text-body-small ${
-                            isActive
-                              ? "text-primary-600"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          {formatExamDate(item.date)} ·{" "}
-                          {formatDday(calculateDday(item.date))}
-                          {item.source === "api" ? " · 공식 API" : ""}
-                        </p>
-                      </div>
-                      <div className="ml-3 flex shrink-0 items-center gap-2">
-                        {item.source === "api" && (
-                          <span className="rounded-full bg-white px-2 py-1 text-label-small font-medium text-primary">
-                            공식
-                          </span>
-                        )}
+              <div className="min-h-0 overflow-y-auto overscroll-contain px-6 pb-4">
+                <ul aria-label="저장한 D-Day">
+                  {ddays.map((item) => {
+                    const isActive = item.id === activeDdayId;
+                    return (
+                      <li
+                        key={item.id}
+                        className="flex items-center gap-1 py-1"
+                      >
                         <button
                           type="button"
-                          onClick={() => setActiveDdayId(item.id)}
+                          aria-label={`${item.label}, 홈에 표시`}
                           aria-pressed={isActive}
-                          className={`shrink-0 text-label-small font-semibold ${
-                            isActive
-                              ? "text-primary-800"
-                              : "text-muted-foreground"
-                          }`}
+                          onClick={() => setActiveDdayId(item.id)}
+                          className="flex min-h-20 min-w-0 flex-1 items-center gap-3 rounded-lg py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
                         >
-                          {isActive ? "대표로 설정됨" : "대표설정"}
+                          <CalendarDays
+                            aria-hidden="true"
+                            className={`size-6 shrink-0 ${isActive ? "text-brand" : "text-muted-foreground"}`}
+                            strokeWidth={1.5}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block break-words text-[15px] font-semibold leading-6">
+                              {item.label}
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-[18px] text-muted-foreground">
+                              {formatExamDate(item.date)}
+                              {item.source === "api" ? " · 공식 일정" : ""}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 flex-col items-end gap-1">
+                            <span
+                              className={`text-lg font-semibold tabular-nums ${isActive ? "text-brand" : "text-foreground"}`}
+                            >
+                              {formatDday(calculateDday(item.date))}
+                            </span>
+                            {isActive ? (
+                              <span className="flex items-center gap-1 text-[11px] font-medium text-brand">
+                                <Check aria-hidden="true" className="size-3" />
+                                표시 중
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">
+                                홈에 표시
+                              </span>
+                            )}
+                          </span>
                         </button>
                         <button
                           type="button"
+                          aria-label={`${item.label} 삭제`}
                           onClick={() => handleRemoveDday(item.id)}
-                          className="shrink-0 text-label-medium text-muted-foreground"
+                          className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
                         >
-                          삭제
+                          <Trash2
+                            aria-hidden="true"
+                            className="size-[18px]"
+                            strokeWidth={1.5}
+                          />
                         </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 rounded-lg bg-primary-980 p-3">
-                <p className="text-label-medium text-muted-foreground">
-                  새 D-Day 추가
-                </p>
-                <div
-                  ref={newDdayDraftListRef}
-                  className="mt-2 max-h-[13.5rem] space-y-2 overflow-y-auto overscroll-contain pr-1 sm:max-h-[16rem]"
-                >
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="mt-5">
+                  <p className="mb-2 text-[13px] font-medium text-muted-foreground">
+                    새 일정을 추가해보세요
+                  </p>
                   {newDdayDrafts.map((draft) => {
                     const canAddDraft = Boolean(
                       (draft.title ?? "").trim() && draft.date,
                     );
-
                     return (
-                      <div
+                      <form
                         key={draft.id}
-                        className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-background px-3 py-2 transition-colors focus-within:border-primary-800 min-[360px]:grid-cols-[minmax(5rem,0.7fr)_minmax(7.5rem,1fr)_2.25rem] min-[360px]:gap-y-0"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (canAddDraft) handleAddNewDdayDraft(draft.id);
+                        }}
                       >
-                        <input
-                          type="text"
-                          value={draft.title ?? ""}
-                          maxLength={MAX_DDAY_TITLE_LENGTH}
-                          onChange={(event) =>
-                            handleNewDdayDraftTitleChange(
-                              draft.id,
-                              event.target.value,
-                            )
-                          }
-                          placeholder="제목(최대 10자)"
-                          aria-label="D-Day 제목"
-                          className="col-start-1 row-start-1 h-7 min-w-0 border-b border-border bg-transparent pb-1 text-body-medium text-foreground outline-none placeholder:text-muted-foreground min-[360px]:border-b-0 min-[360px]:border-r min-[360px]:pb-0 min-[360px]:pr-2"
-                        />
-                        <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-2 min-[360px]:col-start-2 min-[360px]:row-start-1">
-                          <img
-                            src={PUBLIC_ASSETS.icons.calendar}
-                            width={20}
-                            alt=""
-                          />
+                        <div className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
+                          <label
+                            htmlFor={`${draft.id}-title`}
+                            className="text-[13px] text-muted-foreground"
+                          >
+                            이름
+                          </label>
                           <input
+                            id={`${draft.id}-title`}
+                            type="text"
+                            value={draft.title ?? ""}
+                            maxLength={MAX_DDAY_TITLE_LENGTH}
+                            onChange={(event) =>
+                              handleNewDdayDraftTitleChange(
+                                draft.id,
+                                event.target.value,
+                              )
+                            }
+                            placeholder="예: 모의고사"
+                            aria-label="D-Day 제목"
+                            className="min-h-11 w-full min-w-0 rounded-lg bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+                          />
+                          <label
+                            htmlFor={`${draft.id}-date`}
+                            className="text-[13px] text-muted-foreground"
+                          >
+                            날짜
+                          </label>
+                          <input
+                            id={`${draft.id}-date`}
                             type="date"
-                            onClick={(event) => handleClick(event)}
                             value={draft.date}
                             onChange={(event) =>
                               handleNewDdayDraftDateChange(
@@ -684,44 +682,37 @@ const Home: FC = () => {
                                 event.target.value,
                               )
                             }
-                            onInput={(event) =>
-                              handleNewDdayDraftDateChange(
-                                draft.id,
-                                event.currentTarget.value,
-                              )
-                            }
                             aria-label="D-Day 날짜"
-                            className="h-7 min-w-0 flex-1 bg-transparent text-body-medium text-foreground outline-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+                            className="min-h-11 w-full min-w-0 rounded-lg bg-transparent px-2 text-base outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
                           />
                         </div>
-                        <div className="col-start-2 row-span-2 row-start-1 flex h-6 w-9 shrink-0 items-center justify-center min-[360px]:col-start-3 min-[360px]:row-span-1">
-                          {canAddDraft && (
-                            <button
-                              type="button"
-                              onClick={() => handleAddNewDdayDraft(draft.id)}
-                              aria-label="D-Day 추가"
-                              className="flex h-6 w-9 items-center justify-center rounded-xl text-label-small font-semibold text-primary active:scale-[0.98]"
-                            >
-                              추가
-                            </button>
-                          )}
-                        </div>
-                      </div>
+                        <button
+                          type="submit"
+                          disabled={!canAddDraft}
+                          aria-label="D-Day 추가"
+                          className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brandSecondary text-sm font-semibold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand disabled:bg-muted/60 disabled:text-muted-foreground"
+                        >
+                          <Plus aria-hidden="true" className="size-4" />
+                          일정 추가
+                        </button>
+                      </form>
                     );
                   })}
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsDdayEditorOpen(false)}
-                className="mt-3 h-[3.625rem] w-full rounded-xl bg-primary-600 text-label-large text-background active:scale-[0.98]"
-              >
-                완료
-              </button>
-            </div>
-          </div>
-        )}
+              <div className="px-6 pb-5 pt-2">
+                <DialogClose asChild>
+                  <button
+                    type="button"
+                    className="min-h-12 w-full rounded-[10px] bg-brand text-[15px] font-semibold text-brand-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  >
+                    완료
+                  </button>
+                </DialogClose>
+              </div>
+            </DialogContent>
+          </DialogPortal>
+        </Dialog>
       </main>
 
       <Toast

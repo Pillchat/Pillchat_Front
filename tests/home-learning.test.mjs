@@ -86,24 +86,50 @@ function nodes(element) {
   if (Array.isArray(element)) return element.flatMap(nodes);
   return [element, ...nodes(element.props?.children)];
 }
+function report(dashboard = data, status = {}) {
+  const View = loader()("app/_components/HomeWeeklyReport.tsx").default;
+  return renderToStaticMarkup(
+    createElement(View, {
+      today: dashboard,
+      weekly: dashboard?.weekly,
+      pending: false,
+      isError: false,
+      ...status,
+    }),
+  );
+}
 
-test("home reuses cards to show server totals and sends users to resume and shortcuts", () => {
-  const view = overview({ data });
+test("home shows today's total rather than the weekly total, keeps details in a dialog, and preserves learning routes", () => {
+  const view = overview({ data: { ...data, solvedCount: 7, correctCount: 5 } });
   const html = renderToStaticMarkup(view.tree);
   for (const text of [
-    "오늘의 학습 현황",
-    "20문제",
-    "75%",
-    "주간 리포트",
-    "심혈관계",
+    "오늘 푼 문제",
+    "7문제",
     data.latestAttempt.title,
-    "응답 3/10문제",
+    "3/10문제",
     "전문검수문제",
     "약점공략",
   ])
-    assert.ok(html.includes(text), text);
+    assert.ok(html.replace(/<[^>]*>/g, "").includes(text), text);
   assert.ok(!html.includes("학습 시간"));
-  assert.match(html, /진행률.*30%/s);
+  assert.match(html, /aria-haspopup="dialog"/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /오늘 7문제, 학습 기록 자세히 보기/);
+  assert.match(
+    html,
+    /<button(?=[^>]*aria-haspopup="dialog")(?=[^>]*aria-label="오늘 7문제, 학습 기록 자세히 보기")[^>]*>기록 보기<\/button>/,
+  );
+  assert.ok(!html.includes("20문제"));
+  assert.ok(!html.includes("/illustrations/learning-record-blue.webp"));
+  assert.ok(!html.includes("요일별 학습 문제 수"));
+  assert.ok(!html.includes("맞힌 문제"));
+  assert.match(
+    html,
+    /aria-label="이어서 풀기, [^"]*심혈관계[^"]*응답 3\/10문제"/,
+  );
+  assert.ok(!html.includes('role="progressbar"'));
+  assert.ok(!html.includes("계속 풀기"));
+  assert.match(html, /<h2 id="continue-learning-title" class="sr-only">/);
   assert.doesNotMatch(html, /<progress/);
   const entries = nodes(view.tree).filter((node) => node.props?.onClick);
   entries.forEach((entry) => entry.props.onClick());
@@ -112,6 +138,67 @@ test("home reuses cards to show server totals and sends users to resume and shor
     "/questionbank/handcrafted",
     "/learning/weakness",
   ]);
+});
+
+test("resume pairs meaningful context with one explicit action and omits generic engine names", () => {
+  const Resume = loader(
+    {},
+    {
+      "lucide-react": new Proxy({}, { get: () => () => null }),
+    },
+  )("components/home/HomeResumeLearning.tsx").default;
+  const cases = [
+    [
+      data.latestAttempt,
+      "풀던 문제를 마저 풀어요최근에 풀던 임상약학 · 3/10문제이어서",
+    ],
+    [
+      {
+        ...data.latestAttempt,
+        title: "전문검수문제",
+        subject: "약물학",
+        topic: "자율신경계",
+      },
+      "풀던 문제를 마저 풀어요자율신경계 · 3/10문제이어서",
+    ],
+    [
+      {
+        ...data.latestAttempt,
+        source: "AI",
+        title: "AI 문제 풀이",
+        subject: "여러 과목",
+        topic: null,
+        answeredCount: 0,
+        questionCount: 5,
+      },
+      "풀던 문제를 마저 풀어요0/5문제이어서",
+    ],
+    [
+      {
+        ...data.latestAttempt,
+        source: "AI",
+        title: null,
+        subject: "약물학",
+        topic: null,
+      },
+      "풀던 문제를 마저 풀어요약물학 · 3/10문제이어서",
+    ],
+  ];
+  for (const [attempt, expected] of cases) {
+    let opened = false;
+    const tree = Resume({
+      attempt,
+      onClick: () => {
+        opened = true;
+      },
+    });
+    const html = renderToStaticMarkup(tree);
+    assert.equal(html.replace(/<[^>]*>/g, ""), expected);
+    assert.equal((html.match(/<button\b/g) ?? []).length, 1);
+    assert.ok(!html.includes("progressbar"));
+    tree.props.onClick();
+    assert.equal(opened, true);
+  }
 });
 
 test("empty progress differs from failed or pending reads and never fabricates totals", () => {
@@ -123,54 +210,6 @@ test("empty progress differs from failed or pending reads and never fabricates t
         correctCount: 0,
         studySeconds: 0,
         latestAttempt: null,
-      },
-    }).tree,
-  );
-  assert.ok(
-    empty.includes("0문제") &&
-      !empty.includes('aria-label="정답률"') &&
-      empty.includes("추천 문제 풀기"),
-  );
-  const allWrong = renderToStaticMarkup(
-    overview({ data: { ...data, correctCount: 0 } }).tree,
-  );
-  assert.ok(allWrong.includes("0%"));
-  assert.match(allWrong, /정답률.*0%/s);
-  const pending = renderToStaticMarkup(overview({ pending: true }).tree);
-  assert.ok(pending.includes("불러오는 중"));
-  assert.ok(!pending.includes("0문제"));
-  let retried = false;
-  const failed = overview({
-    isError: true,
-    onRetry: () => {
-      retried = true;
-    },
-  });
-  const html = renderToStaticMarkup(failed.tree);
-  assert.ok(
-    html.includes('role="alert"') &&
-      html.includes("최근 학습 기록을 확인하지 못했어요"),
-  );
-  assert.ok(!html.includes("추천 문제 풀기"));
-  nodes(failed.tree)
-    .find((node) => node.type === "button")
-    .props.onClick();
-  assert.equal(retried, true);
-});
-
-test("recommendation opens handcrafted setup and weekly report keeps all seven days including zero days", () => {
-  const view = overview({ data: { ...data, latestAttempt: null } });
-  nodes(view.tree)
-    .find((node) => node.props?.title === "추천 문제 풀기")
-    .props.onClick();
-  assert.deepEqual(view.navigation, ["/questionbank/handcrafted"]);
-  const html = renderToStaticMarkup(view.tree);
-  assert.equal((html.match(/요일 [0-9]+문제/g) ?? []).length, 7);
-  assert.ok(html.includes("2026-11-01 일요일 0문제"));
-  const empty = renderToStaticMarkup(
-    overview({
-      data: {
-        ...data,
         weekly: {
           ...data.weekly,
           solvedCount: 0,
@@ -184,12 +223,133 @@ test("recommendation opens handcrafted setup and weekly report keeps all seven d
       },
     }).tree,
   );
-  assert.ok(empty.includes("이번 주 첫 문제를 풀어보세요"));
-  assert.ok(!empty.includes("NaN"));
-  const unavailable = renderToStaticMarkup(
-    overview({ data: { ...data, weekly: undefined } }).tree,
+  assert.ok(
+    empty.replace(/<[^>]*>/g, "").includes("0문제") &&
+      !empty.includes('aria-label="정답률"') &&
+      empty.includes("추천 문제 풀기"),
   );
+  const allWrong = report({ ...data, correctCount: 0 });
+  assert.ok(allWrong.replace(/<[^>]*>/g, "").includes("0%"));
+  assert.match(allWrong.replace(/<[^>]*>/g, ""), /정답률.*0%/s);
+  const pending = renderToStaticMarkup(overview({ pending: true }).tree);
+  assert.ok(pending.includes("불러오는 중"));
+  assert.ok(!pending.includes("0문제"));
+  let retried = false;
+  const failed = overview({
+    isError: true,
+    onRetry: () => {
+      retried = true;
+    },
+  });
+  const html = renderToStaticMarkup(failed.tree);
+  assert.ok(
+    html.includes('role="status"') && html.includes("정보를 불러오지 못했어요"),
+  );
+  assert.ok(!html.includes("추천 문제 풀기"));
+  nodes(failed.tree)
+    .find(
+      (node) => node.props?.["aria-label"] === "이어서 풀 학습 다시 불러오기",
+    )
+    .props.onClick();
+  assert.equal(retried, true);
+});
+
+test("recommendation opens handcrafted setup and weekly report keeps all seven days including zero days", () => {
+  const view = overview({ data: { ...data, latestAttempt: null } });
+  nodes(view.tree)
+    .find(
+      (node) =>
+        node.props["aria-label"] === "추천 문제 풀기" && node.props.onClick,
+    )
+    .props.onClick();
+  assert.deepEqual(view.navigation, ["/questionbank/handcrafted"]);
+  const html = report();
+  assert.equal((html.match(/요일 [0-9]+문제/g) ?? []).length, 7);
+  assert.ok(html.includes("2026-11-01 일요일 0문제"));
+  const empty = report({
+    ...data,
+    weekly: {
+      ...data.weekly,
+      solvedCount: 0,
+      correctCount: 0,
+      days: data.weekly.days.map((day) => ({
+        ...day,
+        solvedCount: 0,
+        correctCount: 0,
+      })),
+    },
+  });
+  assert.ok(!empty.includes("이번 주 첫 문제를 풀어보세요"));
+  assert.equal((empty.match(/요일 0문제/g) ?? []).length, 7);
+  assert.ok(!empty.includes("NaN"));
+  const unavailable = report({ ...data, weekly: undefined });
   assert.ok(unavailable.includes("주간 학습 기록을 준비"));
+});
+
+test("record dialog receives real totals and failed reads replace its row even with cached data", () => {
+  const Record = loader(
+    {},
+    {
+      "lucide-react": new Proxy({}, { get: () => () => null }),
+    },
+  )("app/_components/HomeLearningRecord.tsx").default;
+  let retries = 0;
+  const record = Record({
+    data,
+    pending: false,
+    isError: false,
+    onRetry: () => retries++,
+  });
+  const children = nodes(record);
+  const detail = children.find(
+    (node) => node.type?.name === "HomeWeeklyReport",
+  );
+  assert.equal(detail.props.today, data);
+  assert.equal(detail.props.weekly, data.weekly);
+  const html = renderToStaticMarkup(detail);
+  const text = html.replace(/<[^>]*>/g, "");
+  assert.match(text, /오늘20문제15문제75%/);
+  assert.match(text, /이번 주20문제15문제75%/);
+  assert.ok(html.includes("2026.10.26 – 11.01"));
+  assert.ok(
+    children.some((node) => node.props?.["aria-label"] === "학습 기록 닫기"),
+  );
+  assert.ok(
+    children.some(
+      (node) => node.type === "button" && node.props.children === "확인",
+    ),
+  );
+  const failed = Record({
+    data,
+    pending: false,
+    isError: true,
+    onRetry: () => retries++,
+  });
+  const failedMarkup = renderToStaticMarkup(failed);
+  assert.match(failedMarkup, /정보를 불러오지 못했어요/);
+  assert.doesNotMatch(failedMarkup, /20문제|기록 보기|aria-haspopup/);
+  nodes(failed)
+    .find((node) => node.props?.["aria-label"] === "학습 기록 다시 불러오기")
+    .props.onClick();
+  assert.equal(retries, 1);
+  const unknown = report(null, { pending: true });
+  assert.ok(unknown.includes("불러오는 중"));
+  assert.ok(!unknown.includes("0문제"));
+  assert.ok(!unknown.includes("NaN"));
+});
+
+test("failed dashboard refresh replaces the old resume instead of offering a stale attempt", () => {
+  let retries = 0;
+  const failed = overview({ data, isError: true, onRetry: () => retries++ });
+  const markup = renderToStaticMarkup(failed.tree);
+  assert.doesNotMatch(markup, /풀던 문제를 마저 풀어요|3\/10문제|20문제/);
+  nodes(failed.tree)
+    .find(
+      (node) => node.props?.["aria-label"] === "이어서 풀 학습 다시 불러오기",
+    )
+    .props.onClick();
+  assert.equal(retries, 1);
+  assert.deepEqual(failed.navigation, []);
 });
 
 test("dashboard query scopes cached data to the current user and uses the real API", async () => {

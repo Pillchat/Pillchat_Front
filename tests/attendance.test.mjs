@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loader } from "./helpers/load-ts.mjs";
 import { NextRequest } from "next/server.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const summary = {
   date: "2026-10-11",
@@ -23,6 +25,37 @@ const loadAttendance = (fetchAPI) =>
     },
     { "@/lib/client/fetch": { fetchAPI } },
   )("lib/client/attendance.ts");
+
+test("failed attendance hides cached totals and replaces check-in with retry", () => {
+  const { AttendanceSummary } = loader()(
+    "components/molecules/AttendanceSummary.tsx",
+  );
+  let retried = false;
+  const tree = AttendanceSummary({
+    days: 18,
+    completed: true,
+    isError: true,
+    onRetry: () => {
+      retried = true;
+    },
+    onCheckIn: () => assert.fail("must not check in"),
+  });
+  const html = renderToStaticMarkup(tree);
+  assert.match(html, /정보를 불러오지 못했어요/);
+  assert.doesNotMatch(html, /18일|출석 완료|오늘 출석을/);
+  tree.props.children.props.onClick();
+  assert.equal(retried, true);
+  assert.match(
+    renderToStaticMarkup(
+      createElement(AttendanceSummary, {
+        days: 0,
+        completed: false,
+        onCheckIn() {},
+      }),
+    ),
+    /누적 0일/,
+  );
+});
 
 test("attendance reads the server counts and earned grade, not device history", async () => {
   const calls = [];

@@ -5,6 +5,7 @@ type Job = {
   jobId: string;
   title: string;
   body: string;
+  jobType: string;
   status: string;
   counts: Record<string, number>;
   audience: string;
@@ -38,7 +39,8 @@ export default function PushHistory() {
           <h2 className="font-semibold">{job.title}</h2>
           <p>{job.body}</p>
           <p>
-            {job.status} · {job.audience} · {job.createdAt}
+            {job.jobType === "BENEFIT" ? "광고" : job.jobType} · {job.status} ·{" "}
+            {job.audience} · {job.createdAt}
           </p>
           <dl>
             {Object.entries(job.counts).map(([status, count]) => (

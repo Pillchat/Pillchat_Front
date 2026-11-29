@@ -17,6 +17,7 @@ const ExplanationPanel: FC = () => {
   return (
     <ReviewExplanation
       correct={isCorrect}
+      unanswered={!result?.userAnswer?.trim()}
       correctAnswer={result?.correctAnswer ?? question.correctAnswer ?? ""}
       explanation={result?.explanation ?? question.explanation ?? ""}
     />

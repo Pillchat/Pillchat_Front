@@ -3,22 +3,19 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   progressLabelAtom,
-  isCurrentBookmarkedAtom,
   currentQuestionAtom,
   quizSessionAtom,
   prevQuestionAtom,
-  toggleBookmarkAtom,
 } from "@/store/quizSession";
 import { FC, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
 
 const QuizProgressBar: FC = () => {
   const session = useAtomValue(quizSessionAtom);
   const progressLabel = useAtomValue(progressLabelAtom);
-  const isBookmarked = useAtomValue(isCurrentBookmarkedAtom);
   const currentQuestion = useAtomValue(currentQuestionAtom);
   const movePrevQuestion = useSetAtom(prevQuestionAtom);
-  const toggleBookmark = useSetAtom(toggleBookmarkAtom);
   const [showHint, setShowHint] = useState(false);
   const canMovePrev = (session?.currentIndex ?? 0) > 0;
 
@@ -63,20 +60,13 @@ const QuizProgressBar: FC = () => {
           )}
 
           {/* 북마크 토글 */}
-          <button onClick={() => toggleBookmark()}>
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill={isBookmarked ? "#FF412E" : "none"}
-              stroke={isBookmarked ? "#FF412E" : "#999"}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-            </svg>
-          </button>
+          {currentQuestion && (
+            <QuestionBookmark
+              source="AI"
+              questionId={String(currentQuestion.id)}
+              compact
+            />
+          )}
         </div>
       </div>
 

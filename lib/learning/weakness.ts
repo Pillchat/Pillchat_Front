@@ -1,4 +1,5 @@
 import type { ReviewSource } from "@/types/review";
+import { isUnansweredOutcome } from "./reviewClassification";
 
 export const WEAKNESS_SOURCES: ReviewSource[] = ["HANDCRAFTED", "CBT", "AI"];
 export const WEAKNESS_SOURCE_LABELS: Record<ReviewSource, string> = {
@@ -28,7 +29,6 @@ export type WeaknessQuestion = {
   subject: string;
   collectionRef: string;
   status: "UNATTEMPTED" | "HISTORY" | "WEAKNESS" | "MASTERED";
-  confused: boolean;
   wrong: boolean;
   consecutiveCorrect: number;
   totalAttempts: number;
@@ -43,7 +43,6 @@ export type WeaknessQuestion = {
   topic?: string | null;
   firstPracticedAt?: string | null;
   firstOutcome?: string | null;
-  firstConfused?: boolean;
   masteredAt?: string | null;
 };
 export type WeaknessCollection = {
@@ -203,7 +202,10 @@ export function weaknessFields(
         : rows.reduce((sum, q) => sum + q.totalAttempts, 0);
       const wrong = hasFirstHistory
         ? recent.filter(
-            (q) => q.firstOutcome === "INCORRECT" || q.firstConfused,
+            (q) =>
+              q.firstOutcome === "INCORRECT" ||
+              isUnansweredOutcome(q.firstOutcome) ||
+              q.bookmarked,
           ).length
         : rows.reduce((sum, q) => sum + q.wrongAttempts, 0);
       return {

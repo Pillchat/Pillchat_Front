@@ -385,6 +385,7 @@ for (const [provider, title] of [
 }
 
 const onboardingUi = {
+  "@/components/legal/SignupConsentForm": { SignupConsentForm: () => null },
   "@/components/atoms": { SolidButton: () => null },
   "@/components/molecules": { StepHeader: () => null },
   "../../signup/_components/SignupInfoFlow": { SignupInfoFlow: () => null },
@@ -434,6 +435,21 @@ test("onboarding success consumes the target while cancellation or an expired se
       if (outcome === "cancelled") form.props.onExit();
       else {
         form.props.onComplete();
+        const consent = nodes(view.render()).find(
+          (node) => node.props?.onChange && node.props?.value?.version,
+        );
+        consent.props.onChange({
+          version: "2026-12-06",
+          age14: true,
+          terms: true,
+          privacy: true,
+          marketingPersonalInfo: false,
+          marketingPush: false,
+          marketingEmail: false,
+        });
+        nodes(view.render())
+          .find((node) => node.props?.content === "동의하고 가입하기")
+          .props.onClick();
         await flush();
       }
     }

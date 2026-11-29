@@ -1,6 +1,6 @@
 "use client";
 
-import { ConfusionToggle } from "@/components/learning/ConfusionToggle";
+import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
@@ -15,8 +15,6 @@ import {
   nextQuestionAtom,
   choiceIdToText,
   prevQuestionAtom,
-  toggleBookmarkAtom,
-  isCurrentBookmarkedAtom,
 } from "@/store/quizSession";
 import { CustomHeader } from "@/components/molecules";
 import { SolidButton } from "@/components/atoms";
@@ -44,8 +42,6 @@ const SolvePage = () => {
   const [finishRetry, setFinishRetry] = useState(0);
   const pendingGrade = useRef<{ signature: string; key: string } | null>(null);
   const previousAction = useSetAtom(prevQuestionAtom);
-  const bookmarkAction = useSetAtom(toggleBookmarkAtom);
-  const isBookmarked = useAtomValue(isCurrentBookmarkedAtom);
 
   // 세션 없으면 진입 화면으로
   useEffect(() => {
@@ -231,8 +227,13 @@ const SolvePage = () => {
         index={session.currentIndex}
         total={session.questions.length}
         onPrevious={previousAction}
-        onBookmark={bookmarkAction}
-        isBookmarked={isBookmarked}
+        bookmarkControl={
+          <QuestionBookmark
+            source="AI"
+            questionId={String(currentQuestion.id)}
+            compact
+          />
+        }
         hint={currentQuestion.hint}
         explanation={<ExplanationPanel />}
         footer={
@@ -256,6 +257,7 @@ const SolvePage = () => {
             key={currentQuestion.id}
             source="AI"
             questionId={String(currentQuestion.id)}
+            showBookmark={false}
           />
         )}
       </ReviewPlayerFrame>
@@ -273,13 +275,6 @@ const SolvePage = () => {
               {currentQuestion.passage}
             </p>
           )}
-          <div className="mb-4">
-            <ConfusionToggle
-              key={`${currentQuestion.id}:${gradingState}`}
-              source="AI"
-              questionId={String(currentQuestion.id)}
-            />
-          </div>
           {renderQuestionInput()}
         </div>
         <ExplanationPanel />

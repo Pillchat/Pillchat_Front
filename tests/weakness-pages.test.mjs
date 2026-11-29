@@ -6,8 +6,7 @@ import { loader } from "./helpers/load-ts.mjs";
 
 const normal = (value) => JSON.parse(JSON.stringify(value));
 const model = loader()("lib/learning/weakness.ts");
-test("review feedback displays the remaining scheduled steps and sends explicit confusion choices", () => {
-  const calls = [];
+test("review feedback keeps scheduled steps and offers only the shared bookmark control", () => {
   const load = loader(
     {},
     {
@@ -27,10 +26,8 @@ test("review feedback displays the remaining scheduled steps and sends explicit 
           },
         }),
       },
-      "@/hooks/mutations/useQuestionConfusionMutation": {
-        useQuestionConfusionMutation: () => ({
-          mutate: (body) => calls.push(body),
-        }),
+      "./QuestionBookmark": {
+        QuestionBookmark: () => React.createElement("button", null, "북마크"),
       },
       "@/components/ui/button": {
         Button: (props) => React.createElement("button", props),
@@ -42,20 +39,22 @@ test("review feedback displays the remaining scheduled steps and sends explicit 
   const html = renderToStaticMarkup(tree);
   assert.match(html, /완료까지 4회/);
   assert.match(html, /2026-10-31/);
-  const buttons = tree.props.children[1].props.children;
-  buttons[0].props.onClick();
-  buttons[1].props.onClick();
-  assert.equal(calls[0].confused, true);
-  assert.equal(calls[1].confused, false);
-  assert.notEqual(calls[0].idempotencyKey, calls[1].idempotencyKey);
+  assert.match(html, /북마크/);
+  assert.doesNotMatch(html, /헷갈|이해했어요/);
+  assert.doesNotMatch(
+    renderToStaticMarkup(
+      View({ source: "CBT", questionId: "101", showBookmark: false }),
+    ),
+    /북마크/,
+  );
 });
 const filters = model.readWeaknessFilters({});
 
-test("30-day field rates use unique first answers including confusion, never repeat review counts", () => {
+test("30-day review rates include bookmarks and unanswered first attempts without double counting", () => {
   const make = (
     id,
     firstOutcome,
-    firstConfused,
+    bookmarked,
     firstPracticedAt,
     repeats = 1,
   ) => ({
@@ -64,7 +63,7 @@ test("30-day field rates use unique first answers including confusion, never rep
     subject: "약리학",
     status: "WEAKNESS",
     firstOutcome,
-    firstConfused,
+    bookmarked,
     firstPracticedAt,
     totalAttempts: repeats,
     wrongAttempts: repeats,
@@ -75,12 +74,14 @@ test("30-day field rates use unique first answers including confusion, never rep
       make("a", "INCORRECT", false, "2026-10-01T00:00:00Z", 100),
       make("b", "CORRECT", true, "2026-10-28T00:00:00Z"),
       make("c", "CORRECT", false, "2026-10-29T00:00:00Z"),
+      make("d", "UNANSWERED", false, "2026-10-29T00:00:00Z"),
+      make("e", "REVEALED", true, "2026-10-29T00:00:00Z"),
       make("old", "INCORRECT", false, "2026-09-30T00:00:00Z", 500),
     ],
   };
   assert.equal(
     Math.round(model.weaknessFields(data, filters)[0].wrongRate),
-    67,
+    80,
   );
 });
 test("last-seven-day mastery uses the Seoul date and excludes reactivated weaknesses", () => {
@@ -364,7 +365,7 @@ test("main shows only the three highest subject rates and classification belongs
   );
   const tree = h.render();
   const ranking = nodes(tree).find(
-    (n) => n.props?.["aria-label"] === "오답률 상위 3개 분야",
+    (n) => n.props?.["aria-label"] === "복습 대상 비율 상위 3개 분야",
   );
   const rankHtml = renderToStaticMarkup(ranking);
   assert.ok(rankHtml.indexOf("오늘 푼 문제") < rankHtml.indexOf("임상약학"));
@@ -496,47 +497,52 @@ test("classification has the requested title and all five rules; mastered questi
   assert.ok(!mastered.includes("약리학"));
 });
 
-test("confusion control stores an explicit state and retries with the identical command key", () => {
+test("bookmark control requests an explicit state and reconciles errors before another action", async () => {
   const sent = [];
   const mutation = {
     isPending: false,
     isError: false,
     mutate: (value) => sent.push(value),
+    reset: () => {
+      mutation.isError = false;
+    },
   };
   const load = loader(
     {},
     {
-      "@/hooks/queries/useQuestionConfusionQuery": {
-        useQuestionConfusionQuery: () => ({
-          data: { confused: false },
+      "lucide-react": new Proxy({}, { get: () => () => null }),
+      "@/hooks/useQuestionBookmarks": {
+        useQuestionBookmarks: () => ({
+          data: new Set(),
           isError: false,
+          refetch: async () => ({ isError: false }),
         }),
-      },
-      "@/hooks/mutations/useQuestionConfusionMutation": {
-        useQuestionConfusionMutation: () => mutation,
+        useQuestionBookmarkMutation: () => mutation,
       },
     },
   );
   const Toggle = load(
-    "components/learning/ConfusionToggle.tsx",
-  ).ConfusionToggle;
+    "components/learning/QuestionBookmark.tsx",
+  ).QuestionBookmark;
   const shell = Toggle({ source: "AI", questionId: "7" });
   let tree = shell.type(shell.props);
   nodes(tree)
-    .find((n) => n.type === "input")
-    .props.onChange({ target: { checked: true } });
-  assert.equal(sent[0].confused, true);
+    .find((n) => n.type === "button")
+    .props.onClick();
+  assert.equal(sent[0].enabled, true);
   mutation.isError = true;
   mutation.variables = sent[0];
   tree = shell.type(shell.props);
   assert.equal(
-    nodes(tree).find((n) => n.type === "input").props.disabled,
+    nodes(tree).find((n) => n.type === "button").props.disabled,
     true,
   );
-  nodes(tree)
-    .find((n) => n.type === "button")
+  await nodes(tree)
+    .filter((n) => n.type === "button")
+    .at(-1)
     .props.onClick();
-  assert.equal(sent[0], sent[1]);
+  assert.equal(sent.length, 1);
+  assert.equal(mutation.isError, false);
 });
 
 test("review day labels use server dates across month, leap-year and year boundaries", () => {
@@ -724,13 +730,13 @@ test("the main starts only today's selected questions and exposes per-question r
   const tree = h.render();
   const html = renderToStaticMarkup(tree);
   assert.match(html, /오늘 복습할/);
-  assert.doesNotMatch(html, /정답 후 북마크한 문제를 복습해요/);
+  assert.doesNotMatch(html, /북마크·오답·미응답 문제를 복습해요/);
   nodes(tree)
     .find((n) => n.props?.["aria-label"] === "나의 약점 분야 안내")
     .props.onClick();
   assert.match(
     renderToStaticMarkup(h.render()),
-    /정답 후 북마크한 문제를 복습해요/,
+    /북마크·오답·미응답 문제를 복습해요/,
   );
   const summary = nodes(tree).find((n) => n.type === "summary");
   assert.match(renderToStaticMarkup(summary), /문제별 복습 현황/);

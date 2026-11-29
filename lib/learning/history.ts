@@ -4,15 +4,18 @@ export const HISTORY_FILTERS = {
   all: "전체",
   correct: "맞음",
   wrong: "오답",
-  confused: "헷갈림",
 } as const;
+export const HISTORY_DETAIL_FILTERS = {
+  ...HISTORY_FILTERS,
+  unanswered: "미응답",
+  bookmarked: "북마크",
+} as const;
+export type HistoryDetailFilter = keyof typeof HISTORY_DETAIL_FILTERS;
 export type HistoryFilter = keyof typeof HISTORY_FILTERS;
 export function readHistoryFilter(
   value: string | null | undefined,
 ): HistoryFilter {
-  return value === "correct" || value === "wrong" || value === "confused"
-    ? value
-    : "all";
+  return value === "correct" || value === "wrong" ? value : "all";
 }
 export function historyListHref(view: "recent" | "all", filter: HistoryFilter) {
   const path = view === "recent" ? "/learning/recent" : "/learning/history";
@@ -47,7 +50,6 @@ export type HistoryEntry = {
   answeredCount: number;
   correctCount: number | null;
   wrongCount: number | null;
-  confusedCount: number;
   createdAt: string;
   lastActivityAt: string;
   completedAt: string | null;
@@ -69,7 +71,6 @@ export type HistoryDetail = {
     media?: { url: string | null }[];
     choices: { id: string; text: string; explanation: string | null }[];
     outcome: string;
-    confused: boolean;
     userAnswer: string | null;
     correctAnswer: string | null;
     explanation: string | null;
