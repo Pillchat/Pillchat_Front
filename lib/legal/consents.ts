@@ -34,3 +34,17 @@ export function validSignupConsents(value: unknown): value is SignupConsents {
     (!(v.marketingPush || v.marketingEmail) || v.marketingPersonalInfo)
   );
 }
+
+export function toAccountPolicyConsent(consent: SignupConsents) {
+  return {
+    version: consent.version,
+    termsAccepted: consent.terms,
+    privacyAccepted: consent.privacy,
+    ageConfirmed: consent.age14,
+    marketing: {
+      privacyAgreed: consent.marketingPersonalInfo,
+      pushAgreed: consent.marketingPush,
+      emailAgreed: consent.marketingEmail,
+    },
+  };
+}

@@ -27,6 +27,11 @@ import { fetchAPI, getValidAccessToken } from "@/lib/client/fetch";
 import type { AdminQuestionSetDraft } from "@/types/adminQuestion";
 import { QuestionEditor } from "./_components/QuestionEditor";
 import { QuestionPreview } from "./_components/QuestionPreview";
+import {
+  registerSetKey,
+  registerSetPayload,
+  type LearningSubjectDirectory,
+} from "@/lib/admin/registerSet";
 
 function downloadFile(value: AdminQuestionSetDraft) {
   const blob = new Blob([JSON.stringify(value, null, 2)], {
@@ -57,6 +62,15 @@ export default function AdminQuestionsPage() {
     null,
   );
   const [toast, setToast] = useState("");
+  const [registering, setRegistering] = useState(false);
+  const [savedDraft, setSavedDraft] = useState<AdminQuestionSetDraft | null>(
+    null,
+  );
+  const registration = useRef<{
+    draft: AdminQuestionSetDraft;
+    body: Record<string, unknown>;
+  } | null>(null);
+  const registrationLock = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const importLock = useRef(false);
   const loadRevision = useRef(0);
@@ -189,6 +203,57 @@ export default function AdminQuestionsPage() {
     }
   };
 
+  const register = async () => {
+    if (!draft || draft === savedDraft || registrationLock.current) return;
+    const issue = validateQuestionSet(draft);
+    if (issue) {
+      setError(issue);
+      return;
+    }
+    registrationLock.current = true;
+    setRegistering(true);
+    setError("");
+    try {
+      if (registration.current?.draft !== draft) {
+        const subjects: LearningSubjectDirectory = await fetchAPI(
+          "/api/admin/learning/subjects",
+          "GET",
+        );
+        const payload = registerSetPayload(
+          normalizeQuestionSet(draft),
+          subjects,
+        );
+        registration.current = {
+          draft,
+          body: {
+            ...payload,
+            idempotencyKey: await registerSetKey(payload),
+          },
+        };
+      }
+      await fetchAPI(
+        "/api/admin/learning/sets",
+        "POST",
+        registration.current.body,
+      );
+      setSavedDraft(draft);
+      setToast(
+        draft.isActive
+          ? "문제 세트를 게시했어요."
+          : "서버에 초안을 저장했어요.",
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "문제 세트를 등록하지 못했어요.",
+      );
+    } finally {
+      registrationLock.current = false;
+      setRegistering(false);
+    }
+  };
+
   return (
     <AppShell
       bottomNav={false}
@@ -289,7 +354,8 @@ export default function AdminQuestionsPage() {
           </div>
           <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-app space-y-2 border-t border-gray-100 bg-white px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
             <p className="text-body-small text-muted-foreground">
-              현재 등록은 준비 중이에요. 작성한 문제는 파일로 보관할 수 있어요.
+              활성 문항을 서버에 등록해요. 비활성 세트는 서버에 초안으로
+              저장돼요.
             </p>
             {view === "edit" ? (
               <Button
@@ -308,7 +374,13 @@ export default function AdminQuestionsPage() {
                 >
                   <Download aria-hidden="true" /> 파일 내보내기
                 </Button>
-                <Button disabled>등록하기</Button>
+                <Button
+                  disabled={importing || registering || draft === savedDraft}
+                  loading={registering}
+                  onClick={() => void register()}
+                >
+                  {draft.isActive ? "게시하기" : "초안 등록"}
+                </Button>
               </div>
             )}
           </div>

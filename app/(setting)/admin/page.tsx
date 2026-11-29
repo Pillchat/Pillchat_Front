@@ -15,6 +15,7 @@ import { fetchAPI } from "@/lib/client/fetch";
 import { isCurrentUserAdmin } from "@/lib/client/auth";
 import { formatDiffDate } from "@/lib/shared/date";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useQuery } from "@tanstack/react-query";
 import {
   AdminPushNotificationType,
   PushHistory,
@@ -38,7 +39,7 @@ type AdminPushSendType = Extract<PushSendType, "all" | "personal">;
 const SEND_PUSH_TYPES: AdminPushSendType[] = ["all", "personal"];
 
 const NOTIFICATION_TYPE_LABELS: Record<AdminPushNotificationType, string> = {
-  BENEFIT: "혜택/이벤트",
+  BENEFIT: "광고 · 혜택/이벤트",
   SYSTEM: "시스템",
 };
 
@@ -50,6 +51,11 @@ const SendPushSection: FC<{
   const [pushType, setPushType] = useState<AdminPushSendType>("all");
   const [notificationType, setNotificationType] =
     useState<AdminPushNotificationType>("SYSTEM");
+  const { data: marketingPush } = useQuery<{ enabled: boolean }>({
+    queryKey: ["admin-marketing-push-status"],
+    queryFn: () => fetchAPI("/api/admin/marketing/push-status", "GET"),
+  });
+  const marketingPushEnabled = marketingPush?.enabled === true;
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [linkURL, setLinkURL] = useState("");
@@ -64,6 +70,7 @@ const SendPushSection: FC<{
   const pendingSend = useRef<{ signature: string; key: string } | null>(null);
   const handleSend = async () => {
     if (isSending) return;
+    if (notificationType === "BENEFIT" && !marketingPushEnabled) return;
     if (!title.trim() || !content.trim()) {
       setResult({ type: "error", message: "제목과 내용을 입력해주세요." });
       return;
@@ -156,17 +163,30 @@ const SendPushSection: FC<{
       <div className="space-y-2">
         <Label>알림 유형</Label>
         <div className="flex gap-2">
-          {(["SYSTEM"] as AdminPushNotificationType[]).map((type) => (
+          {(["SYSTEM", "BENEFIT"] as const).map((type) => (
             <Button
               key={type}
               variant={notificationType === type ? "brand" : "outline"}
               size="sm"
+              aria-pressed={notificationType === type}
+              disabled={type === "BENEFIT" && !marketingPushEnabled}
               onClick={() => setNotificationType(type)}
             >
               {NOTIFICATION_TYPE_LABELS[type]}
             </Button>
           ))}
         </div>
+        {!marketingPushEnabled ? (
+          <p className="text-xs text-muted-foreground">
+            광고 푸시 발송이 비활성화되어 있어요.
+          </p>
+        ) : (
+          notificationType === "BENEFIT" && (
+            <p className="text-xs text-muted-foreground">
+              발송 시점에 광고 푸시 수신에 동의한 사용자에게만 보내요.
+            </p>
+          )
+        )}
       </div>
 
       {/* 개인 발송 - 유저 ID */}
@@ -250,7 +270,9 @@ const SendPushSection: FC<{
         variant="brand"
         className="h-14 w-full text-lg font-medium"
         onClick={handleSend}
-        disabled={isSending}
+        disabled={
+          isSending || (notificationType === "BENEFIT" && !marketingPushEnabled)
+        }
       >
         {isSending ? (
           <LoadingIndicator inline label="발송 중..." />

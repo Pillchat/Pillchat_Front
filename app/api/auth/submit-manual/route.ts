@@ -1,4 +1,7 @@
-import { validSignupConsents } from "@/lib/legal/consents";
+import {
+  toAccountPolicyConsent,
+  validSignupConsents,
+} from "@/lib/legal/consents";
 import { NextResponse, NextRequest } from "next/server";
 import { isSignupGrade, isSignupSource } from "@/constants/signup";
 
@@ -83,7 +86,7 @@ export const POST = async (request: NextRequest) => {
           email,
           emailVerificationToken,
           agreeToTerms,
-          consents: body.consents,
+          policyConsent: toAccountPolicyConsent(body.consents),
           realName,
           documentType,
           university,

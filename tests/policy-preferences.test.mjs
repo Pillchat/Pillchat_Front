@@ -78,3 +78,91 @@ test("successful account acknowledgement is returned only from the real API resp
   assert.equal(api.calls[0].method, "POST");
   assert.deepEqual(JSON.parse(api.calls[0].body), update);
 });
+
+test("policy preferences use the authenticated account and save only selected settings", async () => {
+  const calls = [];
+  const load = loader(
+    {},
+    {
+      "next/server": { NextRequest: Request, NextResponse: Response },
+      "@/lib/server/backendProxy": {
+        backendProxy: async (request, path) => {
+          calls.push([
+            request.method,
+            path,
+            request.headers.get("authorization"),
+            request.method === "PUT" ? await request.json() : null,
+          ]);
+          return Response.json({
+            userId: "321",
+            version: "2026-12-06",
+            confirmed: [
+              "LEARNING_GUIDE",
+              ...(path.endsWith("/confirmations") ? ["LEARNING_UPLOAD"] : []),
+            ],
+            marketing: {
+              privacyAgreed: true,
+              pushAgreed: false,
+              emailAgreed: true,
+            },
+          });
+        },
+      },
+    },
+  );
+  const route = load("app/api/policy-preferences/route.ts");
+  const request = (body) =>
+    new Request("https://pillchat.test/api/policy-preferences", {
+      method: body ? "POST" : "GET",
+      headers: {
+        authorization: "Bearer fixture",
+        "Content-Type": "application/json",
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  const loaded = await (await route.GET(request())).json();
+  assert.equal(loaded.userId, "321");
+  assert.equal(loaded.learningAcknowledged, true);
+  assert.equal(loaded.marketingEmail, true);
+  const once = { action: "UPLOAD_ACK", confirmed: true, hideNotice: false };
+  assert.equal(
+    (await (await route.POST(request(once))).json()).uploadHideNotice,
+    false,
+  );
+  assert.equal(
+    (await (await route.POST(request({ ...once, hideNotice: true }))).json())
+      .uploadHideNotice,
+    true,
+  );
+  await route.POST(
+    request({
+      action: "MARKETING",
+      marketingPersonalInfo: true,
+      marketingPush: false,
+      marketingEmail: true,
+    }),
+  );
+  assert.deepEqual(calls, [
+    ["GET", "/api/account-policy", "Bearer fixture", null],
+    ["GET", "/api/account-policy", "Bearer fixture", null],
+    [
+      "PUT",
+      "/api/account-policy/confirmations",
+      "Bearer fixture",
+      { version: "2026-12-06", notice: "LEARNING_UPLOAD" },
+    ],
+    [
+      "PUT",
+      "/api/account-policy/marketing",
+      "Bearer fixture",
+      {
+        version: "2026-12-06",
+        marketing: {
+          privacyAgreed: true,
+          pushAgreed: false,
+          emailAgreed: true,
+        },
+      },
+    ],
+  ]);
+});
