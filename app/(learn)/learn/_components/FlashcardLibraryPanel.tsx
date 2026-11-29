@@ -5,15 +5,7 @@ import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 import { PillLoader } from "@/components/atoms/PillLoader";
 
 import Link from "next/link";
-import {
-  Check,
-  List,
-  Plus,
-  RotateCcw,
-  Shuffle,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, List, Plus, RotateCcw, Shuffle, Trash2, X } from "lucide-react";
 import { Flashcards } from "@/components/home/icons";
 import {
   useEffect,

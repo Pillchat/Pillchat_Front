@@ -1568,10 +1568,7 @@ function CbtPracticeContent({
       <main className="learning-brand-palette min-h-dvh bg-white text-foreground">
         <PracticeHeader title="복습하기" backHref="/questionbank" />
         <section className="mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center">
-          <Monitor
-            className="h-10 w-10 text-brand"
-            aria-hidden="true"
-          />
+          <Monitor className="h-10 w-10 text-brand" aria-hidden="true" />
           <h1 className="mt-5 text-xl font-semibold">
             복습할 CBT 기록이 없어요
           </h1>

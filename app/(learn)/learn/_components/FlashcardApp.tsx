@@ -12,15 +12,7 @@ import FlashcardGeneration from "@/components/learning/FlashcardGeneration";
 
 import Link from "next/link";
 
-import {
-  Eraser,
-  EyeOff,
-  FileUp,
-  PenLine,
-  Plus,
-  Square,
-  X,
-} from "lucide-react";
+import { Eraser, EyeOff, FileUp, PenLine, Plus, Square, X } from "lucide-react";
 import { ChangeEvent, PointerEvent, useEffect, useRef, useState } from "react";
 
 import { Toast } from "@/components/atoms";

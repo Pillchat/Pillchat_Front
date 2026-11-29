@@ -104,7 +104,10 @@ function QuestionPreview({
       if (expandedStorageKey && event.key === expandedStorageKey) {
         expandedPreference.current = event.newValue !== "false";
         setExpanded(expandedPreference.current);
-      } else if (storageKey && (event.key === storageKey || event.key === null)) {
+      } else if (
+        storageKey &&
+        (event.key === storageKey || event.key === null)
+      ) {
         restore();
       }
     };
