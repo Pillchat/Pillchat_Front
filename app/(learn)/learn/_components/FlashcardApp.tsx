@@ -1,4 +1,5 @@
 "use client";
+import { screenUI } from "@/components/ui/screen-styles";
 
 import { TutorialButton } from "@/components/learning/TutorialButton";
 
@@ -282,11 +283,9 @@ function ManualCreateForm({
   };
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border p-4">
+    <div className="space-y-5">
       <div>
-        <label className="mb-2 block text-sm font-bold text-foreground">
-          앞면
-        </label>
+        <label className={`mb-2 block ${screenUI.sectionLabel}`}>앞면</label>
         <Input
           disabled={disabled || saving}
           value={concept.term}
@@ -294,12 +293,11 @@ function ManualCreateForm({
             setConcept((prev) => ({ ...prev, term: event.target.value }))
           }
           placeholder="질문이나 암기할 용어"
+          className={screenUI.input}
         />
       </div>
       <div>
-        <label className="mb-2 block text-sm font-bold text-foreground">
-          뒷면
-        </label>
+        <label className={`mb-2 block ${screenUI.sectionLabel}`}>뒷면</label>
         <Textarea
           disabled={disabled || saving}
           value={concept.definition}
@@ -310,7 +308,7 @@ function ManualCreateForm({
             }))
           }
           placeholder="정답이나 설명"
-          className="min-h-32"
+          className={`${screenUI.input} min-h-32`}
         />
       </div>
 
@@ -452,7 +450,7 @@ function CreatePanel({
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <label htmlFor="destination-pack" className="block text-sm font-bold">
+        <label htmlFor="destination-pack" className={screenUI.sectionLabel}>
           저장할 카드팩
         </label>
         <select
@@ -467,7 +465,7 @@ function CreatePanel({
             url.searchParams.set("pack", event.target.value);
             window.history.replaceState(null, "", url);
           }}
-          className="h-12 w-full rounded-xl border border-border bg-white px-3 text-sm"
+          className={screenUI.input}
         >
           <option value="">
             {loading ? "카드팩을 불러오는 중…" : "카드팩을 선택해 주세요"}
@@ -481,6 +479,7 @@ function CreatePanel({
         </select>
         {mode === "ai" && packId === "__new__" && (
           <Input
+            className={screenUI.input}
             aria-label="새 카드팩 이름"
             placeholder="새 카드팩 이름"
             value={newPackTitle}
@@ -495,6 +494,7 @@ function CreatePanel({
             </summary>
             <div className="mt-2 flex gap-2">
               <Input
+                className={screenUI.input}
                 aria-label="새 카드팩 이름"
                 placeholder="카드팩 이름"
                 value={newPackTitle}
@@ -531,10 +531,10 @@ function CreatePanel({
 
       {
         <div>
-          <label className="mb-2 block text-sm font-bold text-foreground">
+          <label className={`mb-2 block ${screenUI.sectionLabel}`}>
             카드 생성 방식
           </label>
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1">
+          <div className="grid grid-cols-3 gap-1">
             {[
               { key: "ai", label: "AI 자동 생성" },
               { key: "manual", label: "직접 만들기" },
@@ -548,9 +548,11 @@ function CreatePanel({
                   if (packId === "__new__") setPackId("");
                 }}
                 disabled={busy}
+                aria-pressed={mode === item.key}
                 className={cn(
-                  "min-h-11 rounded-lg px-1 text-[0.8125rem] font-bold leading-5 text-muted-foreground",
-                  mode === item.key && "bg-white text-foreground shadow-sm",
+                  screenUI.choice,
+                  "px-1 text-muted-foreground",
+                  mode === item.key && screenUI.selected,
                 )}
               >
                 {item.label}
@@ -1253,11 +1255,12 @@ export function FlashcardCreateApp({
     >
       <PracticeHeader
         title="카드 만들기"
+        separator={false}
         backHref="/flashcards"
         rightSlot={<FlashcardTutorialLink />}
       />
 
-      <main className="px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-6">
+      <main className="px-6 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5">
         <CreatePanel
           initialCollection={initialCollection}
           onAddMany={addDrafts}

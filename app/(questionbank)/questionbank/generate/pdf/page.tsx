@@ -3,14 +3,15 @@ import { useUploadConfirmation } from "@/components/legal/useUploadConfirmation"
 import { startQuiz } from "@/lib/client/startQuiz";
 import Link from "next/link";
 import AiContentNotice from "@/components/learning/AiContentNotice";
-import FileIcon from "@/public/icons/file.svg";
+import { FileText, House } from "@/components/home/icons";
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "@/lib/navigation";
 import { useSetAtom } from "jotai";
 import { fetchAPI, getToken } from "@/lib/client/fetch";
 import { initQuizSessionAtom, mapChoices } from "@/store/quizSession";
-import { CustomHeader } from "@/components/molecules";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
 import { SolidButton } from "@/components/atoms";
 import LoadingOverlay from "../../_components/LoadingOverlay";
 import type {
@@ -188,20 +189,35 @@ const PdfGeneratePage = () => {
   };
 
   return (
-    <div className="flex h-dvh flex-col">
-      <CustomHeader title="PDF로 문제 만들기" showIcon />
+    <div className="learning-brand-palette mx-auto flex h-dvh w-full max-w-app flex-col bg-background">
+      <PracticeHeader
+        title="PDF로 문제 만들기"
+        separator={false}
+        rightSlot={
+          <Link
+            href="/"
+            aria-label="홈으로"
+            className="flex size-11 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+          >
+            <House aria-hidden="true" className="size-5" />
+          </Link>
+        }
+      />
       {uploadConfirmation.dialog}
 
       <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-6">
-        <p className="mb-6 w-full text-body-medium text-muted-foreground">
+        <p className="mb-6 w-full text-[13px] leading-5 text-muted-foreground">
           학습자료의 내용을 바탕으로 AI가 문제를 만들어요.
         </p>
-        <div className="relative flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl bg-gray-50 px-6 py-12 text-left transition-colors focus-within:ring-2 focus-within:ring-primary hover:bg-primary-980">
-          <FileIcon aria-hidden="true" className="h-8 w-8" />
-          <p className="mt-4 text-base font-medium text-foreground">
+        <div className="relative grid min-h-28 w-full grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 rounded-[10px] bg-muted/40 px-4 py-5 text-left has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
+          <FileText
+            aria-hidden="true"
+            className="row-span-2 size-7 text-brand"
+          />
+          <p className="break-all text-[15px] font-semibold leading-6 text-foreground">
             {file ? file.name : "PDF 파일을 선택해 주세요."}
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="col-start-2 mt-1 text-xs text-muted-foreground">
             클릭하여 파일 선택
           </p>
           <input
@@ -219,7 +235,7 @@ const PdfGeneratePage = () => {
         <div className="mt-6 w-full">
           <label
             htmlFor="pdf-question-count"
-            className="mb-2 block text-base font-semibold text-foreground"
+            className={`mb-2 block ${screenUI.sectionLabel}`}
           >
             문제 수
           </label>
@@ -231,14 +247,14 @@ const PdfGeneratePage = () => {
             value={questionCount}
             onChange={(e) => setQuestionCount(e.target.value)}
             disabled={isLoading}
-            className="w-full rounded-xl bg-gray-50 px-4 py-3 text-base outline-none focus:ring-2 focus:ring-brand"
+            className={screenUI.input}
             placeholder="문제 수를 입력하세요 (최대 20개)"
           />
         </div>
         {!isLoading && (
           <Link
             href="/questionbank/generate"
-            className="mt-6 text-body-medium font-medium text-primary"
+            className="mt-6 flex min-h-11 items-center self-start text-[13px] font-semibold text-brand"
           >
             생성 방식 다시 선택
           </Link>
@@ -248,6 +264,7 @@ const PdfGeneratePage = () => {
       <div className="flex-shrink-0 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <SolidButton
           content="문제 생성"
+          className={`${screenUI.primary} h-12`}
           disabled={!isFormValid || isLoading}
           variant={isFormValid && !isLoading ? "brand" : "disabled"}
           onClick={handleGenerate}

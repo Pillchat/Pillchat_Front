@@ -5,7 +5,9 @@ import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
 import { FC, useMemo, useState } from "react";
 import { Toggle } from "@/components/atoms";
-import { CustomHeader, SectionWithChips } from "@/components/molecules";
+import { PracticeHeader } from "@/components/molecules/PracticeHeader";
+import { screenUI } from "@/components/ui/screen-styles";
+import { SectionWithChips } from "@/components/molecules";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   notificationSettingsQueryKey,
@@ -42,14 +44,10 @@ const SettingRow: FC<SettingRowProps> = ({
   ariaLabel,
   onChange,
 }) => (
-  <div className="flex w-full flex-row items-center justify-between gap-4 py-1">
+  <div className="flex min-h-[72px] w-full items-center justify-between gap-4 py-3">
     <div className="flex min-w-0 flex-1 flex-col">
-      <p className="break-keep text-base">{title}</p>
-      {description && (
-        <p className="mt-1 break-keep text-xs text-button-foreground">
-          {description}
-        </p>
-      )}
+      <p className={screenUI.rowTitle}>{title}</p>
+      {description && <p className={screenUI.rowDescription}>{description}</p>}
     </div>
     <Toggle
       checked={checked}
@@ -346,10 +344,10 @@ const BellSetting: FC = () => {
         : subjectFollowMessage;
 
   return (
-    <div className="flex min-h-dvh flex-col items-center">
-      <CustomHeader title="알림 설정" />
+    <div className="learning-brand-palette mx-auto flex min-h-dvh w-full max-w-app flex-col items-center bg-background pb-8">
+      <PracticeHeader title="알림 설정" separator={false} className="w-full" />
 
-      <div className="mt-3 flex w-[90%] flex-col gap-7">
+      <div className="mt-3 flex w-full flex-col px-6">
         {primaryRows.map((row) => (
           <SettingRow
             key={row.field}
@@ -363,18 +361,14 @@ const BellSetting: FC = () => {
         ))}
       </div>
 
-      <div id="line" className="mt-8 h-[1px] w-[90%] bg-muted" />
-
-      <div className="mt-8 flex w-[90%] flex-col gap-7">
+      <div className="mt-7 flex w-full flex-col px-6">
         <MarketingPreferences />
       </div>
 
-      <div id="subject-line" className="mt-8 h-[1px] w-[90%] bg-muted" />
-
-      <div className="mt-8 flex w-[90%] flex-col gap-4">
+      <div className="mt-7 flex w-full flex-col gap-4 px-6">
         <div className="flex flex-col">
-          <p className="break-keep text-base">관심 과목 알림</p>
-          <p className="mt-1 break-keep text-xs text-button-foreground">
+          <p className={screenUI.rowTitle}>관심 과목 알림</p>
+          <p className={screenUI.rowDescription}>
             선택한 과목의 새 질문과 학습자료 알림
           </p>
         </div>

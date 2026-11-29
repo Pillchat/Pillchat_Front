@@ -101,7 +101,7 @@ test("full history keeps loading and error states without inventing study totals
     assert.ok(html.includes(query.isPending ? "불러오는 중" : "다시 시도"));
   }
 });
-test("mypage full-history item opens history and uses its dedicated colored icon", () => {
+test("mypage keeps full-history and account navigation after the menu redesign", () => {
   const navigation = [];
   const MyPage = loader(
     {},
@@ -112,6 +112,10 @@ test("mypage full-history item opens history and uses its dedicated colored icon
         useEffect() {},
       },
       "@/components/atoms": { SystemField: () => null },
+      "@/components/molecules/AppShell": {
+        AppShell: ({ children }) => children,
+      },
+      "@/components/molecules/PracticeHeader": { PracticeHeader: () => null },
       "@/components/molecules": {
         BottomNavbar: () => null,
         MeaninglessHeader: () => null,
@@ -145,8 +149,9 @@ test("mypage full-history item opens history and uses its dedicated colored icon
   assert.ok(item);
   item.props.onClick();
   assert.deepEqual(navigation, ["/learning/history"]);
-  assert.equal(item.props.iconSrc, "/icons/learning-history-colored.svg");
   const account = nodes(MyPage()).find((n) => n.props?.title === "계정 연결");
+  account.props.onClick();
+  assert.equal(navigation.at(-1), "/settings/account");
   assert.match(account.props.description, /소셜 계정/);
   assert.doesNotMatch(account.props.description, /카카오/);
 });
