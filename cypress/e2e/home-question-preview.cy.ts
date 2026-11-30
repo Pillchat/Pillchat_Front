@@ -165,9 +165,10 @@ describe("홈 미리보기 문제", () => {
     preview().contains("2/3 문제 정답").should("be.visible");
     preview().contains("button", "직접 과목·단원 선택").should("not.exist");
 
-    cy.clock().invoke("restore");
-    cy.clock(Date.UTC(2026, 10, 20, 15, 0), ["Date"]);
-    cy.reload();
+    cy.clock().invoke("setSystemTime", Date.UTC(2026, 10, 20, 15, 0));
+    cy.window().then((win) =>
+      win.dispatchEvent(new win.Event("pillchat:resume")),
+    );
     preview().find('input[type="radio"]').should("not.exist");
     startPreview();
     preview().contains("1 / 3").should("be.visible");
@@ -228,15 +229,21 @@ describe("홈 미리보기 문제", () => {
     preview().contains("2 / 3").should("be.visible");
     preview().find('input[type="radio"]').should("have.length", 5);
     press("접기");
-    cy.clock().invoke("restore");
-    cy.clock(Date.UTC(2026, 10, 20, 15, 0), ["Date"]);
-    cy.reload();
+    cy.clock().invoke("setSystemTime", Date.UTC(2026, 10, 20, 15, 0));
+    cy.window().then((win) =>
+      win.dispatchEvent(new win.Event("pillchat:resume")),
+    );
     expectCollapsed("3문제 풀기");
     preview().contains("전문검수 3문제 · 무료").should("be.visible");
     preview().contains("h2", "오늘의 문제").should("be.visible");
 
     startPreview();
-    cy.reload();
+    preview().find('input[type="radio"]').should("have.length", 5);
+    cy.window().should((win) => {
+      const progress = JSON.parse(win.localStorage.getItem(progressKey)!);
+      expect(progress.studyDate).to.equal("2026-11-21");
+      expect(progress.attempt.scopeConfirmed).to.equal(true);
+    });
     preview()
       .contains("button", "접기")
       .should("have.attr", "aria-expanded", "true");
