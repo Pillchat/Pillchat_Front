@@ -2,6 +2,7 @@ import type { ReviewSource } from "@/types/review";
 import { isUnansweredOutcome } from "./reviewClassification";
 
 export const WEAKNESS_SOURCES: ReviewSource[] = ["HANDCRAFTED", "CBT", "AI"];
+export const WEAKNESS_REVIEW_COUNTS = [3, 5, 10, 20, 30];
 export const WEAKNESS_SOURCE_LABELS: Record<ReviewSource, string> = {
   HANDCRAFTED: "전문검수문제",
   CBT: "CBT",
@@ -65,6 +66,7 @@ export type WeaknessStart = {
   sort: WeaknessFilters["sort"];
   collectionRef?: string;
   subject?: string;
+  // Send only when the library advertises configurable session sizes.
   questionCount?: number;
   idempotencyKey: string;
 };
@@ -179,6 +181,28 @@ export function weaknessCount(
 ) {
   return data ? weaknessQuestions(data, filters).length : null;
 }
+export function weaknessRateBasis(
+  data: WeaknessLibrary | undefined,
+  filters: WeaknessFilters,
+) {
+  const attempted =
+    data?.questions.filter(
+      (q) => filters.sources.includes(q.source) && q.status !== "UNATTEMPTED",
+    ) ?? [];
+  // Use one comparable basis for the whole chart, including mixed legacy data.
+  return attempted.length > 0 &&
+    attempted.every(
+      (q) =>
+        !!q.firstPracticedAt &&
+        Number.isFinite(Date.parse(q.firstPracticedAt)) &&
+        (q.firstOutcome === "CORRECT" ||
+          q.firstOutcome === "INCORRECT" ||
+          isUnansweredOutcome(q.firstOutcome)),
+    )
+    ? ("first30Days" as const)
+    : ("allAttempts" as const);
+}
+
 export function weaknessFields(
   data: WeaknessLibrary | undefined,
   filters: WeaknessFilters,
@@ -190,25 +214,20 @@ export function weaknessFields(
       questions.filter((q) => q.status === "WEAKNESS").map((q) => q.subject),
     ),
   ];
+  const firstHistory = weaknessRateBasis(data, filters) === "first30Days";
   return subjects
     .map((subject) => {
       const rows = questions.filter((q) => q.subject === subject);
-      const hasFirstHistory = rows.some(
-        (q) => q.firstPracticedAt !== undefined,
+      const recent = rows.filter(
+        (q) =>
+          inRecentDays(q.firstPracticedAt, data?.serverDate, 30) &&
+          (q.firstOutcome === "CORRECT" || q.firstOutcome === "INCORRECT"),
       );
-      const recent = rows.filter((q) =>
-        inRecentDays(q.firstPracticedAt, data?.serverDate, 30),
-      );
-      const total = hasFirstHistory
+      const total = firstHistory
         ? recent.length
         : rows.reduce((sum, q) => sum + q.totalAttempts, 0);
-      const wrong = hasFirstHistory
-        ? recent.filter(
-            (q) =>
-              q.firstOutcome === "INCORRECT" ||
-              isUnansweredOutcome(q.firstOutcome) ||
-              q.bookmarked,
-          ).length
+      const wrong = firstHistory
+        ? recent.filter((q) => q.firstOutcome === "INCORRECT").length
         : rows.reduce((sum, q) => sum + q.wrongAttempts, 0);
       return {
         subject,
