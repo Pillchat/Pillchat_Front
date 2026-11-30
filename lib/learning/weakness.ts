@@ -56,6 +56,7 @@ export type WeaknessLibrary = {
   collections: WeaknessCollection[];
   reviewSteps?: number;
   reviewSessionSize?: number;
+  maxReviewSessionSize?: number;
   reviewedToday?: number;
 };
 export type WeaknessStart = {
@@ -64,6 +65,7 @@ export type WeaknessStart = {
   sort: WeaknessFilters["sort"];
   collectionRef?: string;
   subject?: string;
+  questionCount?: number;
   idempotencyKey: string;
 };
 

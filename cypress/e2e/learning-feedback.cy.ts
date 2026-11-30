@@ -207,6 +207,7 @@ describe("학습 화면 피드백 반영", () => {
     cy.intercept("GET", "**/api/learning/weakness", {
       serverDate: "2026-11-29",
       reviewSessionSize: 5,
+      maxReviewSessionSize: 30,
       reviewedToday: 2,
       questions: [
         make(1, "약물학"),
@@ -223,44 +224,30 @@ describe("학습 화면 피드백 반영", () => {
     cy.get('[role="progressbar"][aria-label="오늘 복습 진행"]')
       .should("be.visible")
       .and("have.attr", "aria-valuetext", "오늘 2문제 완료, 목표 5문제");
-    cy.get('button[aria-label^="복습 과목 변경"]').should(
-      "contain.text",
-      "약물학",
-    );
-    cy.contains("약물학 · 지금 복습 2문제 · 내일 예정 1문제").should("exist");
-    cy.get('button[aria-label="모아서 복습"]').should("not.exist");
-    cy.get(
-      '[data-review-collection="mixed"] button[aria-label*="2문제 복습하기"]',
-    ).should("be.visible");
-    cy.get('button[aria-label^="복습 과목 변경"]').click();
-    cy.get('[aria-label="복습 과목 선택"]')
-      .contains("button", "전체")
-      .should("not.exist");
-    cy.get("body").type("{esc}");
-    checkHorizontalBounds();
-    cy.screenshot("weakness-daily-goal-subject", { capture: "viewport" });
-    cy.get('button[aria-label^="복습 과목 변경"]').click();
+    const selectSubject = () => cy.get('button[aria-label^="복습 과목 변경"]');
+    selectSubject().should("contain.text", "전체 과목");
+    cy.contains("지금 복습 234문제 · 내일 예정 1문제").should("be.visible");
+    selectSubject().click();
     cy.get('[aria-label="복습 과목 선택"]')
       .contains("button", "생화학")
       .click();
-    cy.get("#weakness-today-count").should("have.text", "5문제");
-    cy.contains("생화학 · 지금 복습 232문제").should("exist");
-    cy.get('button[aria-label="모아서 복습"]').should("not.exist");
-    cy.get(
-      '[data-review-collection="mixed"] button[aria-label*="232문제 복습하기"]',
-    ).should("be.visible");
+    cy.contains("지금 복습 232문제").should("be.visible");
+    cy.get("footer select").select("8");
+    cy.get("#weakness-today-count").should("have.text", "8문제");
+    checkHorizontalBounds();
     cy.intercept("POST", "**/api/learning/weakness/attempts", (req) => {
       expect(req.body.subject).to.equal("생화학");
-      expect(req.body.collectionRef).to.equal("mixed");
+      expect(req.body.collectionRef).to.be.undefined;
       expect(req.body.source).to.equal("AI");
+      expect(req.body.questionCount).to.equal(8);
       req.reply({
         statusCode: 409,
         body: { message: "테스트 출제 요청 확인" },
       });
     }).as("startSubject");
-    cy.get(
-      '[data-review-collection="mixed"] button[aria-label*="복습하기"]',
-    ).click();
+    cy.get('footer button[aria-label="복습 시작"]')
+      .should("contain.text", "8문제 복습 시작")
+      .click();
     cy.wait("@startSubject");
   });
 
