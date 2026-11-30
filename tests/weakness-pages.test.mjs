@@ -397,13 +397,13 @@ test("main shows only the three highest subject rates and keeps classification i
     renderToStaticMarkup(h.render()),
     /\/weakness\/classification\?/,
   );
-  assert.match(renderToStaticMarkup(section), /복습할 과목/);
+  assert.match(renderToStaticMarkup(section), /복습할 문제/);
   assert.doesNotMatch(renderToStaticMarkup(section), /weakness-tab-all/);
   assert.doesNotMatch(renderToStaticMarkup(section), /관련 문제풀이 바로가기/);
   assert.ok(renderToStaticMarkup(h.render()).includes("약리학"));
 });
 
-test("a collection starts the selected range, source and sort instead of opening an unfiltered library", () => {
+test("the shared start button keeps the selected range, source and sort", () => {
   const selected = {
     ...filters,
     sort: "accuracy",
@@ -415,10 +415,10 @@ test("a collection starts the selected range, source and sort instead of opening
     { filters: selected },
   );
   nodes(h.render())
-    .find((n) => n.type === "button" && n.key === "AI:2")
+    .find((n) => n.props?.["aria-label"] === "복습 시작")
     .props.onClick();
   assert.equal(h.requests[0].source, "AI");
-  assert.equal(h.requests[0].collectionRef, "AI:2");
+  assert.equal(h.requests[0].collectionRef, undefined);
   assert.equal(h.requests[0].range, "wrong");
   assert.equal(h.requests[0].sort, "accuracy");
   assert.match(h.requests[0].idempotencyKey, /^[0-9a-f-]{36}$/);
@@ -591,64 +591,29 @@ test("scheduled cards include tomorrow while today's count, range and source fil
   assert.deepEqual(normal(ai.map((q) => q.questionId)), ["2", "5"]);
 });
 
-test("tomorrow collections cannot start a practice and dates remain available in the detail dialog", () => {
-  const data = {
-    ...library,
-    questions: [
-      ...library.questions,
-      question("10", "AI", "임상약학", 50, {
-        collectionRef: "AI:2",
-        dueDate: "2026-10-29",
-        lastPracticedAt: "2026-10-28T01:00:00Z",
-      }),
-    ],
-    collections: [
-      ...library.collections,
-      { collectionRef: "AI:5", source: "AI", title: "내일 임상약학 복습" },
-    ],
-  };
+test("tomorrow questions stay in the combined details but cannot start a review", () => {
+  const tomorrow = question("5", "AI", "오늘 푼 문제", 100, {
+    dueDate: "2026-10-29",
+  });
   const h = harness(
     "app/(learn)/learning/weakness/_components/WeaknessMain.tsx",
     { filters },
-    data,
+    { ...library, questions: [tomorrow] },
   );
-  let tree = h.render();
+  const tree = h.render();
+  const start = nodes(tree).find(
+    (n) => n.props?.["aria-label"] === "복습 시작",
+  );
+  assert.equal(start.props.disabled, true);
+  assert.match(renderToStaticMarkup(tree), /지금 복습 0문제.*내일 예정 1문제/);
   nodes(tree)
-    .find((n) => n.type === "button" && n.key === "오늘 푼 문제")
+    .find(
+      (n) =>
+        n.type === "button" && n.props.children?.includes?.("복습 현황 보기"),
+    )
     .props.onClick();
-  tree = h.render();
-  const tomorrow = nodes(tree).find(
-    (n) => n.type === "button" && n.key === "AI:5",
-  );
-  assert.equal(tomorrow.props.disabled, true);
-  const html = renderToStaticMarkup(
-    nodes(tree).find((n) => n.props?.["data-review-collection"] === "AI:5"),
-  );
-  assert.match(html, /내일 복습 예정/);
-  assert.match(html, /AI 생성/);
-  tomorrow.props.onClick();
+  assert.match(renderToStaticMarkup(h.render()), /다음 복습 내일/);
   assert.deepEqual(h.requests, []);
-  nodes(tree)
-    .find((n) => n.type === "button" && n.key === "임상약학")
-    .props.onClick();
-  tree = h.render();
-  const today = nodes(tree).find(
-    (n) => n.type === "button" && n.key === "AI:2",
-  );
-  assert.equal(today.props.disabled, false);
-  nodes(nodes(tree).find((n) => n.props?.["data-review-collection"] === "AI:2"))
-    .find((n) => n.props?.["aria-haspopup"] === "dialog")
-    .props.onClick({ currentTarget: { focus() {} } });
-  assert.match(renderToStaticMarkup(h.render()), /다음 복습 오늘/);
-  assert.ok(renderToStaticMarkup(today).includes("1문제"));
-  nodes(tree)
-    .find((n) => n.type === "button" && n.key === "오늘 푼 문제")
-    .props.onClick();
-  tree = h.render();
-  assert.equal(
-    nodes(tree).some((n) => n.props?.["aria-label"] === "모아서 복습"),
-    false,
-  );
 });
 
 test("signed-out weakness pages show a login action retaining their filters instead of a permanent loader", () => {
@@ -752,43 +717,37 @@ test("the main starts only today's selected questions and exposes per-question r
     renderToStaticMarkup(h.render()),
     /북마크·오답·미응답 문제를 복습해요/,
   );
-  const detail = nodes(tree).find((n) =>
-    n.props?.["aria-label"]?.endsWith("복습 현황 보기"),
+  const detail = nodes(tree).find(
+    (n) =>
+      n.type === "button" && n.props.children?.includes?.("복습 현황 보기"),
   );
   assert.ok(detail);
-  detail.props.onClick({ currentTarget: { focus() {} } });
+  detail.props.onClick();
   const detailHtml = renderToStaticMarkup(h.render());
   assert.match(detailHtml, /다음 복습/);
   assert.match(detailHtml, /완료한 단계/);
   assert.match(detailHtml, /최근 오답/);
   nodes(tree)
-    .find((n) => n.type === "button" && n.key === "HANDCRAFTED:1")
+    .find((n) => n.props?.["aria-label"] === "복습 시작")
     .props.onClick();
   assert.equal(h.requests[0].source, "HANDCRAFTED");
-  assert.equal(h.requests[0].collectionRef, "HANDCRAFTED:1");
+  assert.equal(h.requests[0].collectionRef, undefined);
   assert.equal(h.requests[0].range, filters.range);
   assert.equal(h.requests[0].sort, filters.sort);
 });
 
-test("daily goal is independent of the backlog while selected-subject counts and starts agree", () => {
+test("all subjects use one review start and a changed count reaches the backend", () => {
   const data = {
     ...library,
     reviewSessionSize: 5,
+    maxReviewSessionSize: 30,
     reviewedToday: 2,
     questions: [
-      question("1", "AI", "약리학", 80, { collectionRef: "mixed" }),
-      question("2", "AI", "약리학", 80, {
-        collectionRef: "mixed",
-        dueDate: "2026-10-29",
-      }),
+      question("1", "AI", "약리학", 80),
+      question("2", "AI", "약리학", 80, { dueDate: "2026-10-29" }),
       ...Array.from({ length: 9 }, (_, i) =>
-        question(String(10 + i), "AI", "생화학", 60, {
-          collectionRef: "mixed",
-        }),
+        question(String(10 + i), "AI", "생화학", 60),
       ),
-    ],
-    collections: [
-      { collectionRef: "mixed", source: "AI", title: "혼합 과목 문제 모음" },
     ],
   };
   const h = harness(
@@ -797,97 +756,40 @@ test("daily goal is independent of the backlog while selected-subject counts and
     data,
   );
   let tree = h.render();
-  const goal = () =>
-    renderToStaticMarkup(
-      nodes(tree).find((n) => n.props?.id === "weakness-today-count"),
-    );
-  assert.match(goal(), />5<span/);
-  const progress = nodes(tree).find((n) => n.props?.role === "progressbar");
-  assert.equal(progress.props["aria-valuenow"], 2);
-  assert.equal(progress.props["aria-valuemax"], 5);
-  assert.equal(progress.props["aria-valuetext"], "오늘 2문제 완료, 목표 5문제");
   assert.match(
     renderToStaticMarkup(tree),
-    /약리학 · 지금 복습 1문제.*내일 예정 1문제/,
+    /전체 과목.*지금 복습 10문제.*내일 예정 1문제/,
   );
   assert.equal(
-    nodes(tree).some((n) => n.props?.["aria-label"] === "모아서 복습"),
-    false,
+    nodes(tree).filter((n) => n.props?.["aria-label"] === "복습 시작").length,
+    1,
   );
-  const collection = nodes(tree).find(
-    (n) => n.type === "button" && n.key === "mixed",
+  assert.match(
+    nodes(tree).find((n) => n.type === "footer").props.className,
+    /fixed/,
   );
-  assert.match(collection.props["aria-label"], /1문제 복습하기/);
   nodes(tree)
-    .find((n) => n.type === "button" && n.key === "생화학")
+    .find((n) => n.type === "select")
+    .props.onChange({ target: { value: "8" } });
+  nodes(tree)
+    .find((n) => n.props?.["aria-label"]?.startsWith("복습 과목 변경"))
+    .props.onClick();
+  nodes(h.render())
+    .find((n) => n.key === "생화학" && typeof n.props.onClick === "function")
     .props.onClick();
   tree = h.render();
-  assert.match(goal(), />5<span/);
-  assert.match(renderToStaticMarkup(tree), /생화학 · 지금 복습 9문제/);
-  const start = nodes(tree).find(
-    (n) => n.type === "button" && n.key === "mixed",
+  assert.match(renderToStaticMarkup(tree), /지금 복습 9문제/);
+  assert.equal(
+    nodes(tree).find((n) => n.props?.role === "progressbar").props[
+      "aria-valuetext"
+    ],
+    "오늘 2문제 완료, 목표 8문제",
   );
-  assert.match(start.props["aria-label"], /9문제 복습하기/);
-  start.props.onClick();
+  nodes(tree)
+    .find((n) => n.props?.["aria-label"] === "복습 시작")
+    .props.onClick();
+  assert.equal(h.requests[0].questionCount, 8);
   assert.equal(h.requests[0].subject, "생화학");
   assert.equal(h.requests[0].source, "AI");
-});
-
-test("combined review appears only for multiple available collections and preserves the existing unscoped request", () => {
-  const data = {
-    ...library,
-    questions: [
-      question("1", "AI", "약리학", 80),
-      question("2", "AI", "약리학", 80),
-      question("3", "AI", "약리학", 80, { dueDate: "2026-10-29" }),
-    ],
-    collections: [1, 2, 3].map((id) => ({
-      collectionRef: `AI:${id}`,
-      source: "AI",
-      title: `복습 모음 ${id}`,
-    })),
-  };
-  const h = harness(
-    "app/(learn)/learning/weakness/_components/WeaknessMain.tsx",
-    { filters },
-    data,
-  );
-  const tree = h.render();
-  assert.equal(
-    nodes(tree).some((n) => n.type === "footer"),
-    false,
-  );
-  const combined = nodes(tree).find(
-    (n) => n.props?.["aria-label"] === "모아서 복습",
-  );
-  assert.ok(combined);
-  combined.props.onClick();
   assert.equal(h.requests[0].collectionRef, undefined);
-  assert.equal(h.requests[0].subject, "약리학");
-  assert.equal(h.requests[0].source, "AI");
-  assert.equal(h.requests[0].range, filters.range);
-  assert.equal(h.requests[0].sort, filters.sort);
-
-  const oneAvailable = harness(
-    "app/(learn)/learning/weakness/_components/WeaknessMain.tsx",
-    { filters },
-    {
-      ...data,
-      questions: data.questions.filter((q) => q.questionId !== "2"),
-    },
-  ).render();
-  assert.equal(
-    nodes(oneAvailable).some((n) => n.props?.["aria-label"] === "모아서 복습"),
-    false,
-  );
-  assert.equal(
-    nodes(oneAvailable).find((n) => n.type === "button" && n.key === "AI:1")
-      .props.disabled,
-    false,
-  );
-  assert.equal(
-    nodes(oneAvailable).find((n) => n.type === "button" && n.key === "AI:3")
-      .props.disabled,
-    true,
-  );
 });

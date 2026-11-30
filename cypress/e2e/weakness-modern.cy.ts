@@ -28,6 +28,7 @@ const makeQuestion = (
 const data = {
   serverDate: "2026-11-29",
   reviewSessionSize: 5,
+  maxReviewSessionSize: 30,
   reviewedToday: 2,
   reviewSteps: 3,
   questions: [
@@ -94,7 +95,7 @@ function capture(name: string) {
 describe("약점공략 모던 UI와 기능 보존", () => {
   beforeEach(() => cy.viewport(393, 838));
 
-  it("복습 목록을 간소화하고 과목 선택·상세 현황·출제 범위를 유지한다", () => {
+  it("모든 과목을 한 목록에 모으고 하단에서 문항 수를 바꾼다", () => {
     open();
     cy.get('header button[aria-label="이전 화면"]').should("not.exist");
     cy.get('section[aria-label="오늘의 복습 목표"] h2').should(
@@ -112,35 +113,32 @@ describe("약점공략 모던 UI와 기능 보존", () => {
     );
     cy.get('button[aria-label^="복습 과목 변경"]').should(
       "contain.text",
-      "약물치료학",
+      "전체 과목",
     );
-    cy.get('[data-review-collection="cardio"]').within(() => {
-      cy.get('button[aria-label*="6문제 복습하기"]').should("be.visible");
-      cy.contains("기한 지남").should("not.exist");
-    });
+    cy.contains("지금 복습 13문제 · 내일 예정 1문제").should("be.visible");
+    cy.get('footer button[aria-label="복습 시작"]')
+      .should("have.length", 1)
+      .and("be.visible");
+    cy.get("footer").should("have.css", "position", "fixed");
+    cy.get("footer select").select("7");
+    cy.get("#weakness-today-count").should("have.text", "7문제");
+    cy.reload();
+    cy.get("footer select").should("have.value", "7");
     cy.get("main").should("not.contain.text", "복습 예정일 빠른 순");
     cy.get("main").should("not.contain.text", "분류 기준");
-    cy.get("footer").should("not.exist");
-    cy.get('button[aria-label="모아서 복습"]').should("be.visible");
     checkHorizontalBounds();
     capture("weakness-compact-393");
     cy.get('button[aria-label^="복습 과목 변경"]').click();
     cy.get('[role="dialog"]').screenshot("weakness-subject-picker-preview");
     cy.get("body").type("{esc}");
-    cy.get(
-      '[data-review-collection="cardio"] button[aria-haspopup="dialog"]',
-    ).click();
+    cy.contains("button", "복습 현황 보기").click();
     cy.get('[role="dialog"]').within(() => {
       cy.contains("완료한 단계").should("be.visible");
       cy.contains("약물 선택과 용량").should("be.visible");
       cy.contains("다음 복습 내일").should("exist");
     });
     cy.get("body").type("{esc}");
-    cy.focused().should(
-      "have.attr",
-      "aria-label",
-      "심혈관계질환 · 고혈압 복습 현황 보기",
-    );
+    cy.focused().should("contain.text", "복습 현황 보기");
 
     for (const width of [320, 360, 430]) {
       cy.viewport(width, 838);
@@ -155,7 +153,7 @@ describe("약점공략 모던 UI와 기능 보존", () => {
       cy.focused().should(
         "have.attr",
         "aria-label",
-        "복습 과목 변경, 현재 약물치료학",
+        "복습 과목 변경, 현재 전체 과목",
       );
     }
     cy.viewport(393, 838);
@@ -168,10 +166,10 @@ describe("약점공략 모던 UI와 기능 보존", () => {
     });
     cy.get("body").type("{esc}");
     cy.focused().should("have.attr", "aria-label", "나의 약점 분야 안내");
-    cy.get('button[aria-label="모아서 복습"]').click();
+    cy.get('footer button[aria-label="복습 시작"]').click();
     cy.get('[role="dialog"]').within(() => {
       cy.contains("복습할 문제 출처").should("be.visible");
-      cy.contains("button", "전문검수문제").should("contain.text", "6문제");
+      cy.contains("button", "전문검수문제").should("contain.text", "7문제");
       cy.contains("button", "AI 생성").should("contain.text", "2문제");
     });
     cy.get("body").type("{esc}");
@@ -179,12 +177,11 @@ describe("약점공략 모던 UI와 기능 보존", () => {
     cy.get('[aria-label="복습 과목 선택"]')
       .contains("button", "생화학")
       .click();
-    cy.get('[data-review-collection="cardio"]').should("not.exist");
-    cy.get('[data-review-collection="biochemistry"]').should("be.visible");
-    cy.get('button[aria-label="모아서 복습"]').should("not.exist");
-    cy.get(
-      '[data-review-collection="biochemistry"] button[aria-label*="4문제 복습하기"]',
-    ).should("be.visible");
+    cy.contains("지금 복습 4문제").should("be.visible");
+    cy.get('footer button[aria-label="복습 시작"]').should(
+      "contain.text",
+      "4문제 복습 시작",
+    );
     capture("weakness-single-collection-spacing");
     cy.get('button[aria-label^="복습 과목 변경"]').click();
     cy.get('[aria-label="복습 과목 선택"]')
@@ -222,12 +219,7 @@ describe("약점공략 모던 UI와 기능 보존", () => {
         title: `2026.04.04 미생물학 - ${index + 1}`,
       })),
     });
-    cy.get('[data-review-collection="subject-0"]')
-      .should("contain.text", "미생물학 - 1")
-      .and("not.contain.text", "2026.04.04");
-    cy.get(
-      '[data-review-collection="subject-0"] button[aria-haspopup="dialog"]',
-    ).click();
+    cy.contains("button", "복습 현황 보기").click();
     cy.get('[role="dialog"]')
       .should("contain.text", "2026.04.04 미생물학 - 1")
       .and("contain.text", "04/05 기한 지남");
@@ -239,7 +231,7 @@ describe("약점공략 모던 UI와 기능 보존", () => {
     );
     capture("weakness-compact-many-subjects");
     cy.get('button[aria-label^="복습 과목 변경"]').click();
-    cy.get('[aria-label="복습 과목 선택"] button').should("have.length", 23);
+    cy.get('[aria-label="복습 과목 선택"] button').should("have.length", 24);
     cy.get('[role="dialog"]').screenshot("weakness-subject-picker");
     cy.get('input[type="search"]').type("없는검색어");
     cy.contains("검색 결과가 없어요.").should("be.visible");
@@ -253,7 +245,7 @@ describe("약점공략 모던 UI와 기능 보존", () => {
       "aria-label",
       `복습 과목 변경, 현재 ${names[2]}`,
     );
-    cy.get('[data-review-collection="subject-2"]').should("be.visible");
+    cy.contains("지금 복습 1문제").should("be.visible");
     cy.viewport(320, 838);
     checkHorizontalBounds();
     cy.get('button[aria-label^="복습 과목 변경"]').click();
@@ -292,25 +284,10 @@ describe("약점공략 모던 UI와 기능 보존", () => {
       .click();
     cy.get(trigger).should("be.focused").should(assertPointerFocus);
 
-    const detail =
-      '[data-review-collection="interaction"] button[aria-haspopup="dialog"]';
-    cy.get(detail).click();
+    const detail = () => cy.contains("button", "복습 현황 보기");
+    detail().click();
     cy.get('[role="dialog"]').contains("button", "Close").click();
-    cy.get(detail).should("be.focused").should(assertPointerFocus);
-    cy.get(
-      '[data-review-collection="interaction"] svg[data-home-icon="sparkles"]',
-    )
-      .should("have.attr", "fill", "currentColor")
-      .and("have.attr", "stroke-width", "1.5")
-      .and("have.css", "width", "28px")
-      .and("have.css", "height", "28px")
-      .then(($icon) => {
-        const icon = $icon[0].getBoundingClientRect();
-        const button = $icon[0].closest("button")!.getBoundingClientRect();
-        expect(
-          Math.abs(icon.top + icon.height / 2 - button.top - button.height / 2),
-        ).to.be.lessThan(1);
-      });
+    detail().should("be.focused").should(assertPointerFocus);
     cy.get('section[aria-labelledby="weakness-practice-title"]').screenshot(
       "weakness-icons-pointer-fixed",
     );
@@ -338,7 +315,7 @@ describe("약점공략 모던 UI와 기능 보존", () => {
       .and("have.attr", "aria-valuenow", "5");
     cy.contains("오늘 다시 풀 약점 문제가 없어요.").should("be.visible");
     cy.get('button[aria-label="모아서 복습"]').should("not.exist");
-    cy.get("footer").should("not.exist");
+    cy.get('footer button[aria-label="복습 시작"]').should("be.disabled");
     checkHorizontalBounds();
     capture("weakness-modern-completed");
   });
