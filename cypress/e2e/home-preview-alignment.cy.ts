@@ -86,11 +86,12 @@ describe("미리보기 기준 홈과 조회 실패 상태", () => {
     });
     const dailyEntry = () =>
       cy.get('section[aria-label="오늘의 문제"] button[aria-expanded]');
-    dailyEntry().should("have.attr", "aria-expanded", "true").click();
     dailyEntry()
       .should("have.attr", "aria-expanded", "false")
       .and("have.text", "3문제 풀기")
       .and("not.contain.text", "→");
+    dailyEntry().click().should("have.attr", "aria-expanded", "true").click();
+    dailyEntry().should("have.attr", "aria-expanded", "false");
     cy.get('section[aria-label="오늘의 문제"]')
       .find('[data-home-icon="daily-questions"]')
       .should("exist");

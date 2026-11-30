@@ -69,6 +69,22 @@ test("saved random order survives reload, answers cannot be resubmitted, and Kor
   assert.equal(reset.submitted.length, 0);
 });
 
+test("preview samples only selected units and shares the daily limit across units", () => {
+  const [first, second] = model.previewChapters;
+  const random = () => 0.99999;
+  const firstIds = catalog[first].map((question) => question.id);
+  const secondIds = catalog[second].map((question) => question.id);
+  assert.deepEqual(
+    plain(model.getPreviewQuestionIds([], random, [first])),
+    firstIds,
+  );
+  assert.deepEqual(
+    plain(model.getPreviewQuestionIds(firstIds.slice(0, 2), random, [second])),
+    secondIds.slice(0, 1),
+  );
+  assert.deepEqual(plain(model.getPreviewQuestionIds([], random, [])), []);
+});
+
 test("existing chapter-specific attempts stay resumable after the random UI migration", () => {
   const chapter = model.previewChapters[0];
   const ids = catalog[chapter].map((question) => question.id);
