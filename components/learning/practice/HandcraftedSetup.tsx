@@ -67,8 +67,10 @@ export default function HandcraftedSetup({
   const topics = (subject?.topics ?? []).filter(
     (topic) => !unit || unit.topicIds.includes(topic.topicId),
   );
-  const selectedIds =
-    topicIds === null ? topics.map((topic) => topic.topicId) : topicIds;
+  const selectableTopicIds = topics
+    .filter((topic) => topic.availableCount > 0)
+    .map((topic) => topic.topicId);
+  const selectedIds = topicIds === null ? selectableTopicIds : topicIds;
   const validSelection =
     topicIds === null
       ? unitId === ""
@@ -89,8 +91,9 @@ export default function HandcraftedSetup({
   const unsupportedMultiple = scopeReady && !filter;
   const allSelected =
     topicIds === null ||
-    (topics.length > 0 &&
-      topics.every((topic) => selectedIds.includes(topic.topicId)));
+    (!!unit &&
+      selectableTopicIds.length > 0 &&
+      selectableTopicIds.every((id) => selectedIds.includes(id)));
   const allUnitsLabel = units.length ? "전체 단원" : "전체 범위";
   const availability = useHandcraftedAvailabilityQuery(
     scopeReady && filter ? subject?.subjectId : undefined,
@@ -358,10 +361,14 @@ export default function HandcraftedSetup({
                       <button
                         type="button"
                         aria-pressed={allSelected}
-                        disabled={s.disabled || !subject}
+                        disabled={
+                          s.disabled ||
+                          !subject ||
+                          (!!unit && !selectableTopicIds.length)
+                        }
                         onClick={() =>
                           setTopicIds(
-                            allSelected ? [] : unit ? unit.topicIds : null,
+                            allSelected ? [] : unit ? selectableTopicIds : null,
                           )
                         }
                         className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${allSelected ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
@@ -398,6 +405,17 @@ export default function HandcraftedSetup({
                     )
                   )}
                 </div>
+                {unitChosen &&
+                  !editingUnit &&
+                  unit &&
+                  !selectableTopicIds.length && (
+                    <p
+                      role="status"
+                      className="mt-2 text-xs leading-5 text-muted-foreground"
+                    >
+                      이 단원에 등록된 전문검수문제가 아직 없어요.
+                    </p>
+                  )}
                 {unsupportedMultiple && (
                   <p
                     role="status"

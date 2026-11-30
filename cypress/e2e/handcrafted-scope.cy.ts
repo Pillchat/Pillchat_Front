@@ -9,14 +9,17 @@ const topics = [
   { topicId: "hypertension", name: "고혈압", availableCount: 5 },
   { topicId: "arrhythmia", name: "부정맥", availableCount: 4 },
   { topicId: "asthma", name: "천식", availableCount: 3 },
+  { topicId: "empty", name: "저혈량 쇼크", availableCount: 0 },
+  { topicId: "empty-unit-topic", name: "녹내장", availableCount: 0 },
 ];
 const units = [
   {
     unitId: "cardio",
     name: "심혈관계질환",
-    topicIds: ["hypertension", "arrhythmia"],
+    topicIds: ["hypertension", "arrhythmia", "empty"],
   },
   { unitId: "respiratory", name: "호흡기계질환", topicIds: ["asthma"] },
+  { unitId: "empty-unit", name: "안질환", topicIds: ["empty-unit-topic"] },
 ];
 const sourceRevisions = [
   { bankId: "scope-bank", revisionId: "scope-revision" },
@@ -92,6 +95,32 @@ const chooseTopic = (name: string) =>
 
 describe("전문검수문제 실제 학습 범위 선택", () => {
   beforeEach(() => cy.viewport(390, 844));
+
+  it("문제가 없는 세부주제는 단원 전체 선택에 포함하지 않고 빈 단원의 상태를 알려준다", () => {
+    openSetup();
+    group("단원 선택").contains("button", "안질환").click();
+    group("세부주제 선택").contains("button", "녹내장").should("be.disabled");
+    group("세부주제 선택")
+      .contains("button", /^전체$/)
+      .should("be.disabled");
+    cy.contains("이 단원에 등록된 전문검수문제가 아직 없어요.").should(
+      "be.visible",
+    );
+    cy.get('button[aria-label^="단원 변경"]').click();
+    group("단원 선택").contains("button", "심혈관계질환").click();
+    group("세부주제 선택")
+      .contains("button", /^전체$/)
+      .click();
+    cy.wait("@availability").then(({ request }) => {
+      expect(
+        new URL(request.url).searchParams.getAll("topicIds"),
+      ).to.deep.equal(["arrhythmia", "hypertension"]);
+    });
+    group("세부주제 선택")
+      .contains("button", "저혈량 쇼크")
+      .should("be.disabled")
+      .and("have.attr", "aria-pressed", "false");
+  });
 
   it("선택한 단원을 태그로 접고 여러 세부주제의 동일한 필터로 잔여 문항 조회와 출제를 요청한다", () => {
     openSetup();
@@ -181,26 +210,15 @@ describe("전문검수문제 실제 학습 범위 선택", () => {
     expectNoHorizontalOverflow();
   });
 
-  it("키보드로 단원과 세부주제 선택을 이어가고 단원 변경 시 선택 위치로 돌아온다", () => {
+  it("단원과 세부주제 사이를 이동하면 선택 위치로 포커스가 이동한다", () => {
     openSetup();
-    group("단원 선택")
-      .contains("button", "심혈관계질환")
-      .focus()
-      .then(($button) => $button[0].click());
-    group("세부주제 선택")
-      .contains("button", /^전체$/)
-      .should("be.focused");
+    group("단원 선택").contains("button", "심혈관계질환").click();
+    cy.focused().should("have.text", "전체");
     chooseTopic("고혈압");
-    cy.get('button[aria-label^="단원 변경"]')
-      .focus()
-      .then(($button) => $button[0].click());
-    group("단원 선택")
-      .contains("button", "심혈관계질환")
-      .should("be.focused")
-      .then(($button) => $button[0].click());
-    group("세부주제 선택")
-      .contains("button", "고혈압")
-      .should("be.focused")
+    cy.get('button[aria-label^="단원 변경"]').click();
+    cy.focused().should("have.text", "심혈관계질환").click();
+    cy.focused()
+      .should("have.text", "고혈압")
       .should("have.attr", "aria-pressed", "true");
   });
 
