@@ -282,7 +282,7 @@ test("all topics in a unit stays filtered while whole-subject all explicitly rem
   h.submit();
   assert.deepEqual(h.calls[0], [
     "biochemistry",
-    ["topic-0", "topic-1", "topic-2"],
+    ["topic-1", "topic-2"],
     3,
   ]);
   click(h, "전체", "세부주제 선택");
