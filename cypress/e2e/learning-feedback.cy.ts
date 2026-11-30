@@ -229,9 +229,10 @@ describe("학습 화면 피드백 반영", () => {
     );
     cy.contains("약물학 · 지금 복습 2문제 · 내일 예정 1문제").should("exist");
     cy.get('button[aria-label="모아서 복습"]').should("not.exist");
-    cy.get(
-      '[data-review-collection="mixed"] button[aria-label*="2문제 복습하기"]',
-    ).should("be.visible");
+    cy.get('[data-review-source="AI"]').should(
+      "contain.text",
+      "지금 복습 2문제",
+    );
     cy.get('button[aria-label^="복습 과목 변경"]').click();
     cy.get('[aria-label="복습 과목 선택"]')
       .contains("button", "전체")
@@ -246,21 +247,22 @@ describe("학습 화면 피드백 반영", () => {
     cy.get("#weakness-today-count").should("have.text", "5문제");
     cy.contains("생화학 · 지금 복습 232문제").should("exist");
     cy.get('button[aria-label="모아서 복습"]').should("not.exist");
-    cy.get(
-      '[data-review-collection="mixed"] button[aria-label*="232문제 복습하기"]',
-    ).should("be.visible");
+    cy.get('[data-review-source="AI"]').should(
+      "contain.text",
+      "지금 복습 232문제",
+    );
     cy.intercept("POST", "**/api/learning/weakness/attempts", (req) => {
       expect(req.body.subject).to.equal("생화학");
-      expect(req.body.collectionRef).to.equal("mixed");
+      expect(req.body.collectionRef).to.equal(undefined);
       expect(req.body.source).to.equal("AI");
+      expect(req.body).not.to.have.property("count");
+      expect(req.body).not.to.have.property("questionCount");
       req.reply({
         statusCode: 409,
         body: { message: "테스트 출제 요청 확인" },
       });
     }).as("startSubject");
-    cy.get(
-      '[data-review-collection="mixed"] button[aria-label*="복습하기"]',
-    ).click();
+    cy.get('button[aria-label="복습 시작"]').click();
     cy.wait("@startSubject");
   });
 

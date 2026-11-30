@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/client/fetch";
 import Link from "next/link";
 import LearningSourceIcon from "@/components/learning/LearningSourceIcon";
@@ -8,7 +8,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Info,
   RotateCcw,
   Search,
 } from "lucide-react";
@@ -27,16 +26,20 @@ import { useRouter } from "@/lib/navigation";
 import { useWeaknessQuery } from "@/hooks/queries/useWeaknessQuery";
 import { useStartWeaknessMutation } from "@/hooks/mutations/useStartWeaknessMutation";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
+import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { reviewAttemptHref } from "@/lib/learning/review";
 import { learningDisplayTitle } from "@/lib/learning/attemptLabels";
 import type { ReviewSource } from "@/types/review";
 import {
   WEAKNESS_SOURCE_LABELS,
+  WEAKNESS_SOURCES,
+  WEAKNESS_REVIEW_COUNTS,
   weaknessHref,
   weaknessQuestions,
   scheduledWeaknessQuestions,
   weaknessReviewDay,
   weaknessFields,
+  weaknessRateBasis,
   recentlyMastered,
   koreanStudyDate,
   type WeaknessFilters,
@@ -44,6 +47,7 @@ import {
   type WeaknessCollection,
 } from "@/lib/learning/weakness";
 import { WeaknessReadError } from "./WeaknessParts";
+import WeaknessRatesSheet from "./WeaknessRatesSheet";
 
 const pointerAwareFocusClass =
   "focus:outline-none [&:focus-visible:not([data-pointer-focus])]:outline [&:focus-visible:not([data-pointer-focus])]:outline-2 [&:focus-visible:not([data-pointer-focus])]:outline-offset-2 [&:focus-visible:not([data-pointer-focus])]:outline-brand";
@@ -58,11 +62,48 @@ export default function WeaknessMain({
   const start = useStartWeaknessMutation();
   const { focusProps, restoreFocus } = usePointerAwareFocus();
   const startLock = useRef(false);
+  const userId = useAuthIdentity();
+  const [reviewPreference, setReviewPreference] = useState<{
+    userId: string | null;
+    count: number;
+  } | null>(null);
+  const [chooseCount, setChooseCount] = useState(false);
+  const countTrigger = useRef<HTMLButtonElement>(null);
+  const countTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    setReviewPreference(null);
+    if (!userId) return;
+    try {
+      const count = Number(
+        localStorage.getItem(`pillchat:weakness-count:${userId}`) ??
+          localStorage.getItem(`pillchat:weakness:review-size:${userId}`),
+      );
+      if (WEAKNESS_REVIEW_COUNTS.includes(count))
+        setReviewPreference({ userId, count });
+    } catch {
+      // The selector still works when browser storage is unavailable.
+    }
+  }, [userId]);
+  const changeCount = (count: number) => {
+    setReviewPreference({ userId, count });
+    if (userId) {
+      try {
+        localStorage.setItem(
+          `pillchat:weakness-count:${userId}`,
+          String(count),
+        );
+      } catch {
+        /* Keep the current in-memory choice. */
+      }
+    }
+    setChooseCount(false);
+  };
   const [subject, setSubject] = useState<string | null>(null);
-  const [chooseSource, setChooseSource] = useState(false);
-  const combinedTrigger = useRef<HTMLButtonElement>(null);
-  const [showFieldHelp, setShowFieldHelp] = useState(false);
-  const fieldHelp = useRef<HTMLButtonElement>(null);
+  const [source, setSource] = useState<ReviewSource | null>(null);
+  const [sourceDetails, setSourceDetails] = useState<ReviewSource | null>(null);
+  const sourceDetailTrigger = useRef<HTMLButtonElement | null>(null);
+  const [showSubjectRates, setShowSubjectRates] = useState(false);
+  const ratesTrigger = useRef<HTMLButtonElement>(null);
   const [chooseSubject, setChooseSubject] = useState(false);
   const [subjectSearch, setSubjectSearch] = useState("");
   const subjectTrigger = useRef<HTMLButtonElement>(null);
@@ -90,10 +131,13 @@ export default function WeaknessMain({
   const practiceQuestions = questions.filter(
     (q) => q.subject === selectedSubject,
   );
-  const canCombine =
-    new Set(practiceQuestions.map((q) => q.collectionRef)).size > 1;
   const reviewSteps = query.data?.reviewSteps ?? 2;
-  const sessionSize = query.data?.reviewSessionSize;
+  const maxSessionSize = query.data?.maxReviewSessionSize;
+  const sessionSize = query.data
+    ? ((reviewPreference?.userId === userId
+        ? reviewPreference?.count
+        : undefined) ?? query.data.reviewSessionSize)
+    : undefined;
   const reviewedToday = query.data?.reviewedToday;
   const progressKnown =
     sessionSize !== undefined && reviewedToday !== undefined;
@@ -102,7 +146,9 @@ export default function WeaknessMain({
       ? Math.min(1, Math.max(0, reviewedToday / sessionSize))
       : 0;
   const goalReached = !!sessionSize && goalProgress === 1;
-  const fields = weaknessFields(query.data, filters);
+  const fields = weaknessFields(query.data, filters).filter(
+    (field) => Math.round(field.wrongRate * 10) > 0,
+  );
   const visible = scheduled.filter((q) => q.subject === selectedSubject);
   const collections = [...new Set(visible.map((q) => q.collectionRef))].flatMap(
     (reference) =>
@@ -117,6 +163,14 @@ export default function WeaknessMain({
   );
   const sources = filters.sources.filter((source) =>
     practiceQuestions.some((q) => q.source === source),
+  );
+  const selectedSource =
+    source && sources.includes(source) ? source : sources[0];
+  const sourceGroups = WEAKNESS_SOURCES.filter((source) =>
+    visible.some((q) => q.source === source),
+  );
+  const selectedQuestions = practiceQuestions.filter(
+    (q) => q.source === selectedSource,
   );
   const uncertain =
     start.isError &&
@@ -146,10 +200,27 @@ export default function WeaknessMain({
       )
     )
       return;
-    setChooseSource(false);
+    setSourceDetails(null);
+    setDetailRef(null);
     run({
       source,
       collectionRef,
+      ...(sessionSize &&
+      maxSessionSize &&
+      Number.isInteger(maxSessionSize) &&
+      maxSessionSize > 0
+        ? {
+            questionCount: Math.min(
+              sessionSize,
+              maxSessionSize,
+              practiceQuestions.filter(
+                (q) =>
+                  q.source === source &&
+                  (!collectionRef || q.collectionRef === collectionRef),
+              ).length,
+            ),
+          }
+        : {}),
       range: filters.range,
       sort: filters.sort,
       ...(selectedSubject ? { subject: selectedSubject } : {}),
@@ -219,8 +290,8 @@ export default function WeaknessMain({
   };
   return (
     <AppShell
-      className="learning-brand-palette flex flex-col"
-      bottomSpacing="nav"
+      className="learning-brand-palette flex flex-col pb-[calc(var(--bottom-nav-height)+6rem)]"
+      bottomSpacing="none"
     >
       <PracticeHeader
         title="약점공략"
@@ -228,32 +299,47 @@ export default function WeaknessMain({
         separator={false}
       />
       <h1 className="sr-only">약점공략</h1>
-      <main className="flex flex-col gap-8 px-6 pb-6 pt-4 md:px-10">
+      <main className="relative z-0 flex flex-col gap-4 px-6 py-2 md:px-10">
         <section
           aria-label="오늘의 복습 목표"
           aria-busy={query.isPending}
           className="flex items-center justify-between gap-4"
         >
-          <h2
-            aria-live="polite"
-            className="min-w-0 break-keep text-xl font-semibold leading-8 tracking-[-0.5px]"
-          >
-            {sessionSize !== undefined ? (
-              <>
-                오늘{" "}
-                <span
-                  id="weakness-today-count"
-                  className="whitespace-nowrap tabular-nums text-brand"
-                >
-                  {sessionSize}
-                  <span>문제</span>
-                </span>{" "}
-                {goalReached ? "복습 완료" : "복습해요"}
-              </>
-            ) : (
-              "오늘의 복습"
-            )}
-          </h2>
+          <div className="min-w-0">
+            <h2
+              aria-live="polite"
+              className="break-keep text-xl font-semibold leading-8 tracking-[-0.5px]"
+            >
+              {sessionSize !== undefined ? (
+                <>
+                  오늘{" "}
+                  <span
+                    id="weakness-today-count"
+                    className="whitespace-nowrap tabular-nums text-brand"
+                  >
+                    {sessionSize}
+                    <span>문제</span>
+                  </span>{" "}
+                  {goalReached ? "복습 완료" : "복습해요"}
+                </>
+              ) : (
+                "오늘의 복습"
+              )}
+            </h2>
+            <button
+              {...focusProps}
+              ref={countTrigger}
+              type="button"
+              aria-label="목표 문제 수 변경"
+              aria-haspopup="dialog"
+              disabled={query.isPending || query.isError || pending}
+              onClick={() => setChooseCount(true)}
+              className={`mt-1 inline-flex min-h-9 items-center gap-1 rounded-md text-xs text-muted-foreground disabled:opacity-50 ${pointerAwareFocusClass}`}
+            >
+              목표 문제 수 변경{" "}
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
           <div
             role="progressbar"
             aria-label="오늘 복습 진행"
@@ -383,7 +469,81 @@ export default function WeaknessMain({
             </p>
           )}
           <div aria-busy={query.isPending} className="space-y-1">
-            {collections.map(renderCollection)}
+            {sourceGroups.map((source) => {
+              const available = practiceQuestions.filter(
+                (q) => q.source === source,
+              ).length;
+              const tomorrow =
+                visible.filter((q) => q.source === source).length - available;
+              const selected = source === selectedSource;
+              return (
+                <div
+                  key={source}
+                  data-review-source={source}
+                  className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-3 py-1"
+                >
+                  <button
+                    {...focusProps}
+                    type="button"
+                    aria-label={`${WEAKNESS_SOURCE_LABELS[source]} 복습 모음 보기`}
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      sourceDetailTrigger.current = event.currentTarget;
+                      setSourceDetails(source);
+                    }}
+                    className={`grid min-h-14 min-w-0 grid-cols-[28px_minmax(0,1fr)] items-center gap-3 rounded-lg text-left ${pointerAwareFocusClass}`}
+                  >
+                    <LearningSourceIcon
+                      source={source}
+                      className="block size-7 shrink-0 text-brand"
+                    />
+                    <span className="min-w-0">
+                      <span
+                        data-source-title
+                        className="block text-base font-semibold leading-6 tracking-[-0.3px]"
+                      >
+                        {WEAKNESS_SOURCE_LABELS[source]}
+                      </span>
+                      <span
+                        data-source-description
+                        className="mt-0.5 flex items-center gap-1 text-[13px] leading-5 text-muted-foreground"
+                      >
+                        <span>
+                          {available
+                            ? `지금 복습 ${available}문제`
+                            : "내일 복습 예정"}
+                          {available > 0 && tomorrow > 0
+                            ? ` · 내일 ${tomorrow}문제`
+                            : ""}
+                        </span>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    {...focusProps}
+                    type="button"
+                    aria-label={`${WEAKNESS_SOURCE_LABELS[source]} 선택`}
+                    aria-pressed={selected}
+                    disabled={!available || query.isError || pending}
+                    onClick={() => setSource(source)}
+                    className={`flex size-11 items-center justify-center rounded-lg disabled:cursor-default ${pointerAwareFocusClass}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-5 shrink-0 items-center justify-center rounded-full ${selected ? "bg-brand text-white" : "bg-muted text-muted-foreground"}`}
+                    >
+                      {selected && (
+                        <Check className="size-3.5" strokeWidth={2.5} />
+                      )}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
             {!query.isPending && !query.isError && !scheduled.length && (
               <div className="py-4 text-center">
                 <RotateCcw
@@ -396,51 +556,109 @@ export default function WeaknessMain({
               </div>
             )}
           </div>
-          {canCombine && (
+        </section>
+        <section aria-label="나의 약점 분야" className="mt-2">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <h2 className="text-[15px] font-semibold leading-6 tracking-[-0.3px]">
+              오답률이 높은 과목
+            </h2>
             <button
               {...focusProps}
-              ref={combinedTrigger}
               type="button"
-              aria-label="모아서 복습"
-              aria-describedby="weakness-practice-title"
-              className={`ml-auto mt-1 flex min-h-11 items-center gap-1 rounded-md text-[13px] font-medium text-brand disabled:opacity-50 ${pointerAwareFocusClass}`}
-              disabled={query.isPending || query.isError || pending}
-              onClick={() =>
-                sources.length === 1
-                  ? launch(sources[0])
-                  : setChooseSource(true)
+              ref={ratesTrigger}
+              aria-label="과목별 오답률 전체보기"
+              aria-haspopup="dialog"
+              aria-expanded={showSubjectRates}
+              aria-controls={
+                showSubjectRates ? "weakness-rates-sheet" : undefined
               }
+              disabled={query.isPending || query.isError || !fields.length}
+              onClick={() => setShowSubjectRates(true)}
+              className={`inline-flex min-h-11 min-w-16 shrink-0 items-center justify-end gap-1 rounded-lg text-xs text-muted-foreground disabled:opacity-40 ${pointerAwareFocusClass}`}
             >
-              모아서 복습{" "}
-              <ChevronRight aria-hidden="true" className="size-3.5" />
+              전체보기 <ChevronRight aria-hidden="true" className="size-3.5" />
             </button>
+          </div>
+          {!query.isError && !query.isPending && fields.length ? (
+            <table
+              id="weakness-field-rates"
+              className="w-full table-fixed border-collapse"
+              aria-label="오답률 상위 5개 과목"
+            >
+              <colgroup>
+                <col className="w-[35%]" />
+                <col />
+                <col className="w-[59px]" />
+              </colgroup>
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">과목</th>
+                  <th scope="col" colSpan={2}>
+                    오답률
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {fields.slice(0, 5).map((field) => (
+                  <tr key={field.subject} className="h-10">
+                    <th
+                      scope="row"
+                      className="break-keep py-1 pr-2.5 text-left align-middle text-sm font-medium leading-5 [overflow-wrap:anywhere] max-[360px]:text-[13px]"
+                    >
+                      {field.subject}
+                    </th>
+                    <td className="py-1 align-middle">
+                      <div
+                        aria-hidden="true"
+                        className="h-[7px] overflow-hidden rounded-full bg-muted"
+                      >
+                        <div
+                          className="h-full rounded-full bg-brand/70"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, field.wrongRate))}%`,
+                          }}
+                        />
+                      </div>
+                    </td>
+                    <td className="py-1 text-right align-middle text-lg font-semibold tabular-nums leading-6 tracking-[-0.3px]">
+                      {Math.round(field.wrongRate * 10) / 10}
+                      <span className="ml-px text-xs font-normal text-muted-foreground">
+                        %
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p role="status" className="py-2 text-sm text-muted-foreground">
+              {query.isError
+                ? "오답률을 불러오지 못했어요."
+                : query.isPending
+                  ? "오답률을 불러오는 중이에요."
+                  : "표시할 오답률이 없어요."}
+            </p>
           )}
-        </section>
-        <section aria-label="나의 약점 분야">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center">
-              <h2 className="text-[15px] font-semibold leading-6 tracking-[-0.3px]">
-                조금 더 복습할 과목
-              </h2>
-              <div className="shrink-0">
-                <button
-                  {...focusProps}
-                  type="button"
-                  ref={fieldHelp}
-                  aria-label="나의 약점 분야 안내"
-                  aria-haspopup="dialog"
-                  aria-expanded={showFieldHelp}
-                  onClick={() => setShowFieldHelp((open) => !open)}
-                  className={`inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground ${pointerAwareFocusClass}`}
-                >
-                  <Info
-                    aria-hidden="true"
-                    className="h-4 w-4"
-                    strokeWidth={1.5}
-                  />
-                </button>
-              </div>
-            </div>
+          <div className="mt-2.5 flex min-h-11 items-center justify-between gap-3">
+            <Link
+              href={weaknessHref(filters, "mastered")}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-lg text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <span>
+                지난 7일 극복한 문제{" "}
+                <strong className="font-semibold text-brand">
+                  {recentlyMastered(query.data, filters) ?? "–"}개
+                </strong>
+                <span className="sr-only">
+                  {" "}
+                  · 극복한 문제 {mastered ?? "–"}개 모두 보기
+                </span>
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            </Link>
             <Link
               href={weaknessHref(filters, "areas")}
               aria-label="나의 약점 분야 설정"
@@ -449,87 +667,104 @@ export default function WeaknessMain({
               <SettingsIcon
                 aria-hidden="true"
                 viewBox="0 0 32 32"
-                className="h-4 w-4 shrink-0"
+                className="size-3.5 shrink-0"
               />
-              필터 설정
+              필터
             </Link>
           </div>
-          {fields.length ? (
-            <table
-              className="mt-2 w-full table-fixed border-collapse"
-              aria-label="복습 대상 비율 상위 3개 분야"
-            >
-              <colgroup>
-                <col className="w-[38%]" />
-                <col />
-              </colgroup>
-              <thead className="sr-only">
-                <tr>
-                  <th scope="col">과목</th>
-                  <th scope="col">복습 대상 비율</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fields.slice(0, 3).map((field) => (
-                  <tr key={field.subject} className="h-16">
-                    <th
-                      scope="row"
-                      className="break-words py-3 pr-4 text-left align-middle text-sm font-medium leading-5"
-                    >
-                      {field.subject}
-                    </th>
-                    <td className="py-3 align-middle">
-                      <div className="flex items-center gap-3">
-                        <div
-                          aria-hidden="true"
-                          className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
-                        >
-                          <div
-                            className="h-full rounded-full bg-brand/60"
-                            style={{
-                              width: `${Math.min(100, Math.max(0, field.wrongRate))}%`,
-                            }}
-                          />
-                        </div>
-                        <span className="w-[58px] shrink-0 text-right text-lg font-semibold tabular-nums">
-                          {Math.round(field.wrongRate * 10) / 10}%
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="mt-2 text-body-medium text-muted-foreground">
-              {query.isPending
-                ? "약점 분야를 불러오는 중이에요."
-                : query.data
-                  ? "현재 약점으로 남아 있는 분야가 없어요."
-                  : "약점 분야를 불러오지 못했어요."}
-            </p>
-          )}
-          <Link
-            href={weaknessHref(filters, "mastered")}
-            className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-lg text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <span>
-              지난 7일 극복한 문제{" "}
-              <strong className="font-semibold text-brand">
-                {recentlyMastered(query.data, filters) ?? "–"}개
-              </strong>
-              <span className="sr-only">
-                {" "}
-                · 극복한 문제 {mastered ?? "–"}개 모두 보기
-              </span>
-            </span>
-            <ChevronRight
-              aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-muted-foreground"
-            />
-          </Link>
         </section>
       </main>
+      <footer className="fixed bottom-[var(--bottom-nav-height)] left-1/2 z-40 w-full max-w-app -translate-x-1/2 bg-background px-6 pb-9 pt-3 md:px-10">
+        <Button
+          aria-label="복습 시작"
+          className="h-12 w-full rounded-xl bg-brand text-base font-semibold text-white hover:bg-brand/90"
+          disabled={
+            query.isPending ||
+            query.isError ||
+            pending ||
+            !selectedQuestions.length
+          }
+          onClick={() => selectedSource && launch(selectedSource)}
+        >
+          {pending
+            ? "복습 준비 중"
+            : query.isPending
+              ? "불러오는 중"
+              : query.isError
+                ? "학습 기록을 확인해 주세요"
+                : selectedQuestions.length
+                  ? "복습 시작"
+                  : "복습할 문제가 없어요"}
+        </Button>
+      </footer>
+      <Dialog open={chooseCount} onOpenChange={setChooseCount}>
+        <DialogContent
+          className="learning-brand-palette rounded-2xl border-0 shadow-none"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            countTitle.current?.focus({ preventScroll: true });
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreFocus(countTrigger.current);
+          }}
+        >
+          <DialogTitle
+            ref={countTitle}
+            tabIndex={-1}
+            className="pr-5 text-lg font-semibold outline-none"
+          >
+            목표 문제 수 변경
+          </DialogTitle>
+          <DialogDescription className="text-sm">
+            하루에 복습하고 싶은 문제 수를 정해요.
+          </DialogDescription>
+          <div
+            role="group"
+            aria-label="목표 문제 수"
+            className="grid grid-cols-3 gap-2 py-2"
+          >
+            {WEAKNESS_REVIEW_COUNTS.map((count) => (
+              <button
+                {...focusProps}
+                key={count}
+                type="button"
+                aria-pressed={sessionSize === count}
+                onClick={() => changeCount(count)}
+                className={`min-h-12 rounded-lg text-base font-semibold ${pointerAwareFocusClass} ${sessionSize === count ? "bg-brandSecondary text-brand" : "text-muted-foreground"}`}
+              >
+                {count}문제
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!sourceDetails}
+        onOpenChange={(open) => {
+          if (!open) setSourceDetails(null);
+        }}
+      >
+        <DialogContent
+          className="learning-brand-palette rounded-2xl border-0 shadow-none"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreFocus(sourceDetailTrigger.current);
+          }}
+        >
+          <DialogTitle className="pr-5 text-lg font-semibold">
+            {sourceDetails && WEAKNESS_SOURCE_LABELS[sourceDetails]} 복습 모음
+          </DialogTitle>
+          <DialogDescription className="text-sm">
+            {selectedSubject} · 모음별 기록을 확인하거나 따로 복습할 수 있어요.
+          </DialogDescription>
+          <div className="space-y-1">
+            {collections
+              .filter((collection) => collection.source === sourceDetails)
+              .map(renderCollection)}
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={chooseSubject} onOpenChange={changeSubjectPicker}>
         <DialogContent
           className="learning-brand-palette flex max-h-[min(36rem,calc(100dvh-2rem))] flex-col overflow-hidden rounded-2xl border-0 shadow-none"
@@ -680,79 +915,17 @@ export default function WeaknessMain({
           </ul>
         </DialogContent>
       </Dialog>
-      <Dialog open={showFieldHelp} onOpenChange={setShowFieldHelp}>
-        <DialogContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            restoreFocus(fieldHelp.current);
-          }}
-        >
-          <DialogTitle>복습 비율은 어떻게 계산하나요?</DialogTitle>
-          <DialogDescription>
-            최근 30일 최초 풀이 기준 · 오답·미응답 또는 현재 북마크한 문제 비율
-          </DialogDescription>
-          <div className="space-y-3 text-sm leading-6 text-muted-foreground">
-            <p>
-              북마크·오답·미응답 문제를 복습해요. 예정일에 맞힐 때마다 복습
-              간격이 늘어나요.
-            </p>
-            <p>오늘 푼 문제는 내일부터 다시 보여요.</p>
-            <Link
-              href={weaknessHref(filters, "classification")}
-              aria-label="학습 분류 기준 보기"
-              className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand"
-            >
-              분류 기준 보기{" "}
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </Link>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={chooseSource} onOpenChange={setChooseSource}>
-        <DialogContent
-          className="learning-brand-palette"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            restoreFocus(combinedTrigger.current);
-          }}
-        >
-          <DialogTitle>복습할 문제 출처</DialogTitle>
-          <DialogDescription>
-            선택한 범위와 정렬 순서로 출처별 약점공략을 시작해요.
-          </DialogDescription>
-          <div
-            className="max-h-48 space-y-3 overflow-y-auto overscroll-contain"
-            role="group"
-            aria-label="복습할 문제 출처 선택지"
-          >
-            {sources.map((source) => (
-              <Button
-                key={source}
-                variant="ghost"
-                className="h-14 w-full justify-start gap-3 text-sm font-medium"
-                disabled={pending}
-                onClick={() => launch(source)}
-              >
-                <LearningSourceIcon
-                  source={source}
-                  className="!size-6 text-brand"
-                />
-                <span className="flex-1 text-left">
-                  {WEAKNESS_SOURCE_LABELS[source]}
-                </span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {practiceQuestions.filter((q) => q.source === source).length}
-                  문제
-                </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="!size-4 text-muted-foreground"
-                />
-              </Button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <WeaknessRatesSheet
+        open={showSubjectRates}
+        onOpenChange={setShowSubjectRates}
+        onClose={() => restoreFocus(ratesTrigger.current)}
+        fields={fields}
+        basis={weaknessRateBasis(query.data, filters)}
+        filters={filters}
+        pending={query.isPending}
+        isError={query.isError}
+        onRetry={() => void query.refetch()}
+      />
     </AppShell>
   );
 }
