@@ -46,7 +46,7 @@ describe("학습 화면 피드백 반영", () => {
     cy.intercept("GET", "**/api/questionbank/bookmarks", []);
   });
 
-  it("홈 자동 노출은 미동의 계정의 홈을 막지 않고 문제를 풀기 전에 안내 확인을 받는다", () => {
+  it("미동의 계정은 홈에서 단원을 선택하고 문제를 풀기 전에 안내를 확인한다", () => {
     const preferences = {
       userId: "layout-user",
       learningAcknowledged: false,
@@ -61,6 +61,8 @@ describe("학습 화면 피드백 반영", () => {
       req.reply({ ...preferences, learningAcknowledged: true });
     });
     cy.visit("/", { onBeforeLoad: prepareStorage });
+    cy.contains("button", "3문제 풀기").click();
+    cy.contains("button", "문제 풀기 시작").click();
     cy.contains("학습 안내 확인").should("exist");
     cy.get('[role="dialog"]').should("not.exist");
     cy.get('section[aria-label="오늘의 문제"] input[type="radio"]').should(

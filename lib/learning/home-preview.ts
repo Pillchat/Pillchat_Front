@@ -20,6 +20,7 @@ export type PreviewAttempt = {
   questionIds: string[];
   answers: string[];
   position: number;
+  scopeConfirmed?: true;
 };
 
 export type PreviewProgress = {
@@ -38,10 +39,13 @@ export function previewStudyDate(now = Date.now()) {
 export function getPreviewQuestionIds(
   submitted: string[],
   random: () => number = Math.random,
+  chapters = previewChapters,
 ) {
-  const ids = Array.from(previewQuestionsById.keys()).filter(
-    (id) => !submitted.includes(id),
-  );
+  const ids = chapters
+    .flatMap((chapter) =>
+      previewQuestions[chapter].map((question) => question.id),
+    )
+    .filter((id) => !submitted.includes(id));
   // Shuffle only when an attempt starts; the saved IDs retain its order on reload.
   for (let index = ids.length - 1; index > 0; index--) {
     const other = Math.floor(random() * (index + 1));
