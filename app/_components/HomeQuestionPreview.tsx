@@ -15,6 +15,7 @@ import {
   readPreviewProgress,
   submitPreviewAnswer,
   DAILY_PREVIEW_LIMIT,
+  type PreviewChapter,
   type PreviewProgress,
 } from "@/lib/learning/home-preview";
 import { useRouter } from "@/lib/navigation";
@@ -40,7 +41,11 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const [progress, setProgress] = useState<PreviewProgress | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [scopeChapters, setScopeChapters] = useState<PreviewChapter[] | null>(
+    null,
+  );
   const expandedPreference = useRef(true);
+  const scopeHeading = useRef<HTMLHeadingElement>(null);
   const questionStart = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<HTMLHeadingElement>(null);
   const actionButton = useRef<HTMLButtonElement>(null);
@@ -62,18 +67,21 @@ function QuestionPreview({ userId }: { userId: string | null }) {
         // The quiz stays available if storage is blocked.
       }
       const restored = readPreviewProgress(stored, today);
-      if (!restored.attempt) {
-        const questionIds = getPreviewQuestionIds(restored.submitted);
-        if (questionIds.length) {
-          restored.chapters = previewChapters;
-          restored.attempt = { questionIds, answers: [], position: 0 };
-        }
+      // Earlier builds created an all-unit attempt before the user started.
+      if (
+        restored.attempt &&
+        !restored.attempt.scopeConfirmed &&
+        !restored.attempt.answers.length &&
+        restored.chapters.length === previewChapters.length
+      ) {
+        restored.attempt = null;
       }
-      try {
-        if (storageKey)
-          localStorage.setItem(storageKey, JSON.stringify(restored));
-      } catch {
-        // Showing a question does not submit an answer; storage is optional.
+      if (
+        (restored.attempt &&
+          restored.attempt.position < restored.attempt.questionIds.length) ||
+        restored.submitted.length >= DAILY_PREVIEW_LIMIT
+      ) {
+        setScopeChapters(null);
       }
       setProgress(restored);
       setSelected(null);
@@ -148,21 +156,24 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const quizId = `${titleId}-quiz`;
   const descriptionId = `${titleId}-description`;
   const isQuestionOpen = expanded && !!question;
+  const choosingScope = scopeChapters !== null;
   const isComplete = !!progress && !question && !remainingCount;
   const title = isComplete ? "오늘의 문제 완료" : "오늘의 문제";
   const action = !progress
     ? "준비 중"
-    : attempt
-      ? question
+    : choosingScope
+      ? "선택 접기"
+      : question
         ? isQuestionOpen
           ? "문제 접기"
           : attempt.answers.length
             ? "이어서 풀기"
-            : `${DAILY_PREVIEW_LIMIT}문제 풀기`
-        : "더 풀기"
-      : remainingCount
-        ? `${DAILY_PREVIEW_LIMIT}문제 풀기`
-        : "완료";
+            : `${attempt.questionIds.length}문제 풀기`
+        : remainingCount
+          ? `${remainingCount}문제 풀기`
+          : attempt
+            ? "더 풀기"
+            : "완료";
 
   function focusPrompt() {
     requestAnimationFrame(() => {
@@ -174,19 +185,34 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     });
   }
 
-  function start() {
+  function toggleScope() {
+    if (scopeChapters !== null) {
+      setScopeChapters(null);
+      return;
+    }
     if (!progress) return;
+    setScopeChapters(progress.chapters);
+    requestAnimationFrame(() => scopeHeading.current?.focus());
+  }
+
+  function start() {
+    if (!progress || !scopeChapters?.length) return;
     const current =
       progress.studyDate === previewStudyDate()
         ? progress
         : readPreviewProgress(JSON.stringify(progress));
-    const questionIds = getPreviewQuestionIds(current.submitted);
+    const questionIds = getPreviewQuestionIds(
+      current.submitted,
+      Math.random,
+      scopeChapters,
+    );
     if (!questionIds.length) return;
     save({
       ...current,
-      chapters: previewChapters,
-      attempt: { questionIds, answers: [], position: 0 },
+      chapters: scopeChapters,
+      attempt: { questionIds, answers: [], position: 0, scopeConfirmed: true },
     });
+    setScopeChapters(null);
     setSelected(null);
     openQuestion();
   }
@@ -214,7 +240,6 @@ function QuestionPreview({ userId }: { userId: string | null }) {
 
   function continueLearning() {
     if (!progress) return;
-    if (remainingCount) save({ ...progress, attempt: null });
     router.push("/questionbank/handcrafted");
   }
 
@@ -261,7 +286,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
             type="button"
             className={cn(
               "flex min-h-11 w-full items-center justify-center rounded-[8px] px-2 py-2.5 text-[13px] font-semibold leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary enabled:active:brightness-95 disabled:bg-muted disabled:text-muted-foreground",
-              isQuestionOpen || isComplete
+              isQuestionOpen || choosingScope || isComplete
                 ? homeUI.secondaryButton
                 : "bg-brand text-brand-foreground",
               homeUI.pointerAwareFocus,
@@ -270,21 +295,73 @@ function QuestionPreview({ userId }: { userId: string | null }) {
             aria-describedby={descriptionId}
             disabled={!progress || (!attempt && !remainingCount)}
             onClick={
-              attempt
-                ? question
-                  ? expanded
-                    ? closeQuestion
-                    : openQuestion
+              question
+                ? expanded
+                  ? closeQuestion
+                  : openQuestion
+                : remainingCount
+                  ? toggleScope
                   : continueLearning
-                : start
             }
-            aria-controls={question ? quizId : undefined}
-            aria-expanded={question ? expanded : undefined}
+            aria-controls={!isComplete ? quizId : undefined}
+            aria-expanded={
+              !isComplete ? isQuestionOpen || choosingScope : undefined
+            }
           >
             {action}
           </button>
         </div>
         <div id={quizId}>
+          {scopeChapters !== null && remainingCount > 0 && (
+            <div className="space-y-3 pb-4">
+              <h3
+                ref={scopeHeading}
+                tabIndex={-1}
+                className="text-sm font-semibold focus:outline-none"
+              >
+                학습 범위 선택
+              </h3>
+              <dl className="flex items-center gap-3 text-sm">
+                <dt className="text-muted-foreground">과목</dt>
+                <dd className="font-semibold">약물치료학</dd>
+              </dl>
+              <fieldset className="min-w-0">
+                <legend className="text-sm text-muted-foreground">단원</legend>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {previewChapters.map((chapter) => (
+                    <label
+                      key={chapter}
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={scopeChapters.includes(chapter)}
+                        className="size-4 accent-brand"
+                        onChange={(event) =>
+                          setScopeChapters(
+                            event.target.checked
+                              ? [...scopeChapters, chapter]
+                              : scopeChapters.filter(
+                                  (value) => value !== chapter,
+                                ),
+                          )
+                        }
+                      />
+                      {chapter}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <Button
+                type="button"
+                className="h-11 w-full rounded-lg bg-brand font-semibold text-brand-foreground hover:bg-brand disabled:bg-muted disabled:text-muted-foreground"
+                disabled={!scopeChapters.length}
+                onClick={start}
+              >
+                문제 풀기 시작
+              </Button>
+            </div>
+          )}
           {expanded && progress && attempt && question && userId ? (
             <LearningNoticeBoundary
               userId={userId}

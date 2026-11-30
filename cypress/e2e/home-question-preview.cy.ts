@@ -55,8 +55,31 @@ describe("홈 미리보기 문제", () => {
     });
   });
 
-  it("홈 진입부터 문제가 보이고 새로고침해도 저장된 순서와 채점 결과를 유지한다", () => {
+  function startPreview() {
+    press("3문제 풀기");
+    press("문제 풀기 시작");
+  }
+
+  it("첫 풀이 전에 과목과 단원을 선택하고 새로고침해도 선택한 단원을 유지한다", () => {
     cy.viewport(390, 844);
+    preview().find('input[type="radio"]').should("not.exist");
+    entry().should("have.attr", "aria-expanded", "false");
+    press("3문제 풀기");
+    preview().contains("h3", "학습 범위 선택").should("be.focused");
+    preview().contains("dd", "약물치료학").should("be.visible");
+    preview().contains("label", "내분비").find("input").uncheck();
+    preview().contains("label", "위장관").find("input").uncheck();
+    preview().contains("button", "문제 풀기 시작").should("be.disabled");
+    preview().contains("label", "위장관").find("input").check();
+    press("문제 풀기 시작");
+    preview().contains("약물치료학 · 위장관").should("be.visible");
+    cy.reload();
+    preview().contains("약물치료학 · 위장관").should("be.visible");
+  });
+
+  it("단원 선택 후 새로고침해도 저장된 순서와 채점 결과를 유지한다", () => {
+    cy.viewport(390, 844);
+    startPreview();
     preview().find('input[type="radio"]').should("have.length", 5);
     capture("home");
     cy.get('section[aria-label="출석 체크"]').then(($attendance) => {
@@ -142,14 +165,18 @@ describe("홈 미리보기 문제", () => {
     preview().contains("2/3 문제 정답").should("be.visible");
     preview().contains("button", "직접 과목·단원 선택").should("not.exist");
 
-    cy.clock().invoke("restore");
-    cy.clock(Date.UTC(2026, 10, 20, 15, 0), ["Date"]);
-    cy.reload();
+    cy.clock().invoke("setSystemTime", Date.UTC(2026, 10, 20, 15, 0));
+    cy.window().then((win) =>
+      win.dispatchEvent(new win.Event("pillchat:resume")),
+    );
+    preview().find('input[type="radio"]').should("not.exist");
+    startPreview();
     preview().contains("1 / 3").should("be.visible");
   });
 
   it("직접 접으면 화면 이동·새로고침·앱 복귀·날짜 변경 후에도 접힘을 유지한다", () => {
     cy.viewport(390, 844);
+    startPreview();
     const progressKey = "pillchat:home-preview:v1:layout-user";
     let saved: string | null;
     const expectCollapsed = (action = "이어서") => {
@@ -170,7 +197,8 @@ describe("홈 미리보기 문제", () => {
 
     cy.get('[data-bottom-navigation] a[href="/mypage"]').click();
     cy.location("pathname", { timeout: 15000 }).should("eq", "/mypage");
-    cy.get('[data-bottom-navigation] a[href="/"]').click();
+    cy.go("back");
+    cy.location("pathname").should("eq", "/");
     expectCollapsed();
     cy.reload();
     expectCollapsed();
@@ -201,15 +229,21 @@ describe("홈 미리보기 문제", () => {
     preview().contains("2 / 3").should("be.visible");
     preview().find('input[type="radio"]').should("have.length", 5);
     press("접기");
-    cy.clock().invoke("restore");
-    cy.clock(Date.UTC(2026, 10, 20, 15, 0), ["Date"]);
-    cy.reload();
+    cy.clock().invoke("setSystemTime", Date.UTC(2026, 10, 20, 15, 0));
+    cy.window().then((win) =>
+      win.dispatchEvent(new win.Event("pillchat:resume")),
+    );
     expectCollapsed("3문제 풀기");
     preview().contains("전문검수 3문제 · 무료").should("be.visible");
     preview().contains("h2", "오늘의 문제").should("be.visible");
 
-    press("3문제 풀기");
-    cy.reload();
+    startPreview();
+    preview().find('input[type="radio"]').should("have.length", 5);
+    cy.window().should((win) => {
+      const progress = JSON.parse(win.localStorage.getItem(progressKey)!);
+      expect(progress.studyDate).to.equal("2026-11-21");
+      expect(progress.attempt.scopeConfirmed).to.equal(true);
+    });
     preview()
       .contains("button", "접기")
       .should("have.attr", "aria-expanded", "true");
@@ -218,6 +252,7 @@ describe("홈 미리보기 문제", () => {
 
   it("펼친 상태에서는 앱 재진입·화면 복귀 시 제출하지 않은 선택만 초기화한다", () => {
     cy.viewport(390, 844);
+    startPreview();
     const key = "pillchat:home-preview:v1:layout-user";
     let saved: string | null;
     preview().find('input[value="A"]').check();
@@ -258,7 +293,8 @@ describe("홈 미리보기 문제", () => {
     preview().find('input[type="radio"]').should("have.length", 5);
     cy.get('[data-bottom-navigation] a[href="/mypage"]').click();
     cy.location("pathname", { timeout: 15000 }).should("eq", "/mypage");
-    cy.get('[data-bottom-navigation] a[href="/"]').click();
+    cy.go("back");
+    cy.location("pathname").should("eq", "/");
     preview().find('input[type="radio"]').should("have.length", 5);
     preview().contains("2 / 3").should("be.visible");
     cy.window().then((win) => {
@@ -276,6 +312,7 @@ describe("홈 미리보기 문제", () => {
         body: { code: "MEMBERSHIP_CHECKOUT_DISABLED" },
       });
     });
+    startPreview();
     for (let index = 0; index < 3; index++) {
       preview().find('input[value="A"]').check();
       press("정답 확인");
@@ -294,6 +331,9 @@ describe("홈 미리보기 문제", () => {
     cy.contains("매일 출석").should("be.visible");
     expectNoHorizontalOverflow();
     capture("320-home");
+    press("3문제 풀기");
+    expectNoHorizontalOverflow();
+    press("문제 풀기 시작");
     preview().contains("1 / 3").should("be.visible");
     expectNoHorizontalOverflow();
     preview().find('input[value="A"]').check();
@@ -305,6 +345,7 @@ describe("홈 미리보기 문제", () => {
 
   it("상황 설명은 본문으로 표시하고 마지막 질문만 강조한다", () => {
     cy.viewport(390, 844);
+    startPreview();
 
     preview()
       .contains(

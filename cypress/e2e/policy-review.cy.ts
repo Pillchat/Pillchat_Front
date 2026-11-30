@@ -148,7 +148,9 @@ describe("배포 전 정책 검토", () => {
     cy.setCookie("access_token", "layout-test-only");
     cy.visit("/", { onBeforeLoad: prepareStorage });
     const preview = () => cy.get('section[aria-label="오늘의 문제"]');
-    preview().contains("button", "풀어보기").click();
+    preview().contains("button", "3문제 풀기").click();
+    preview().contains("button", "문제 풀기 시작").click();
+    preview().contains("button", "학습 안내 확인").click();
     cy.get('[role="dialog"]')
       .contains("button", "홈으로")
       .scrollIntoView()
@@ -157,10 +159,11 @@ describe("배포 전 정책 검토", () => {
     cy.location("pathname").should("eq", "/");
     preview().find('input[type="radio"]').should("not.exist");
     preview()
-      .contains("button", "이어서")
+      .contains("button", "3문제 풀기")
       .should("have.attr", "aria-expanded", "false")
       .and("be.focused")
       .click();
+    preview().contains("button", "학습 안내 확인").click();
     cy.get('[role="dialog"] input[type="checkbox"]').should("not.be.checked");
     cy.get('[role="dialog"]').type("{esc}");
     cy.get('[role="dialog"]').should("not.exist");
@@ -197,9 +200,10 @@ describe("배포 전 정책 검토", () => {
       cy.setCookie("access_token", "layout-test-only");
       cy.visit("/", { onBeforeLoad: prepareStorage });
       if (entry === "오늘의 문제") {
-        cy.get('section[aria-label="오늘의 문제"]')
-          .contains("button", "풀어보기")
-          .click();
+        const preview = () => cy.get('section[aria-label="오늘의 문제"]');
+        preview().contains("button", "3문제 풀기").click();
+        preview().contains("button", "문제 풀기 시작").click();
+        preview().contains("button", "학습 안내 확인").click();
       } else if (entry === "이어서 풀기") {
         cy.get('section[aria-labelledby="continue-learning-title"]')
           .contains("button", "이어서")
