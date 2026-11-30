@@ -196,7 +196,8 @@ describe("홈 미리보기 문제", () => {
 
     cy.get('[data-bottom-navigation] a[href="/mypage"]').click();
     cy.location("pathname", { timeout: 15000 }).should("eq", "/mypage");
-    cy.get('[data-bottom-navigation] a[href="/"]').click();
+    cy.go("back");
+    cy.location("pathname").should("eq", "/");
     expectCollapsed();
     cy.reload();
     expectCollapsed();
@@ -285,7 +286,8 @@ describe("홈 미리보기 문제", () => {
     preview().find('input[type="radio"]').should("have.length", 5);
     cy.get('[data-bottom-navigation] a[href="/mypage"]').click();
     cy.location("pathname", { timeout: 15000 }).should("eq", "/mypage");
-    cy.get('[data-bottom-navigation] a[href="/"]').click();
+    cy.go("back");
+    cy.location("pathname").should("eq", "/");
     preview().find('input[type="radio"]').should("have.length", 5);
     preview().contains("2 / 3").should("be.visible");
     cy.window().then((win) => {
