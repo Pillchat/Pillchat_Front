@@ -60,6 +60,7 @@ export default function FlashcardGeneration({
     file: File;
     packId: string;
     uploadKey: string;
+    stagedFileId?: number;
     title: string;
     cardType: string;
     count: number;
@@ -197,7 +198,11 @@ export default function FlashcardGeneration({
     const flow = workflow.current;
     if (!flow.sourceId) {
       setActivity("upload");
-      flow.sourceId = await uploadFlashcardSource(flow.file, flow.uploadKey);
+      flow.sourceId = await uploadFlashcardSource(
+        flow.file,
+        flow.uploadKey,
+        flow,
+      );
     }
     if (!flow.pack) {
       flow.pack = flow.packId
