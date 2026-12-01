@@ -50,6 +50,31 @@ test("admin editor resolves server IDs and keeps inactive sets as server drafts"
   );
 });
 
+test("a unit-only directory maps the unit even when the imported file includes a subtopic", () => {
+  const unitName = "공중보건과 보건지표";
+  const input = {
+    ...draft,
+    kind: "HANDCRAFTED",
+    questions: [
+      {
+        ...draft.questions[0],
+        subject: "예방약학",
+        topic: unitName,
+        subtopic: "연령표준화",
+      },
+    ],
+  };
+  const payload = registerSetPayload(input, [
+    {
+      subjectId: "10",
+      name: "예방약학",
+      units: [{ name: unitName, topicIds: ["11"] }],
+      topics: [{ topicId: "11", name: unitName }],
+    },
+  ]);
+  assert.equal(payload.sections[0].questions[0].topicId, "11");
+});
+
 test("the same registration can be retried after a reload", async () => {
   const payload = registerSetPayload(draft, directory);
   const key = await registerSetKey(payload);
