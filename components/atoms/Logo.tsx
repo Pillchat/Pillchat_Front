@@ -16,7 +16,7 @@ export const Logo: FC = () => (
       />
     </div>
     <div className="text-lg font-semibold tracking-tight text-primary">
-      약대생을 위한 국내 유일 질문 처방전
+      약대생의 스마트한 공부 파트너
     </div>
   </div>
 );
