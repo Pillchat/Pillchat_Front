@@ -33,6 +33,7 @@ const AUTH_STORAGE_MODE_KEY = "auth_storage_mode";
 const ACCESS_TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";
 const AUTH_SESSION_KEY = "auth_session_id";
+const REFRESH_TIMEOUT_MS = 10_000;
 
 let refreshPromise: Promise<TokenPair | false> | null = null;
 let authSessionRevision = 0;
@@ -115,7 +116,22 @@ export const getAuthSessionId = () => getStoredToken(AUTH_SESSION_KEY);
 
 export const getValidAccessToken = async () => {
   const token = getToken();
-  if (token && !isStoredTokenExpired(token)) return token;
+  if (token && !isStoredTokenExpired(token)) {
+    // WebView storage can survive after its cookie disappears. Middleware
+    // needs the same token before we navigate to a protected page.
+    if (
+      isBrowser() &&
+      !document.cookie
+        .split(";")
+        .some((cookie) => cookie.trim() === `access_token=${token}`)
+    ) {
+      const mode =
+        getStoredAuthMode() ??
+        (window.sessionStorage.getItem(ACCESS_TOKEN_KEY) ? "session" : "local");
+      setAccessTokenCookie(token, mode === "local");
+    }
+    return token;
+  }
 
   if (getRefreshToken()) {
     const refreshed = await refreshTokens();
@@ -190,9 +206,11 @@ export const clearTokens = () => {
   window.dispatchEvent(new Event("pillchat:auth"));
 };
 
-const requestTokenRefresh = async (): Promise<TokenPair | false> => {
+const requestTokenRefresh = async (
+  signal: AbortSignal,
+): Promise<TokenPair | false> => {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
+  if (!refreshToken || signal.aborted) return false;
   const rememberMe = getStoredAuthMode() !== "session";
   const requestSessionRevision = authSessionRevision;
 
@@ -203,6 +221,7 @@ const requestTokenRefresh = async (): Promise<TokenPair | false> => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ refreshToken }),
+      signal,
     });
 
     if (response.ok) {
@@ -219,6 +238,7 @@ const requestTokenRefresh = async (): Promise<TokenPair | false> => {
 
         if (accessToken && nextRefreshToken) {
           if (
+            signal.aborted ||
             requestSessionRevision !== authSessionRevision ||
             getRefreshToken() !== refreshToken
           ) {
@@ -242,6 +262,7 @@ const requestTokenRefresh = async (): Promise<TokenPair | false> => {
     }
     // Only a definitive rejection of this exact session may clear credentials.
     if (
+      !signal.aborted &&
       (response.status === 401 || response.status === 403) &&
       requestSessionRevision === authSessionRevision &&
       getRefreshToken() === refreshToken
@@ -256,8 +277,17 @@ const requestTokenRefresh = async (): Promise<TokenPair | false> => {
 
 export const refreshTokens = (): Promise<TokenPair | false> => {
   if (!refreshPromise) {
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<false>((resolve) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        resolve(false);
+      }, REFRESH_TIMEOUT_MS);
+    });
     const initialRefreshToken = getRefreshToken();
     const refresh = async (): Promise<TokenPair | false> => {
+      if (controller.signal.aborted) return false;
       const currentRefreshToken = getRefreshToken();
       const currentAccessToken = getToken();
       if (
@@ -271,17 +301,31 @@ export const refreshTokens = (): Promise<TokenPair | false> => {
           refresh_token: currentRefreshToken,
         };
       }
-      return requestTokenRefresh();
+      return requestTokenRefresh(controller.signal);
     };
-    const task =
-      typeof navigator !== "undefined" && navigator.locks
-        ? navigator.locks.request("pillchat:refresh", refresh)
-        : refresh();
-    refreshPromise = Promise.resolve(task)
-      .then((result) => result)
-      .finally(() => {
-        refreshPromise = null;
-      });
+    let task: Promise<TokenPair | false>;
+    try {
+      task = Promise.resolve(
+        typeof navigator !== "undefined" && navigator.locks
+          ? navigator.locks.request(
+              "pillchat:refresh",
+              { signal: controller.signal },
+              refresh,
+            )
+          : refresh(),
+      );
+    } catch {
+      task = Promise.resolve(false);
+    }
+    // Include waiting for another tab's lock and reading the response body in
+    // the deadline. A late response cannot restore a timed-out session.
+    refreshPromise = Promise.race([
+      task.catch(() => false as const),
+      deadline,
+    ]).finally(() => {
+      clearTimeout(timeout);
+      refreshPromise = null;
+    });
   }
 
   return refreshPromise;

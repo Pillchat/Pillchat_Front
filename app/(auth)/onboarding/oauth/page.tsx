@@ -2,19 +2,18 @@
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
-import { PUBLIC_ASSETS } from "@/constants/assets";
 import { SolidButton } from "@/components/atoms";
 import { StepHeader } from "@/components/molecules";
 import type { SignupGrade, SignupSource } from "@/constants/signup";
 import { useAuth } from "@/hooks";
 import { clearSignupDraft } from "@/lib/client/signupDraft";
+import { requestOAuthJson } from "@/lib/client/oauthRequest";
 import {
   consumeLoginReturnTo,
   loginReturnHref,
 } from "@/lib/client/loginReturn";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SignupInfoFlow } from "../../signup/_components/SignupInfoFlow";
 import { SignupConsentForm } from "@/components/legal/SignupConsentForm";
 import { emptySignupConsents, validSignupConsents } from "@/lib/legal/consents";
@@ -44,38 +43,69 @@ const OAuthOnboardingPage = () => {
   const [consents, setConsents] = useState(emptySignupConsents);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [requiresNewLogin, setRequiresNewLogin] = useState(false);
+  const activeRef = useRef(true);
+  const submissionRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    activeRef.current = true;
     const session = getPendingOAuthSignup();
 
     if (!session) {
       router.replace(loginReturnHref());
-      return;
+    } else {
+      const draft = session.signupDraft;
+
+      setPendingSignup(session);
+      if (session.provider === "kakao") setStep("consents");
+      setRealName(draft?.realName ?? session.name ?? "");
+      setNickname(draft?.nickname ?? "");
+      setUniversity(draft?.university ?? "");
+      setGrade(draft?.grade ?? "");
+      setSignupSource(draft?.signupSource ?? "");
+      if (draft?.consents) setConsents(draft.consents);
     }
 
-    const draft = session.signupDraft;
-
-    setPendingSignup(session);
-    setRealName(draft?.realName ?? session.name ?? "");
-    setNickname(draft?.nickname ?? "");
-    setUniversity(draft?.university ?? "");
-    setGrade(draft?.grade ?? "");
-    setSignupSource(draft?.signupSource ?? "");
-    if (draft?.consents) setConsents(draft.consents);
+    return () => {
+      activeRef.current = false;
+      submissionRef.current?.abort();
+      submissionRef.current = null;
+    };
   }, [router]);
 
   const isInfoValid = Boolean(
     realName.trim() && isValidNickname(nickname) && grade && signupSource,
   );
   const isReturningFromSignup = Boolean(pendingSignup?.signupDraft);
+  const isKakaoSignup = pendingSignup?.provider === "kakao";
   const isSubmitValid = Boolean(
-    isInfoValid && validSignupConsents(consents) && grade && signupSource,
+    !requiresNewLogin &&
+      validSignupConsents(consents) &&
+      (isKakaoSignup || isInfoValid),
   );
 
+  const stopSubmission = () => {
+    submissionRef.current?.abort();
+    submissionRef.current = null;
+    setIsSubmitting(false);
+  };
+
+  const restartLogin = () => {
+    stopSubmission();
+    clearPendingOAuthSignup();
+    clearSignupDraft();
+    router.replace(loginReturnHref());
+  };
+
   const goBack = () => {
+    if (requiresNewLogin) {
+      restartLogin();
+      return;
+    }
+    stopSubmission();
     setError(null);
 
-    if (step === "consents") {
+    if (step === "consents" && !isKakaoSignup) {
       setStep("info");
       return;
     }
@@ -92,38 +122,37 @@ const OAuthOnboardingPage = () => {
   };
 
   const handleCompleteSignup = async () => {
-    if (!pendingSignup || !grade || !signupSource || !isSubmitValid) return;
+    if (!pendingSignup || !isSubmitValid || submissionRef.current) return;
 
+    const controller = new AbortController();
+    submissionRef.current = controller;
     setIsSubmitting(true);
     setError(null);
 
     try {
-      const response = await fetch("/api/auth/oauth/complete-signup", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const result = await requestOAuthJson(
+        "/api/auth/oauth/complete-signup",
+        {
           oauthSignupToken: pendingSignup.oauthSignupToken,
           provider: pendingSignup.provider,
           email: pendingSignup.email,
           documentType: "student",
-          nickname: nickname.trim(),
-          realName: realName.trim(),
+          ...(isKakaoSignup
+            ? { simpleSignup: true }
+            : {
+                nickname: nickname.trim(),
+                realName: realName.trim(),
+                university: university.trim(),
+                grade,
+                signupSource,
+              }),
           agreeToTerms: consents.terms,
           agreeToPrivacy: consents.privacy,
           consents,
-          university: university.trim(),
-          grade,
-          signupSource,
-        }),
-      });
-
-      const result = await response.json().catch(() => null);
-
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.message || "OAuth 회원가입에 실패했습니다.");
-      }
+        },
+        { signal: controller.signal },
+      );
+      if (!activeRef.current || controller.signal.aborted) return;
 
       const accessToken =
         result.data?.access_token ??
@@ -147,13 +176,30 @@ const OAuthOnboardingPage = () => {
       clearSignupDraft();
       router.replace(consumeLoginReturnTo());
     } catch (caughtError: unknown) {
+      if (!activeRef.current || controller.signal.aborted) return;
+      if (
+        caughtError &&
+        typeof caughtError === "object" &&
+        "code" in caughtError &&
+        caughtError.code === "EXPIRED_OAUTH_SIGNUP_TOKEN"
+      ) {
+        clearPendingOAuthSignup();
+        setRequiresNewLogin(true);
+        setError(
+          "가입 인증이 만료되었습니다. 다시 로그인해서 가입을 이어가 주세요.",
+        );
+        return;
+      }
       setError(
         caughtError instanceof Error
           ? caughtError.message
           : "OAuth 회원가입에 실패했습니다.",
       );
     } finally {
-      setIsSubmitting(false);
+      if (submissionRef.current === controller) {
+        submissionRef.current = null;
+        if (activeRef.current) setIsSubmitting(false);
+      }
     }
   };
 
@@ -200,6 +246,17 @@ const OAuthOnboardingPage = () => {
         <div className="w-full">
           <StepHeader content="회원가입 동의" onIconClick={goBack} />
           <div className="space-y-6 px-6 py-6">
+            {isKakaoSignup && (
+              <div className="space-y-2">
+                <h1 className="text-xl font-semibold">
+                  카카오로 간편하게 시작하세요
+                </h1>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  처음 한 번만 필수 동의를 확인하면 바로 이용할 수 있어요.
+                  닉네임은 자동으로 만들어지며, 마이페이지에서 변경할 수 있어요.
+                </p>
+              </div>
+            )}
             <SignupConsentForm
               value={consents}
               onChange={setConsents}
@@ -216,6 +273,13 @@ const OAuthOnboardingPage = () => {
               disabled={!isSubmitValid || isSubmitting}
               onClick={() => void handleCompleteSignup()}
             />
+            {error && (
+              <SolidButton
+                content="로그인 다시 시작하기"
+                variant="outline"
+                onClick={restartLogin}
+              />
+            )}
           </div>
         </div>
       )}
