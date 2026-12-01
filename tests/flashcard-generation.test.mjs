@@ -50,6 +50,7 @@ function setup(fetchAPI, globals = {}) {
         getValidAccessToken: async () => "access",
         recoverAccessToken: async () => "fresh",
       },
+      "./fetch": { fetchAPI },
     })("lib/flashcards/generation.ts"),
     ApiError,
   };
@@ -167,4 +168,63 @@ test("source upload retries preserve metadata UUID and attach bearer, including 
   );
   assert.equal(requests[0].body.get("metadata").type, "application/json");
   assert.equal(await requests[2].body.get("file").text(), "text");
+});
+
+test("a 30 MB PDF goes to storage directly and retries only unfinished registration", async () => {
+  const file = new File([new Uint8Array(30 * 1024 * 1024)], "lecture.pdf", {
+    type: "application/pdf",
+  });
+  const storageUrl = "https://storage.example.test/signed-upload";
+  const calls = [];
+  let registrations = 0;
+  const client = setup(
+    async (url, method, body) => {
+      calls.push({ url, method, body });
+      if (url === "/api/files/init")
+        return { fileId: 41, presignedUrl: storageUrl };
+      if (url === "/api/files/41/complete") return { fileId: 41 };
+      if (url === "/api/files/41/delete") return null;
+      assert.equal(url, "/api/flashcards/sources");
+      if (++registrations === 1) throw new TypeError("network");
+      return { sourceFileId: "70" };
+    },
+    {
+      fetch: async (url, options) => {
+        assert.equal(url, storageUrl);
+        assert.equal(options.method, "PUT");
+        assert.deepEqual(normal(options.headers), {
+          "Content-Type": "application/pdf",
+        });
+        assert.equal(options.body, file);
+        calls.push({ url, method: options.method });
+        return new Response(null, { status: 204 });
+      },
+    },
+  );
+  const staging = {};
+  await assert.rejects(() =>
+    client.uploadFlashcardSource(file, "same-uuid", staging),
+  );
+  assert.equal(
+    await client.uploadFlashcardSource(file, "same-uuid", staging),
+    "70",
+  );
+  assert.deepEqual(
+    calls.map(({ method, url }) => [method, url]),
+    [
+      ["POST", "/api/files/init"],
+      ["PUT", storageUrl],
+      ["POST", "/api/files/41/complete"],
+      ["POST", "/api/flashcards/sources"],
+      ["POST", "/api/flashcards/sources"],
+      ["DELETE", "/api/files/41/delete"],
+    ],
+  );
+  assert.equal(calls[0].body.fileSize, file.size);
+  assert.equal(calls[0].body.refType, "LEARNING_SOURCE");
+  assert.deepEqual(normal(calls[3].body), {
+    assetFileId: 41,
+    idempotencyKey: "same-uuid",
+  });
+  assert.deepEqual(normal(calls[4].body), normal(calls[3].body));
 });

@@ -4,6 +4,7 @@ import {
   getValidAccessToken,
   recoverAccessToken,
 } from "@/lib/client/fetch";
+import { deleteFile, uploadLargeFile } from "@/lib/client/upload";
 import { LearningCommands } from "@/lib/learning/api";
 export type GeneratedCard = { type: string; [key: string]: string };
 export type CardDraft = {
@@ -35,10 +36,32 @@ export type GenerationPack = {
   cardCount: number;
 };
 
+// Leave room for multipart headers below Vercel's request size limit.
+const FLASHCARD_MULTIPART_MAX_BYTES = 4 * 1024 * 1024;
+
 export async function uploadFlashcardSource(
   file: File,
   idempotencyKey: string,
+  staging: { stagedFileId?: number } = {},
 ) {
+  if (file.size > FLASHCARD_MULTIPART_MAX_BYTES) {
+    staging.stagedFileId ??= (
+      await uploadLargeFile(file, "LEARNING_SOURCE")
+    ).fileId;
+    const data = await fetchAPI("/api/flashcards/sources", "POST", {
+      assetFileId: staging.stagedFileId,
+      idempotencyKey,
+    }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404)
+        delete staging.stagedFileId;
+      throw error;
+    });
+    if (data?.sourceFileId == null)
+      throw new Error("원본 등록 결과를 확인하지 못했습니다.");
+    void deleteFile(staging.stagedFileId).catch(() => undefined);
+    return String(data.sourceFileId);
+  }
+
   const form = new FormData();
   form.append("file", file);
   form.append(

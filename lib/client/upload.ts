@@ -113,6 +113,7 @@ export type FileRefType =
   | "ANSWER"
   | "PROFILE"
   | "MATERIAL"
+  | "LEARNING_SOURCE"
   | "MARKET";
 
 export type CompletedFileUpload = {
