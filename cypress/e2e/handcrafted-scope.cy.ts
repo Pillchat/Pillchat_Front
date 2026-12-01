@@ -25,7 +25,7 @@ const sourceRevisions = [
   { bankId: "scope-bank", revisionId: "scope-revision" },
 ];
 
-function openSetup(modern = true) {
+function openSetup(modern = true, unitOnly = false) {
   mockScreenApis();
   cy.intercept("GET", "**/api/questionbank/ai-questions/subjects", [
     { subjectId: 1, name: "약물치료학", categoryName: "임상약학" },
@@ -48,7 +48,13 @@ function openSetup(modern = true) {
         name: "생화학",
         availableCount: 5,
         sourceRevisions,
-        topics: [{ topicId: "metabolism", name: "대사", availableCount: 5 }],
+        topics: [
+          {
+            topicId: "metabolism",
+            name: unitOnly ? "에너지 대사" : "대사",
+            availableCount: 5,
+          },
+        ],
         ...(modern
           ? {
               units: [
@@ -74,7 +80,7 @@ function openSetup(modern = true) {
       : params.getAll("topicIds");
     req.reply({
       newCount: ids.length
-        ? topics
+        ? [...topics, { topicId: "metabolism", availableCount: 5 }]
             .filter((topic) => ids.includes(topic.topicId))
             .reduce((sum, topic) => sum + topic.availableCount, 0)
         : 12,
@@ -95,6 +101,18 @@ const chooseTopic = (name: string) =>
 
 describe("전문검수문제 실제 학습 범위 선택", () => {
   beforeEach(() => cy.viewport(390, 844));
+
+  it("세부주제가 없는 과목은 단원 선택 직후 문항 수를 고를 수 있다", () => {
+    openSetup(true, true);
+    cy.get("#handcrafted-subject").select("2", { force: true });
+    group("단원 선택").contains("button", "에너지 대사").click();
+    group("세부주제 선택").should("not.exist");
+    cy.wait("@availability")
+      .its("request.url")
+      .should("include", "topicId=metabolism");
+    cy.contains("몇 문제를 풀까요?").should("be.visible");
+    cy.focused().should("contain.text", "에너지 대사");
+  });
 
   it("문제가 없는 세부주제는 단원 전체 선택에 포함하지 않고 빈 단원의 상태를 알려준다", () => {
     openSetup();

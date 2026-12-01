@@ -47,6 +47,7 @@ export default function HandcraftedSetup({
   );
   const [editingUnit, setEditingUnit] = useState(false);
   const scopeOptionsRef = useRef<HTMLDivElement>(null);
+  const changeUnitRef = useRef<HTMLButtonElement>(null);
   const focusScopeAfterChange = useRef(false);
   const [count, setCount] = useState<number | "all">(
     Math.min(30, Math.max(1, Number(initial.get("count")) || 3)),
@@ -64,27 +65,41 @@ export default function HandcraftedSetup({
   const unit = units.find((item) => item.unitId === unitId);
   const unitChosen =
     selected?.optionId === subjectId && (unitId === "" || !!unit);
+  const isUnitOnly = (item: (typeof units)[number]) =>
+    item.topicIds.length === 1 &&
+    subject?.topics.some(
+      (topic) => topic.topicId === item.topicIds[0] && topic.name === item.name,
+    );
+  const unitOnly = unit
+    ? isUnitOnly(unit)
+    : unitId === "" && units.length > 0 && units.every(isUnitOnly);
+  const scopeTopicIds = unitOnly ? (unit?.topicIds ?? null) : topicIds;
+  const showTopics = unitChosen && !editingUnit && !unitOnly;
   const topics = (subject?.topics ?? []).filter(
     (topic) => !unit || unit.topicIds.includes(topic.topicId),
   );
   const selectableTopicIds = topics
     .filter((topic) => topic.availableCount > 0)
     .map((topic) => topic.topicId);
-  const selectedIds = topicIds === null ? selectableTopicIds : topicIds;
+  const selectedIds =
+    scopeTopicIds === null ? selectableTopicIds : scopeTopicIds;
   const validSelection =
-    topicIds === null
+    scopeTopicIds === null
       ? unitId === ""
-      : topicIds.every((id) => topics.some((topic) => topic.topicId === id));
+      : scopeTopicIds.every((id) =>
+          topics.some((topic) => topic.topicId === id),
+        );
   const scopeReady =
     unitChosen &&
     !editingUnit &&
     validSelection &&
-    (topicIds === null || selectedIds.length > 0);
+    (scopeTopicIds === null ||
+      (unitOnly ? selectableTopicIds.length > 0 : selectedIds.length > 0));
   const filter =
     subject && scopeReady
       ? handcraftedTopicFilter(
           subject,
-          topicIds,
+          scopeTopicIds,
           s.catalog?.capabilities?.handcraftedMultiTopic === true,
         )
       : null;
@@ -108,17 +123,19 @@ export default function HandcraftedSetup({
     }
   }, [selected, subjectId]);
   useEffect(() => {
-    if (!focusScopeAfterChange.current || !scopeOptionsRef.current) return;
+    if (!focusScopeAfterChange.current) return;
     const target =
-      scopeOptionsRef.current.querySelector<HTMLButtonElement>(
-        'button[aria-pressed="true"]:not(:disabled)',
-      ) ??
-      scopeOptionsRef.current.querySelector<HTMLButtonElement>(
-        "button:not(:disabled)",
-      );
+      unitOnly && !editingUnit
+        ? changeUnitRef.current
+        : (scopeOptionsRef.current?.querySelector<HTMLButtonElement>(
+            'button[aria-pressed="true"]:not(:disabled)',
+          ) ??
+          scopeOptionsRef.current?.querySelector<HTMLButtonElement>(
+            "button:not(:disabled)",
+          ));
     target?.focus({ preventScroll: true });
     focusScopeAfterChange.current = false;
-  }, [unitChosen, editingUnit, unitId, subjectId]);
+  }, [unitChosen, editingUnit, unitId, subjectId, unitOnly]);
   function resetScope() {
     focusScopeAfterChange.current = true;
     setUnitId(null);
@@ -185,15 +202,15 @@ export default function HandcraftedSetup({
             url.searchParams.delete("topics");
             url.searchParams.delete("scope");
             url.searchParams.set("unit", unitId ?? "");
-            if (topicIds === null) url.searchParams.set("scope", "all");
+            if (scopeTopicIds === null) url.searchParams.set("scope", "all");
             else
-              normalizeTopicIds(topicIds).forEach((id) =>
+              normalizeTopicIds(scopeTopicIds).forEach((id) =>
                 url.searchParams.append("topics", id),
               );
             url.searchParams.set("count", String(questionCount));
             window.history.replaceState(null, "", url);
             void s
-              .startHandcrafted(subject.subjectId, topicIds, questionCount)
+              .startHandcrafted(subject.subjectId, scopeTopicIds, questionCount)
               .then((started) => {
                 if (!started) void availability.refetch();
               });
@@ -311,6 +328,7 @@ export default function HandcraftedSetup({
                   {unitChosen && !editingUnit && (
                     <>
                       <button
+                        ref={changeUnitRef}
                         type="button"
                         aria-label={`단원 변경, 선택한 범위 ${unit?.name ?? allUnitsLabel}`}
                         aria-controls="handcrafted-scope-options"
@@ -329,12 +347,14 @@ export default function HandcraftedSetup({
                           />
                         </span>
                       </button>
-                      <span
-                        id="handcrafted-scope-hint"
-                        className="ml-auto text-xs text-muted-foreground"
-                      >
-                        여러 개 선택
-                      </span>
+                      {showTopics && (
+                        <span
+                          id="handcrafted-scope-hint"
+                          className="ml-auto text-xs text-muted-foreground"
+                        >
+                          여러 개 선택
+                        </span>
+                      )}
                     </>
                   )}
                 </div>
@@ -343,20 +363,22 @@ export default function HandcraftedSetup({
                   ref={scopeOptionsRef}
                   role="group"
                   aria-label={
-                    unitChosen && !editingUnit
+                    showTopics
                       ? units.length
                         ? "세부주제 선택"
                         : "주제 선택"
                       : "단원 선택"
                   }
                   aria-describedby={
-                    unitChosen && !editingUnit
-                      ? "handcrafted-scope-hint"
-                      : undefined
+                    showTopics ? "handcrafted-scope-hint" : undefined
                   }
-                  className="mt-1 flex flex-wrap gap-1.5"
+                  className={
+                    unitChosen && !editingUnit && !showTopics
+                      ? "hidden"
+                      : "mt-1 flex flex-wrap gap-1.5"
+                  }
                 >
-                  {unitChosen && !editingUnit ? (
+                  {showTopics ? (
                     <>
                       <button
                         type="button"

@@ -4,6 +4,7 @@ export type LearningSubjectDirectory = {
   subjectId: string;
   name: string;
   topics: { topicId: string; name: string }[];
+  units?: { name: string; topicIds: string[] }[];
 }[];
 
 export async function registerSetKey(
@@ -45,7 +46,16 @@ export function registerSetPayload(
         );
       }
       const subject = candidates[0];
-      const topicName = question.subtopic || question.topic;
+      const unit = subject.units?.find((item) => item.name === question.topic);
+      const isUnitOnly =
+        unit?.topicIds.length === 1 &&
+        subject.topics.some(
+          (topic) =>
+            topic.topicId === unit.topicIds[0] && topic.name === unit.name,
+        );
+      const topicName = isUnitOnly
+        ? question.topic
+        : question.subtopic || question.topic;
       const topics = subject.topics.filter((topic) => topic.name === topicName);
       if (
         topics.length !== 1 &&
