@@ -280,11 +280,7 @@ test("all topics in a unit stays filtered while whole-subject all explicitly rem
   click(h, "생체분자", "단원 선택");
   click(h, "전체", "세부주제 선택");
   h.submit();
-  assert.deepEqual(h.calls[0], [
-    "biochemistry",
-    ["topic-1", "topic-2"],
-    3,
-  ]);
+  assert.deepEqual(h.calls[0], ["biochemistry", ["topic-1", "topic-2"], 3]);
   click(h, "전체", "세부주제 선택");
   assert.equal(countField(h), undefined);
   h.find(

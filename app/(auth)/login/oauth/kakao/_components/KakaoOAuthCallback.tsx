@@ -13,9 +13,7 @@ import {
 } from "@/lib/client/loginReturn";
 import {
   clearStoredKakaoOAuth,
-  getKakaoOAuthRedirectUri,
-  getStoredKakaoOAuthRememberMe,
-  getStoredKakaoOAuthState,
+  consumeKakaoOAuthRequest,
 } from "../../../_utils/kakaoOAuth";
 import {
   clearPendingOAuthSignup,
@@ -25,6 +23,8 @@ import {
   getOAuthSignupToken,
   savePendingOAuthSignup,
 } from "../../../_utils/oauthSignup";
+
+import { requestOAuthJson } from "@/lib/client/oauthRequest";
 
 type CallbackStatus = "loading" | "error";
 
@@ -40,67 +40,53 @@ export const KakaoOAuthCallback = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { saveTokensAndSetupRefresh } = useAuth();
-  const isHandledRef = useRef(false);
+  const operationRef = useRef<{
+    key: string;
+    promise: Promise<{ result: any; rememberMe: boolean }>;
+    applied: boolean;
+  } | null>(null);
   const [status, setStatus] = useState<CallbackStatus>("loading");
   const [message, setMessage] = useState("카카오 로그인 처리 중입니다.");
 
   useEffect(() => {
-    if (isHandledRef.current) return;
-    isHandledRef.current = true;
-
-    const completeKakaoLogin = async () => {
-      const oauthError = searchParams.get("error");
-      if (oauthError) {
-        clearStoredKakaoOAuth();
-        setStatus("error");
-        setMessage(getOAuthErrorMessage(oauthError));
-        return;
-      }
-
-      const code = searchParams.get("code");
-      const returnedState = searchParams.get("state");
-      const storedState = getStoredKakaoOAuthState();
-      const rememberMe = getStoredKakaoOAuthRememberMe();
-
-      if (!code) {
-        clearStoredKakaoOAuth();
-        setStatus("error");
-        setMessage("카카오 인증 코드가 없습니다.");
-        return;
-      }
-
-      if (!returnedState || !storedState || returnedState !== storedState) {
-        clearStoredKakaoOAuth();
-        setStatus("error");
-        setMessage("카카오 로그인 요청을 확인할 수 없습니다.");
-        return;
-      }
-
-      try {
-        const response = await fetch("/api/auth/oauth/kakao", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            code,
-            redirectUri: getKakaoOAuthRedirectUri(),
-          }),
-        });
-
-        const result = await response.json().catch(() => null);
-
-        if (!response.ok || !result?.success) {
-          throw new Error(result?.message || "카카오 로그인에 실패했습니다.");
+    let active = true;
+    const key = searchParams.toString();
+    if (!operationRef.current || operationRef.current.key !== key) {
+      setStatus("loading");
+      setMessage("카카오 로그인 처리 중입니다.");
+      const exchange = async () => {
+        const returnedState = searchParams.get("state");
+        const oauthError = searchParams.get("error");
+        if (oauthError) {
+          // An older cancelled attempt must not erase a newer request's state.
+          if (returnedState) clearStoredKakaoOAuth(returnedState);
+          throw new Error(getOAuthErrorMessage(oauthError));
         }
-
+        const code = searchParams.get("code");
+        if (!code)
+          throw new Error("카카오 인증 코드가 없습니다. 다시 로그인해주세요.");
+        const { redirectUri, rememberMe } =
+          consumeKakaoOAuthRequest(returnedState);
+        const result = await requestOAuthJson("/api/auth/oauth/kakao", {
+          code,
+          redirectUri,
+        });
+        return { result, rememberMe };
+      };
+      operationRef.current = { key, promise: exchange(), applied: false };
+    }
+    const operation = operationRef.current;
+    // Reuse the exchange across React effect replays; detached pages never save tokens.
+    operation.promise
+      .then(({ result, rememberMe }) => {
+        if (!active || operation.applied || operationRef.current !== operation)
+          return;
         if (getOAuthRequiresOnboarding(result.data)) {
           const oauthSignupToken = getOAuthSignupToken(result.data);
-
-          if (!oauthSignupToken) {
-            throw new Error("카카오 OAuth 임시 가입 토큰이 없습니다.");
-          }
-
+          if (!oauthSignupToken)
+            throw new Error(
+              "카카오 가입 정보를 확인할 수 없습니다. 다시 로그인해주세요.",
+            );
           savePendingOAuthSignup({
             provider: "kakao",
             oauthSignupToken,
@@ -109,11 +95,10 @@ export const KakaoOAuthCallback = () => {
             name: getOAuthName(result.data),
             signupDraft: getSignupDraft() ?? undefined,
           });
-          clearStoredKakaoOAuth();
+          operation.applied = true;
           router.replace("/onboarding/oauth");
           return;
         }
-
         const accessToken =
           result.data?.access_token ??
           result.data?.accessToken ??
@@ -122,24 +107,35 @@ export const KakaoOAuthCallback = () => {
           result.data?.refresh_token ??
           result.data?.refreshToken ??
           result.data?.refresh;
-
-        if (!accessToken || !refreshToken) {
-          throw new Error("카카오 로그인 응답에 토큰 데이터가 없습니다.");
+        if (
+          typeof accessToken !== "string" ||
+          !accessToken ||
+          typeof refreshToken !== "string" ||
+          !refreshToken
+        ) {
+          throw new Error(
+            "카카오 로그인 정보를 확인할 수 없습니다. 다시 로그인해주세요.",
+          );
         }
-
         saveTokensAndSetupRefresh(accessToken, refreshToken, rememberMe);
         clearSignupDraft();
         clearPendingOAuthSignup();
-        clearStoredKakaoOAuth();
+        operation.applied = true;
         router.replace(consumeLoginReturnTo());
-      } catch (error: any) {
-        clearStoredKakaoOAuth();
+      })
+      .catch((error: unknown) => {
+        if (!active || operation.applied || operationRef.current !== operation)
+          return;
         setStatus("error");
-        setMessage(error.message || "카카오 로그인에 실패했습니다.");
-      }
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : "카카오 로그인에 실패했습니다. 다시 로그인해주세요.",
+        );
+      });
+    return () => {
+      active = false;
     };
-
-    completeKakaoLogin();
   }, [router, saveTokensAndSetupRefresh, searchParams]);
 
   return (

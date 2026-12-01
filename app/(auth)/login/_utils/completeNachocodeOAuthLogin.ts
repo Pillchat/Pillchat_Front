@@ -7,11 +7,17 @@ import {
   getOAuthSignupToken,
   savePendingOAuthSignup,
 } from "./oauthSignup";
-import { getNachocodeNativeOAuthToken } from "./nachocodeNativeOAuth";
+import {
+  getNachocodeNativeOAuthToken,
+  throwIfNativeOAuthAborted,
+} from "./nachocodeNativeOAuth";
+import { requestOAuthJson } from "@/lib/client/oauthRequest";
+import { clearSignupDraft } from "@/lib/client/signupDraft";
 
 type CompleteNachocodeOAuthLoginParams = {
   provider: OAuthProvider;
   rememberMe: boolean;
+  signal?: AbortSignal;
   saveTokensAndSetupRefresh: (
     accessToken: string,
     refreshToken: string,
@@ -36,25 +42,18 @@ export const completeNachocodeOAuthLogin = async ({
   provider,
   rememberMe,
   saveTokensAndSetupRefresh,
+  signal,
 }: CompleteNachocodeOAuthLoginParams): Promise<NativeOAuthResult> => {
   const providerLabel = providerLabels[provider];
-  const token = await getNachocodeNativeOAuthToken(provider);
-
-  const response = await fetch(`/api/auth/oauth/${provider}/native`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ token }),
-  });
-
-  const result = await response.json().catch(() => null);
-
-  if (!response.ok || !result?.success) {
-    throw new Error(
-      result?.message || `${providerLabel} 로그인에 실패했습니다.`,
-    );
-  }
+  throwIfNativeOAuthAborted(signal);
+  const token = await getNachocodeNativeOAuthToken(provider, { signal });
+  throwIfNativeOAuthAborted(signal);
+  const result = await requestOAuthJson(
+    `/api/auth/oauth/${provider}/native`,
+    { token },
+    { signal },
+  );
+  throwIfNativeOAuthAborted(signal);
 
   if (getOAuthRequiresOnboarding(result.data)) {
     const oauthSignupToken = getOAuthSignupToken(result.data);
@@ -70,6 +69,7 @@ export const completeNachocodeOAuthLogin = async ({
       email: getOAuthEmail(result.data),
       name: getOAuthName(result.data),
     });
+    if (provider === "kakao") clearSignupDraft();
 
     return "onboarding";
   }
@@ -77,11 +77,17 @@ export const completeNachocodeOAuthLogin = async ({
   const accessToken = getAccessToken(result.data);
   const refreshToken = getRefreshToken(result.data);
 
-  if (!accessToken || !refreshToken) {
+  if (
+    typeof accessToken !== "string" ||
+    !accessToken.trim() ||
+    typeof refreshToken !== "string" ||
+    !refreshToken.trim()
+  ) {
     throw new Error(`${providerLabel} 로그인 응답에 토큰 데이터가 없습니다.`);
   }
 
   saveTokensAndSetupRefresh(accessToken, refreshToken, rememberMe);
+  clearSignupDraft();
   clearPendingOAuthSignup();
 
   return "authenticated";

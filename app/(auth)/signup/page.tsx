@@ -144,12 +144,12 @@ const SignupPage: FC = () => {
   };
 
   const startGoogleSignup = () => {
-    if (!persistSignupDraft()) return;
+    if (!persistSignupDraft()) clearSignupDraft();
     startGoogleLogin();
   };
 
   const startKakaoSignup = () => {
-    if (!persistSignupDraft()) return;
+    clearSignupDraft();
     startKakaoLogin();
   };
 
@@ -215,17 +215,14 @@ const SignupPage: FC = () => {
           onGradeChange={setGrade}
           onUniversityChange={setUniversity}
           onSignupSourceChange={setSignupSource}
-          onExit={leaveSignup}
-          onComplete={() => setStep(Step.AuthMethod)}
+          onExit={() => setStep(Step.AuthMethod)}
+          onComplete={() => setStep(Step.Email)}
         />
       )}
 
       {step === Step.AuthMethod && (
         <>
-          <StepHeader
-            content="회원가입"
-            onIconClick={() => setStep(Step.DepartMent)}
-          />
+          <StepHeader content="회원가입" onIconClick={leaveSignup} />
 
           <div className="mt-[3rem] flex w-[90%] flex-col gap-[20px]">
             <div className="flex flex-col gap-2">
@@ -277,7 +274,7 @@ const SignupPage: FC = () => {
                 disabled={isGoogleLoginLoading || isKakaoLoginLoading}
                 onClick={() => {
                   clearSignupDraft();
-                  nextStep();
+                  setStep(isManualInfoValid ? Step.Email : Step.DepartMent);
                 }}
               />
             </div>
@@ -288,7 +285,10 @@ const SignupPage: FC = () => {
       {/* 이메일 인증 (Email) */}
       {step === Step.Email && (
         <>
-          <StepHeader content="회원가입" onIconClick={prevStep} />
+          <StepHeader
+            content="회원가입"
+            onIconClick={() => setStep(Step.DepartMent)}
+          />
 
           <div className="mt-[2rem] flex w-[90%] flex-col gap-[20px]">
             <p className="text-xl font-semibold">이메일을 입력해주세요.</p>

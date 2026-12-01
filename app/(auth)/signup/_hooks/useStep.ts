@@ -14,7 +14,7 @@ export enum Step {
 }
 
 export const useStep = () => {
-  const [step, setStep] = useState<Step>(Step.DepartMent);
+  const [step, setStep] = useState<Step>(Step.AuthMethod);
 
   const nextStep = useCallback(() => {
     setStep((currentStep) =>

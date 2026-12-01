@@ -1,4 +1,10 @@
 import {
+  postOAuthBackend,
+  OAuthBackendUnavailableError,
+  oauthBackendUnavailable,
+  oauthFailureMessage,
+} from "@/lib/server/oauthRequest";
+import {
   toAccountPolicyConsent,
   validSignupConsents,
 } from "@/lib/legal/consents";
@@ -29,9 +35,8 @@ const getErrorCode = (data: any) => {
 const getErrorMessage = (data: any) => {
   const errorCode = getErrorCode(data);
 
-  if (errorCode === "ALREADY_EXIST_EMAIL") {
-    return "이미 사용 중인 이메일입니다. 기존에 가입한 계정과 로그인 방식을 확인해주세요.";
-  }
+  const knownMessage = oauthFailureMessage(errorCode);
+  if (knownMessage) return knownMessage;
 
   return (
     data?.message ??
@@ -44,7 +49,7 @@ const getErrorMessage = (data: any) => {
 
 export const POST = async (request: NextRequest) => {
   try {
-    const body = await request.json();
+    const body = (await request.json().catch(() => null)) ?? {};
     if (!validSignupConsents(body.consents))
       return NextResponse.json(
         { success: false, message: "필수 동의 내용을 확인해주세요." },
@@ -89,18 +94,13 @@ export const POST = async (request: NextRequest) => {
       );
     }
 
-    const response = await fetch(`${apiHost}${completeSignupPath}`, {
-      method: "POST",
-      body: JSON.stringify({
+    const { response, data } = await postOAuthBackend(
+      `${apiHost}${completeSignupPath}`,
+      {
         ...body,
         policyConsent: toAccountPolicyConsent(body.consents),
-      }),
-      headers: {
-        "Content-Type": "application/json",
       },
-    });
-
-    const data = await response.json().catch(() => null);
+    );
 
     if (!response.ok || data?.success === false) {
       return NextResponse.json(
@@ -144,6 +144,9 @@ export const POST = async (request: NextRequest) => {
       },
     });
   } catch (error) {
+    if (error instanceof OAuthBackendUnavailableError) {
+      return NextResponse.json(oauthBackendUnavailable, { status: 503 });
+    }
     return NextResponse.json(
       {
         success: false,

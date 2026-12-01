@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
-import { loader, storage } from "./helpers/load-ts.mjs";
+import { jwt, loader, storage } from "./helpers/load-ts.mjs";
 
 const target = "/learning/weakness?range=wrong&sources=AI%2CCBT&sort=accuracy";
 const loginHref = `/login?returnTo=${encodeURIComponent(target)}`;
@@ -203,10 +203,8 @@ test("fresh plain or invalid login entries clear an old target; authenticated re
         overrides: {
           ...loginUi,
           "@/lib/client/fetch": {
-            getToken: () => null,
-            getRefreshToken: () => null,
+            getValidAccessToken: async () => null,
           },
-          "@/lib/functions": { isTokenExpired: () => true },
         },
       },
     );
@@ -223,8 +221,9 @@ test("fresh plain or invalid login entries clear an old target; authenticated re
     {
       overrides: {
         ...loginUi,
-        "@/lib/client/fetch": { getToken: () => "valid-test-token" },
-        "@/lib/functions": { isTokenExpired: () => false },
+        "@/lib/client/fetch": {
+          getValidAccessToken: async () => "valid-test-token",
+        },
       },
     },
   );
@@ -232,6 +231,109 @@ test("fresh plain or invalid login entries clear an old target; authenticated re
   view.effects[0]();
   await flush();
   assert.deepEqual(env.routes, [target]);
+});
+
+test("existing login restores the missing middleware cookie before leaving the login page", async () => {
+  const env = browser();
+  const access = jwt("returning-user");
+  env.window.localStorage = storage();
+  env.window.localStorage.setItem("access_token", access);
+  env.window.localStorage.setItem("refresh_token", "returning-refresh");
+  env.window.localStorage.setItem("auth_storage_mode", "local");
+  const document = { cookie: "" };
+  const view = env.component(
+    "app/(auth)/login/LoginPageClient.tsx",
+    "LoginPageClient",
+    {
+      globals: {
+        document,
+        fetch: () => {
+          assert.fail("valid stored login does not need a server refresh");
+        },
+      },
+      overrides: loginUi,
+    },
+  );
+  view.render();
+  view.effects[0]();
+  await flush();
+  assert.deepEqual(env.routes, [target]);
+  assert.ok(document.cookie.startsWith(`access_token=${access};`));
+
+  const middleware = loader(
+    {},
+    {
+      "next/server": {
+        NextResponse: {
+          next: () => new Response(null),
+          redirect: (url) => Response.redirect(url),
+        },
+      },
+    },
+  )("middleware.ts").middleware;
+  const result = middleware({
+    nextUrl: new URL(`https://pillchat.example${target}`),
+    url: `https://pillchat.example${target}`,
+    cookies: {
+      get: (name) =>
+        name === "access_token" &&
+        document.cookie.startsWith(`access_token=${access};`)
+          ? { value: access }
+          : undefined,
+    },
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("location"), null);
+});
+
+test("expired previous login cannot keep login buttons locked after refresh times out", async () => {
+  const env = browser();
+  env.window.localStorage = storage();
+  env.window.localStorage.setItem("access_token", jwt("returning-user", -3600));
+  env.window.localStorage.setItem("refresh_token", "returning-refresh");
+  env.window.localStorage.setItem("auth_storage_mode", "local");
+  let expire, signal;
+  const view = env.component(
+    "app/(auth)/login/LoginPageClient.tsx",
+    "LoginPageClient",
+    {
+      globals: {
+        document: { cookie: "" },
+        fetch: (_url, options) => {
+          signal = options.signal;
+          return new Promise(() => {});
+        },
+        setTimeout: (callback, ms) => {
+          assert.equal(ms, 10_000);
+          expire = callback;
+          return 1;
+        },
+        clearTimeout() {},
+      },
+      overrides: loginUi,
+    },
+  );
+  view.render();
+  view.effects[0]();
+  await flush();
+  const socialButtons = () =>
+    nodes(view.render()).filter(
+      (node) =>
+        node.type === loginUi["@/components/ui/button"].Button &&
+        node.props.type === "button",
+    );
+  assert.equal(socialButtons().length, 2);
+  assert.ok(socialButtons().every((button) => button.props.disabled));
+  expire();
+  await flush();
+  assert.equal(signal.aborted, true);
+  assert.ok(socialButtons().every((button) => !button.props.disabled));
+  assert.deepEqual(env.routes, []);
+  assert.equal(
+    env.window.localStorage.getItem("refresh_token"),
+    "returning-refresh",
+  );
+  assert.equal(env.flow.loginReturnHref(), loginHref);
 });
 
 test("server rendering and blocked browser storage have safe fallback behavior", () => {
@@ -315,6 +417,7 @@ for (const [provider, title] of [
             },
             "./nachocodeNativeOAuth": {
               getNachocodeNativeOAuthToken: async () => "native-test-token",
+              throwIfNativeOAuthAborted: () => {},
             },
           },
         },
@@ -391,6 +494,115 @@ const onboardingUi = {
   "../../signup/_components/SignupInfoFlow": { SignupInfoFlow: () => null },
   "../../signup/_hooks": { TERMS_TEXT: "terms", PRIVACY_TEXT: "privacy" },
 };
+
+test("new Kakao signup needs only explicit consent, sends no invented profile, and retains its return target on failure", async () => {
+  const env = browser();
+  env.window.location.search = "";
+  env.load("app/(auth)/login/_utils/oauthSignup.ts").savePendingOAuthSignup({
+    provider: "kakao",
+    oauthSignupToken: "temporary",
+    rememberMe: true,
+    email: "verified@example.test",
+  });
+  const calls = [];
+  let succeeds = false;
+  const view = env.component(
+    "app/(auth)/onboarding/oauth/page.tsx",
+    "default",
+    {
+      globals: {
+        fetch: async (url, options) => {
+          calls.push({ url, body: JSON.parse(options.body) });
+          return succeeds
+            ? response(tokens)
+            : {
+                ok: false,
+                json: async () => ({
+                  success: false,
+                  message: "다시 시도해주세요.",
+                }),
+              };
+        },
+      },
+      overrides: onboardingUi,
+    },
+  );
+  view.render();
+  view.effects[0]();
+  let tree = nodes(view.render());
+  assert.equal(
+    tree.some((node) => node.props?.completeLabel),
+    false,
+  );
+  const submit = () =>
+    nodes(view.render()).find(
+      (node) => node.props?.content === "동의하고 가입하기",
+    );
+  assert.equal(submit().props.disabled, true);
+  submit().props.onClick();
+  await flush();
+  assert.equal(calls.length, 0);
+  const consent = tree.find(
+    (node) => node.props?.onChange && node.props?.value?.version,
+  );
+  assert.equal(consent.props.value.terms, false);
+  consent.props.onChange({
+    ...consent.props.value,
+    age14: true,
+    terms: true,
+    privacy: true,
+  });
+  assert.equal(submit().props.disabled, false);
+  submit().props.onClick();
+  await flush();
+  assert.deepEqual(env.routes, []);
+  assert.equal(env.flow.loginReturnHref(), loginHref);
+  assert.equal(calls[0].body.simpleSignup, true);
+  for (const field of [
+    "realName",
+    "nickname",
+    "university",
+    "grade",
+    "signupSource",
+  ])
+    assert.equal(field in calls[0].body, false, field);
+  assert.equal(calls[0].body.consents.marketingEmail, false);
+  assert.equal(calls[0].url, "/api/auth/oauth/complete-signup");
+  succeeds = true;
+  submit().props.onClick();
+  await flush();
+  assert.deepEqual(env.routes, [target]);
+  assert.deepEqual(env.savedTokens, [["test-access", "test-refresh", true]]);
+  assert.equal(
+    env.load("app/(auth)/login/_utils/oauthSignup.ts").getPendingOAuthSignup(),
+    null,
+  );
+});
+
+test("leaving Kakao consent returns to login without showing a personal information form", async () => {
+  const env = browser();
+  env.window.location.search = "";
+  env.load("app/(auth)/login/_utils/oauthSignup.ts").savePendingOAuthSignup({
+    provider: "kakao",
+    oauthSignupToken: "temporary",
+    rememberMe: false,
+  });
+  const view = env.component(
+    "app/(auth)/onboarding/oauth/page.tsx",
+    "default",
+    { overrides: onboardingUi },
+  );
+  view.render();
+  view.effects[0]();
+  nodes(view.render())
+    .find((node) => node.props?.content === "회원가입 동의")
+    .props.onIconClick();
+  assert.deepEqual(env.routes, [loginHref]);
+  assert.equal(
+    env.load("app/(auth)/login/_utils/oauthSignup.ts").getPendingOAuthSignup(),
+    null,
+  );
+});
 
 test("onboarding success consumes the target while cancellation or an expired session returns to the same login", async () => {
   for (const outcome of ["success", "cancelled", "expired"]) {

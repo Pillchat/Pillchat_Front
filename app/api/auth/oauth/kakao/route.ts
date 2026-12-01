@@ -1,3 +1,9 @@
+import {
+  postOAuthBackend,
+  OAuthBackendUnavailableError,
+  oauthBackendUnavailable,
+  oauthFailureMessage,
+} from "@/lib/server/oauthRequest";
 import { NextRequest, NextResponse } from "next/server";
 
 const pickToken = (data: any, keys: string[]) => {
@@ -25,9 +31,8 @@ const getErrorCode = (data: any) => {
 const getErrorMessage = (data: any) => {
   const errorCode = getErrorCode(data);
 
-  if (errorCode === "ALREADY_EXIST_EMAIL") {
-    return "이미 사용 중인 이메일입니다. 기존에 가입한 계정과 로그인 방식을 확인해주세요.";
-  }
+  const knownMessage = oauthFailureMessage(errorCode, "카카오");
+  if (knownMessage) return knownMessage;
 
   return (
     data?.message ??
@@ -60,7 +65,8 @@ const pickBoolean = (data: any, keys: string[]) => {
 
 export const POST = async (request: NextRequest) => {
   try {
-    const { code, redirectUri } = await request.json();
+    const { code, redirectUri } =
+      (await request.json().catch(() => null)) ?? {};
 
     if (!code || typeof code !== "string") {
       return NextResponse.json(
@@ -96,15 +102,10 @@ export const POST = async (request: NextRequest) => {
       );
     }
 
-    const response = await fetch(`${apiHost}${kakaoOAuthPath}`, {
-      method: "POST",
-      body: JSON.stringify({ code, redirectUri }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-
-    const data = await response.json().catch(() => null);
+    const { response, data } = await postOAuthBackend(
+      `${apiHost}${kakaoOAuthPath}`,
+      { code, redirectUri },
+    );
 
     if (!response.ok || data?.success === false) {
       return NextResponse.json(
@@ -194,6 +195,9 @@ export const POST = async (request: NextRequest) => {
       },
     });
   } catch (error) {
+    if (error instanceof OAuthBackendUnavailableError) {
+      return NextResponse.json(oauthBackendUnavailable, { status: 503 });
+    }
     return NextResponse.json(
       {
         success: false,
