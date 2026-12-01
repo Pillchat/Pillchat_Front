@@ -11,8 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useGoogleOAuth, useKakaoOAuth, useSubmit } from "./_hooks";
 import { IconInputField } from "@/components/molecules";
 import { emailRules, passwordRules } from "@/validations";
-import { getRefreshToken, getToken, refreshTokens } from "@/lib/client/fetch";
-import { isTokenExpired } from "@/lib/functions";
+import { getValidAccessToken } from "@/lib/client/fetch";
 import { FcGoogle } from "react-icons/fc";
 import { RiKakaoTalkFill } from "react-icons/ri";
 import type { LoginFormData } from "./types";
@@ -60,27 +59,25 @@ export const LoginPageClient: FC = () => {
 
   useEffect(() => {
     rememberLoginReturnTo();
+    let active = true;
     const restoreLogin = async () => {
       try {
-        const token = getToken();
-        if (token && !isTokenExpired(token)) {
+        const token = await getValidAccessToken();
+        if (active && token) {
           router.replace(consumeLoginReturnTo());
-          return;
         }
-
-        if (getRefreshToken()) {
-          const refreshed = await refreshTokens();
-          if (refreshed) {
-            router.replace(consumeLoginReturnTo());
-            return;
-          }
-        }
+      } catch {
+        // Keep stored credentials on a temporary refresh failure, but let
+        // the user start a new login when automatic recovery cannot finish.
       } finally {
-        setIsCheckingAuth(false);
+        if (active) setIsCheckingAuth(false);
       }
     };
 
-    restoreLogin();
+    void restoreLogin();
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   return (

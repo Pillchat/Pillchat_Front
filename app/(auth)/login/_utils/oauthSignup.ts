@@ -94,7 +94,8 @@ export const getPendingOAuthSignup = (): PendingOAuthSignup | null => {
     const parsed = JSON.parse(raw);
     if (
       (parsed?.provider === "google" || parsed?.provider === "kakao") &&
-      typeof parsed?.oauthSignupToken === "string"
+      typeof parsed?.oauthSignupToken === "string" &&
+      parsed.oauthSignupToken.trim().length > 0
     ) {
       return {
         provider: parsed.provider,

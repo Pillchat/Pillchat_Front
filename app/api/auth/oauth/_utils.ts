@@ -1,3 +1,9 @@
+import {
+  postOAuthBackend,
+  OAuthBackendUnavailableError,
+  oauthBackendUnavailable,
+  oauthFailureMessage,
+} from "@/lib/server/oauthRequest";
 import { NextRequest, NextResponse } from "next/server";
 
 type OAuthProvider = "google" | "kakao";
@@ -45,9 +51,8 @@ const getBackendMessage = (data: any) => {
 const getErrorMessage = (data: any, providerLabel: string) => {
   const errorCode = getErrorCode(data);
 
-  if (errorCode === "ALREADY_EXIST_EMAIL") {
-    return "이미 사용 중인 이메일입니다. 기존에 가입한 계정과 로그인 방식을 확인해주세요.";
-  }
+  const knownMessage = oauthFailureMessage(errorCode, providerLabel);
+  if (knownMessage) return knownMessage;
 
   const backendMessage = getBackendMessage(data);
   if (backendMessage) return backendMessage;
@@ -173,7 +178,7 @@ export const handleNativeOAuthProxy = async ({
   backendPath,
 }: NativeOAuthProxyParams) => {
   try {
-    const { token } = await request.json();
+    const { token } = (await request.json().catch(() => null)) ?? {};
 
     if (!token || typeof token !== "string") {
       return NextResponse.json(
@@ -197,15 +202,10 @@ export const handleNativeOAuthProxy = async ({
       );
     }
 
-    const response = await fetch(`${apiHost}${backendPath}`, {
-      method: "POST",
-      body: JSON.stringify({ token }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-
-    const data = await response.json().catch(() => null);
+    const { response, data } = await postOAuthBackend(
+      `${apiHost}${backendPath}`,
+      { token },
+    );
 
     if (!response.ok || data?.success === false) {
       return NextResponse.json(
@@ -219,7 +219,10 @@ export const handleNativeOAuthProxy = async ({
     }
 
     return normalizeOAuthSuccessResponse(data, provider, providerLabel);
-  } catch {
+  } catch (error) {
+    if (error instanceof OAuthBackendUnavailableError) {
+      return NextResponse.json(oauthBackendUnavailable, { status: 503 });
+    }
     return NextResponse.json(
       {
         success: false,

@@ -48,6 +48,7 @@ export function loader(globals = {}, overrides = {}) {
         atob,
         crypto: globalThis.crypto,
         Event,
+        AbortController,
         setTimeout,
         clearTimeout,
         require(name) {
