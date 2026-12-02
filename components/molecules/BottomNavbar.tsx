@@ -41,7 +41,7 @@ export const BottomNavbar: FC<BottomNavbarProps> = ({ className }) => {
       aria-label="주요 메뉴"
       data-bottom-navigation
       className={cn(
-        "bottom-nav-brand-palette fixed bottom-0 left-1/2 z-50 flex h-[var(--bottom-nav-height)] w-full max-w-app -translate-x-1/2 items-center justify-around bg-background px-3 pb-[env(safe-area-inset-bottom,0px)] sm:px-6 md:px-10",
+        "bottom-nav-brand-palette fixed inset-x-0 bottom-[var(--app-viewport-bottom,0px)] z-50 mx-auto flex h-[var(--bottom-nav-height)] w-full max-w-app items-center justify-around bg-background px-3 pb-[env(safe-area-inset-bottom,0px)] sm:px-6 md:px-10",
         className,
       )}
     >

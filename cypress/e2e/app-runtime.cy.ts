@@ -1,10 +1,11 @@
-import { openPractice } from "../support/learning-layout";
+import { openPractice, prepareStorage } from "../support/learning-layout";
 import { mockScreenApis } from "../support/screen-audit";
 
 // Bridge and visual-viewport simulation, not a physical keyboard/device test.
 describe("기존 화면의 앱 이벤트 대응", () => {
   let events: Map<string, (params?: { isConnected?: boolean }) => void>;
   let back: Map<string, (id: string) => void>;
+  let setPullToRefresh: sinon.SinonStub;
   let viewport: EventTarget & {
     height: number;
     offsetTop: number;
@@ -17,6 +18,7 @@ describe("기존 화면의 앱 이벤트 대응", () => {
     cy.viewport(390, 844);
     events = new Map();
     back = new Map();
+    setPullToRefresh = cy.stub();
     cy.on("window:before:load", (win) => {
       viewport = Object.assign(new win.EventTarget(), {
         height: 844,
@@ -30,6 +32,8 @@ describe("기존 화면의 앱 이벤트 대응", () => {
       win.Nachocode = {
         initAsync: async () => {},
         env: { isApp: () => true },
+        device: { isIOS: () => true },
+        setting: { setPullToRefresh },
         permission: {
           checkPermission: (_options, callback) => callback(false),
         },
@@ -56,6 +60,33 @@ describe("기존 화면의 앱 이벤트 대응", () => {
         },
       } as NonNullable<Window["Nachocode"]>;
     });
+  });
+
+  it("홈을 스크롤하거나 보이는 영역이 바뀌어도 하단바를 화면 끝에 고정", () => {
+    cy.visit("/", { onBeforeLoad: prepareStorage });
+    cy.get("[data-bottom-navigation]")
+      .should("be.visible")
+      .and("have.css", "bottom", "0px");
+    cy.wrap(setPullToRefresh).should("have.been.calledOnceWith", false);
+    cy.window().then((win) => {
+      viewport.height = 710;
+      viewport.offsetTop = 20;
+      viewport.dispatchEvent(new win.Event("resize"));
+    });
+    const staysPinned = () =>
+      cy.get("[data-bottom-navigation]").should(($nav) => {
+        expect($nav[0].getBoundingClientRect().bottom).to.be.closeTo(730, 1);
+      });
+    staysPinned();
+    cy.contains("button", "3문제 풀기").click();
+    cy.contains("button", "문제 풀기 시작").click();
+    cy.contains("button", "정답 확인").should("be.disabled");
+    cy.scrollTo("bottom");
+    cy.window().its("scrollY").should("be.greaterThan", 0);
+    staysPinned();
+    cy.contains("[data-bottom-navigation] a", "문제 풀기").click();
+    cy.location("pathname").should("eq", "/questionbank");
+    staysPinned();
   });
 
   it("안드로이드 뒤로 가기는 계산기를 닫고 다음에는 시험 나가기 확인을 표시", () => {

@@ -15,7 +15,11 @@
 html,
 body {
   height: 100%;
-  overscroll-behavior-y: auto;
+}
+
+html:has([data-bottom-navigation]),
+body:has([data-bottom-navigation]) {
+  overscroll-behavior-y: none;
 }
 
 body {

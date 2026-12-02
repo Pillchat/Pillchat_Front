@@ -66,7 +66,7 @@ describe("홈 미리보기 문제", () => {
     entry().should("have.attr", "aria-expanded", "false");
     press("3문제 풀기");
     preview().contains("h3", "학습 범위 선택").should("be.focused");
-    preview().contains("dd", "약물치료학").should("be.visible");
+    preview().find("select").should("have.value", "약물치료학");
     preview().contains("label", "내분비").find("input").uncheck();
     preview().contains("label", "위장관").find("input").uncheck();
     preview().contains("button", "문제 풀기 시작").should("be.disabled");
@@ -75,6 +75,61 @@ describe("홈 미리보기 문제", () => {
     preview().contains("약물치료학 · 위장관").should("be.visible");
     cy.reload();
     preview().contains("약물치료학 · 위장관").should("be.visible");
+  });
+
+  it("다른 과목을 선택하고 변경해도 풀이 기록과 하루 3문제 한도가 유지된다", () => {
+    cy.intercept("GET", "**/api/learning/handcrafted/daily-preview", [
+      ...Array.from({ length: 3 }, (_, index) => ({
+        id: `bank:${index + 100}`,
+        subject: "예방약학",
+        chapter: "역학과 선별검사",
+        stem: `예방약학 미리보기 ${index + 1}`,
+        choices: [
+          { id: "A", text: "첫 번째 보기" },
+          { id: "B", text: "두 번째 보기" },
+        ],
+        correctChoiceId: "A",
+        explanation: "미리보기 해설",
+      })),
+    ]).as("previewCatalog");
+    cy.viewport(390, 844);
+    cy.reload();
+    press("3문제 풀기");
+    cy.wait("@previewCatalog");
+    preview().find("select").select("예방약학");
+    press("문제 풀기 시작");
+    preview().contains("예방약학 · 역학과 선별검사").should("be.visible");
+    preview().find('input[value="A"]').check();
+    press("정답 확인");
+    cy.reload();
+    preview().contains("예방약학 · 역학과 선별검사").should("be.visible");
+    preview().contains("2 / 3").should("be.visible");
+    press("과목 변경");
+    cy.wait("@previewCatalog");
+    preview().find("select").select("약물치료학");
+    press("선택 접기");
+    preview().contains("예방약학 · 역학과 선별검사").should("be.visible");
+    press("과목 변경");
+    preview().find("select").select("약물치료학");
+    preview().contains("label", "위장관").find("input").uncheck();
+    press("문제 풀기 시작");
+    preview().contains("약물치료학 · 내분비").should("be.visible");
+    preview().contains("2 / 3").should("be.visible");
+    for (const next of ["다음 문제", "결과 보기"]) {
+      preview().find('input[value="A"]').check();
+      press("정답 확인");
+      press(next);
+    }
+    preview().contains("오늘의 문제 완료").should("be.visible");
+    preview().contains("button", "과목 변경").should("not.exist");
+    cy.window().then((win) => {
+      const saved = JSON.parse(
+        win.localStorage.getItem("pillchat:home-preview:v1:layout-user")!,
+      );
+      expect(saved.submitted).to.have.length(3);
+      expect(saved.submitted[0]).to.match(/^bank:/);
+      expect(saved.subject).to.equal("약물치료학");
+    });
   });
 
   it("단원 선택 후 새로고침해도 저장된 순서와 채점 결과를 유지한다", () => {
