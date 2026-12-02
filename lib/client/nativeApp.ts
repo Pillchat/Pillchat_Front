@@ -45,6 +45,12 @@ export async function initializeNativeApp() {
 export function connectNativeEvents(sdk: NativeSdk) {
   if (connected.has(sdk)) return;
   connected.add(sdk);
+  try {
+    // The native refresh gesture can shift the entire iOS WebView, including fixed tabs.
+    if (sdk.device?.isIOS()) sdk.setting?.setPullToRefresh?.(false);
+  } catch {
+    // Older app builds may not expose native refresh settings.
+  }
   sdk.event?.on("foreground", () =>
     window.dispatchEvent(new Event(APP_RESUME)),
   );

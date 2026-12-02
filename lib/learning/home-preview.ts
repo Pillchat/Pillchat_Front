@@ -1,31 +1,75 @@
 import previewQuestions from "./home-preview-questions.json";
 
-export type PreviewChapter = keyof typeof previewQuestions;
+export const DEFAULT_PREVIEW_SUBJECT = "약물치료학";
 
-export const previewChapters = Object.keys(
+export type PreviewQuestion = {
+  id: string;
+  subject: string;
+  chapter: string;
+  context?: string | null;
+  stem: string;
+  choices: { id: string; text: string }[];
+  correctChoiceId: string;
+  explanation: string;
+};
+
+export const previewChapters = Object.keys(previewQuestions);
+export const bundledPreviewQuestions: PreviewQuestion[] = Object.entries(
   previewQuestions,
-) as PreviewChapter[];
-
+).flatMap(([chapter, questions]) =>
+  questions.map((question) => ({
+    ...question,
+    subject: DEFAULT_PREVIEW_SUBJECT,
+    chapter,
+  })),
+);
 const previewQuestionsById = new Map(
-  previewChapters.flatMap((chapter) =>
-    previewQuestions[chapter].map(
-      (question) => [question.id, { ...question, chapter }] as const,
-    ),
-  ),
+  bundledPreviewQuestions.map((question) => [question.id, question]),
 );
 
-export const getPreviewQuestion = (id: string) => previewQuestionsById.get(id);
+export const getPreviewQuestion = (id: string, attempt?: PreviewAttempt) =>
+  previewQuestionsById.get(id) ??
+  attempt?.questions?.find((item) => item.id === id);
+
+const isBankQuestionId = (id: unknown) =>
+  typeof id === "string" && /^bank:[1-9][0-9]*$/.test(id);
+
+export function isBankPreviewQuestion(
+  value: unknown,
+): value is PreviewQuestion {
+  if (!value || typeof value !== "object") return false;
+  const question = value as PreviewQuestion;
+  return (
+    isBankQuestionId(question.id) &&
+    [question.subject, question.chapter, question.stem].every(
+      (text) => typeof text === "string" && text.trim(),
+    ) &&
+    (question.context == null || typeof question.context === "string") &&
+    typeof question.explanation === "string" &&
+    Array.isArray(question.choices) &&
+    question.choices.length >= 2 &&
+    question.choices.every(
+      (choice) =>
+        choice &&
+        typeof choice.id === "string" &&
+        typeof choice.text === "string",
+    ) &&
+    question.choices.some((choice) => choice.id === question.correctChoiceId)
+  );
+}
 
 export type PreviewAttempt = {
   questionIds: string[];
   answers: string[];
   position: number;
   scopeConfirmed?: true;
+  questions?: PreviewQuestion[];
 };
 
 export type PreviewProgress = {
   studyDate: string;
-  chapters: PreviewChapter[];
+  subject?: string;
+  chapters: string[];
   submitted: string[];
   attempt: PreviewAttempt | null;
 };
@@ -40,12 +84,19 @@ export function getPreviewQuestionIds(
   submitted: string[],
   random: () => number = Math.random,
   chapters = previewChapters,
+  pool = bundledPreviewQuestions,
 ) {
-  const ids = chapters
-    .flatMap((chapter) =>
-      previewQuestions[chapter].map((question) => question.id),
-    )
-    .filter((id) => !submitted.includes(id));
+  const ids = Array.from(
+    new Set(
+      pool
+        .filter(
+          (question) =>
+            chapters.includes(question.chapter) &&
+            !submitted.includes(question.id),
+        )
+        .map((question) => question.id),
+    ),
+  );
   // Shuffle only when an attempt starts; the saved IDs retain its order on reload.
   for (let index = ids.length - 1; index > 0; index--) {
     const other = Math.floor(random() * (index + 1));
@@ -55,6 +106,47 @@ export function getPreviewQuestionIds(
     0,
     Math.max(0, DAILY_PREVIEW_LIMIT - new Set(submitted).size),
   );
+}
+
+export function startPreviewAttempt(
+  progress: PreviewProgress,
+  subject: string,
+  chapters: string[],
+  questions: PreviewQuestion[],
+): PreviewProgress {
+  const pool = questions.filter((question) => question.subject === subject);
+  const nextIds = getPreviewQuestionIds(
+    progress.submitted,
+    Math.random,
+    chapters,
+    pool,
+  );
+  if (!nextIds.length) return progress;
+
+  const answers = progress.attempt?.answers ?? [];
+  const answeredIds =
+    progress.attempt?.questionIds.slice(0, answers.length) ?? [];
+  const snapshots = [
+    ...(progress.attempt?.questions ?? []).filter((question) =>
+      answeredIds.includes(question.id),
+    ),
+    ...pool.filter(
+      (question) =>
+        isBankQuestionId(question.id) && nextIds.includes(question.id),
+    ),
+  ];
+  return {
+    ...progress,
+    subject,
+    chapters,
+    attempt: {
+      questionIds: [...answeredIds, ...nextIds],
+      answers,
+      position: answers.length,
+      scopeConfirmed: true,
+      ...(snapshots.length ? { questions: snapshots } : {}),
+    },
+  };
 }
 
 export function submitPreviewAnswer(
@@ -70,7 +162,10 @@ export function submitPreviewAnswer(
   )
     return progress;
 
-  const question = getPreviewQuestion(attempt.questionIds[attempt.position]);
+  const question = getPreviewQuestion(
+    attempt.questionIds[attempt.position],
+    attempt,
+  );
   if (!question?.choices.some((choice) => choice.id === choiceId))
     return progress;
 
@@ -98,7 +193,15 @@ export function readPreviewProgress(
       !Array.isArray(progress.chapters) ||
       !progress.chapters.length ||
       new Set(progress.chapters).size !== progress.chapters.length ||
-      !progress.chapters.every((chapter) => previewChapters.includes(chapter))
+      !progress.chapters.every(
+        (chapter) => typeof chapter === "string" && chapter.trim(),
+      ) ||
+      (progress.subject !== undefined &&
+        (typeof progress.subject !== "string" || !progress.subject.trim())) ||
+      (progress.subject === undefined &&
+        !progress.chapters.every((chapter) =>
+          previewChapters.includes(chapter),
+        ))
     )
       return initial;
     if (
@@ -106,9 +209,15 @@ export function readPreviewProgress(
       !Array.isArray(progress.submitted) ||
       progress.submitted.length > DAILY_PREVIEW_LIMIT ||
       new Set(progress.submitted).size !== progress.submitted.length ||
-      !progress.submitted.every((id) => previewQuestionsById.has(id))
+      !progress.submitted.every(
+        (id) => previewQuestionsById.has(id) || isBankQuestionId(id),
+      )
     ) {
-      return { ...initial, chapters: progress.chapters };
+      return {
+        ...initial,
+        subject: progress.subject,
+        chapters: progress.chapters,
+      };
     }
 
     const { attempt } = progress;
@@ -119,11 +228,21 @@ export function readPreviewProgress(
       !attempt.questionIds.length ||
       attempt.questionIds.length > DAILY_PREVIEW_LIMIT ||
       new Set(attempt.questionIds).size !== attempt.questionIds.length ||
-      !attempt.questionIds.every((id) => {
-        const question = getPreviewQuestion(id);
-        return question && progress.chapters.includes(question.chapter);
-      }) ||
       !Array.isArray(attempt.answers) ||
+      (attempt.questions !== undefined &&
+        (!Array.isArray(attempt.questions) ||
+          attempt.questions.length > DAILY_PREVIEW_LIMIT ||
+          !attempt.questions.every(isBankPreviewQuestion))) ||
+      !attempt.questionIds.every((id, index) => {
+        const question = getPreviewQuestion(id, attempt);
+        return (
+          question &&
+          (index < attempt.answers.length ||
+            (question.subject ===
+              (progress.subject ?? DEFAULT_PREVIEW_SUBJECT) &&
+              progress.chapters.includes(question.chapter)))
+        );
+      }) ||
       attempt.questionIds
         .slice(attempt.answers.length)
         .some((id) => progress.submitted.includes(id)) ||
@@ -142,7 +261,7 @@ export function readPreviewProgress(
         const id = attempt.questionIds[index];
         return (
           progress.submitted.includes(id) &&
-          getPreviewQuestion(id)?.choices.some(
+          getPreviewQuestion(id, attempt)?.choices.some(
             (choice) => choice.id === choiceId,
           )
         );

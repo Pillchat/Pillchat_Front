@@ -41,6 +41,8 @@ declare global {
       env: {
         isApp: () => boolean;
       };
+      device?: { isIOS: () => boolean };
+      setting?: { setPullToRefresh?: (enabled: boolean) => void };
       iap?: {
         purchase: (
           productKey: string,
