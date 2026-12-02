@@ -1,7 +1,7 @@
 "use client";
 import type { LearningSession } from "@/hooks/useLearningSession";
 export function SessionFeedback({ session }: { session: LearningSession }) {
-  if (!session.error && !session.pending) return null;
+  if (!session.error && (session.busy || !session.pending)) return null;
   return (
     <div
       className="mx-auto my-3 max-w-3xl rounded-xl bg-red-50 p-4 text-sm text-red-700"

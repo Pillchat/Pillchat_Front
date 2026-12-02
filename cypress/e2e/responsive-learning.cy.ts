@@ -13,6 +13,53 @@ describe("기기별 학습 화면 레이아웃", () => {
     cy.intercept("https://developers.kakao.com/**", { body: "" });
   });
 
+  it("전문검수문제 답안을 저장하고 채점하는 동안 문제 위치를 유지한다", () => {
+    cy.viewport(390, 844);
+    cy.intercept(
+      {
+        middleware: true,
+        url: /\/api\/learning\/attempts\/layout-attempt\/(answers|questions\/[^/]+\/grade)$/,
+      },
+      (req) => {
+        req.on("before:response", (response) => {
+          response.setDelay(1500);
+        });
+      },
+    );
+    openPractice("HANDCRAFTED");
+    const clickWithoutMovingQuestion = (label: string) => {
+      cy.contains("button", label)
+        .scrollIntoView()
+        .should("be.visible")
+        .then(($button) => {
+          const button = $button[0] as HTMLButtonElement;
+          const main = button.closest("main")!;
+          const win = button.ownerDocument.defaultView!;
+          const scrollY = win.scrollY;
+          const top = main.getBoundingClientRect().top;
+          button.click();
+          cy.wrap(button).should("be.disabled");
+          cy.then(() => {
+            expect(win.scrollY).to.be.closeTo(scrollY, 1);
+            expect(main.getBoundingClientRect().top).to.be.closeTo(top, 1);
+            expect(button.ownerDocument.body.textContent).not.to.contain(
+              "같은 요청 다시 시도",
+            );
+          });
+        });
+    };
+    clickWithoutMovingQuestion("프로프라놀롤");
+    cy.wait("@saveAnswer");
+    cy.contains("button", "프로프라놀롤").should(
+      "have.attr",
+      "aria-pressed",
+      "true",
+    );
+    clickWithoutMovingQuestion("채점하기");
+    cy.wait("@gradeAnswer");
+    cy.contains("정답 해설").should("exist");
+  });
+
   for (const [width, height] of [
     [320, 568],
     [375, 667],
