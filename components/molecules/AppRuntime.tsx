@@ -105,6 +105,10 @@ export function AppRuntime() {
         root.style.setProperty("--app-viewport-height", `${height}px`);
         root.style.setProperty("--app-viewport-top", `${top}px`);
         root.style.setProperty(
+          "--app-viewport-bottom",
+          `${viewport ? Math.round(root.clientHeight - (height + top)) : 0}px`,
+        );
+        root.style.setProperty(
           "--app-keyboard-inset",
           `${keyboard ? inset : 0}px`,
         );
@@ -170,6 +174,7 @@ export function AppRuntime() {
       [
         "--app-viewport-height",
         "--app-viewport-top",
+        "--app-viewport-bottom",
         "--app-keyboard-inset",
       ].forEach((name) => root.style.removeProperty(name));
       delete root.dataset.keyboardOpen;
