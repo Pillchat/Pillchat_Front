@@ -57,7 +57,8 @@ const OAuthOnboardingPage = () => {
       const draft = session.signupDraft;
 
       setPendingSignup(session);
-      if (session.provider === "kakao") setStep("consents");
+      if (session.provider === "kakao" || session.provider === "apple")
+        setStep("consents");
       setRealName(draft?.realName ?? session.name ?? "");
       setNickname(draft?.nickname ?? "");
       setUniversity(draft?.university ?? "");
@@ -77,11 +78,12 @@ const OAuthOnboardingPage = () => {
     realName.trim() && isValidNickname(nickname) && grade && signupSource,
   );
   const isReturningFromSignup = Boolean(pendingSignup?.signupDraft);
-  const isKakaoSignup = pendingSignup?.provider === "kakao";
+  const simpleSignup =
+    pendingSignup?.provider === "kakao" || pendingSignup?.provider === "apple";
   const isSubmitValid = Boolean(
     !requiresNewLogin &&
       validSignupConsents(consents) &&
-      (isKakaoSignup || isInfoValid),
+      (simpleSignup || isInfoValid),
   );
 
   const stopSubmission = () => {
@@ -105,7 +107,7 @@ const OAuthOnboardingPage = () => {
     stopSubmission();
     setError(null);
 
-    if (step === "consents" && !isKakaoSignup) {
+    if (step === "consents" && !simpleSignup) {
       setStep("info");
       return;
     }
@@ -137,7 +139,7 @@ const OAuthOnboardingPage = () => {
           provider: pendingSignup.provider,
           email: pendingSignup.email,
           documentType: "student",
-          ...(isKakaoSignup
+          ...(simpleSignup
             ? { simpleSignup: true }
             : {
                 nickname: nickname.trim(),
@@ -246,10 +248,11 @@ const OAuthOnboardingPage = () => {
         <div className="w-full">
           <StepHeader content="회원가입 동의" onIconClick={goBack} />
           <div className="space-y-6 px-6 py-6">
-            {isKakaoSignup && (
+            {simpleSignup && (
               <div className="space-y-2">
                 <h1 className="text-xl font-semibold">
-                  카카오로 간편하게 시작하세요
+                  {pendingSignup?.provider === "apple" ? "Apple" : "카카오"}로
+                  간편하게 시작하세요
                 </h1>
                 <p className="text-sm leading-6 text-muted-foreground">
                   처음 한 번만 필수 동의를 확인하면 바로 이용할 수 있어요.

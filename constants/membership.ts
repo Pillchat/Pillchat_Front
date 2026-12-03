@@ -1,2 +1,2 @@
-// Checkout is disabled on both develop and main for this release.
-export const MEMBERSHIP_CHECKOUT_ENABLED = false;
+export const MEMBERSHIP_CHECKOUT_ENABLED =
+  process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED === "true";

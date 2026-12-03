@@ -190,6 +190,7 @@ const loginUi = {
     useGoogleOAuth: () => ({}),
     useKakaoOAuth: () => ({}),
   },
+  "./_hooks/useAppleOAuth": { useAppleOAuth: () => ({ available: false }) },
 };
 
 test("fresh plain or invalid login entries clear an old target; authenticated reentry resumes valid filters", async () => {

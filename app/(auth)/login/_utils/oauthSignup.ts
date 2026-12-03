@@ -1,6 +1,6 @@
 import { isSignupDraft, type SignupDraft } from "@/lib/client/signupDraft";
 
-export type OAuthProvider = "google" | "kakao";
+export type OAuthProvider = "google" | "kakao" | "apple";
 
 export type PendingOAuthSignup = {
   provider: OAuthProvider;
@@ -93,7 +93,9 @@ export const getPendingOAuthSignup = (): PendingOAuthSignup | null => {
 
     const parsed = JSON.parse(raw);
     if (
-      (parsed?.provider === "google" || parsed?.provider === "kakao") &&
+      (parsed?.provider === "google" ||
+        parsed?.provider === "kakao" ||
+        parsed?.provider === "apple") &&
       typeof parsed?.oauthSignupToken === "string" &&
       parsed.oauthSignupToken.trim().length > 0
     ) {

@@ -38,6 +38,7 @@ test("checkout page itself redirects without loading any client purchase code", 
   const { default: Page } = loader(
     {},
     {
+      "./MembershipCheckout": () => null,
       "next/navigation": {
         redirect: (path) => {
           throw new Error(`REDIRECT:${path}`);

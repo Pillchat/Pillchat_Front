@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { MEMBERSHIP_CHECKOUT_ENABLED } from "./constants/membership";
 import {
+  iosDeployment,
+  iosReviewBackendReady,
+} from "./lib/server/iosDeployment";
+import {
   accountLinkCallback,
   isPublicPage,
   loginHrefForPage,
@@ -17,7 +21,43 @@ const isLoginPath = (pathname: string) =>
   pathname === "/login" || pathname.startsWith("/login/");
 
 export function middleware(request: NextRequest) {
+  if (MEMBERSHIP_CHECKOUT_ENABLED && process.env.NODE_ENV !== "development") {
+    return verifyIosDeployment(request);
+  }
+  return handleRequest(request);
+}
+
+async function verifyIosDeployment(request: NextRequest) {
+  const deployment = iosDeployment({
+    NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED:
+      process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED,
+    NEXT_PUBLIC_NACHOCODE_SANDBOX: process.env.NEXT_PUBLIC_NACHOCODE_SANDBOX,
+    NEXT_PUBLIC_NACHOCODE_API_KEY: process.env.NEXT_PUBLIC_NACHOCODE_API_KEY,
+    NEXT_PUBLIC_API_HOST: process.env.NEXT_PUBLIC_API_HOST,
+    NEXT_PUBLIC_APPLE_SIGN_IN_ENABLED:
+      process.env.NEXT_PUBLIC_APPLE_SIGN_IN_ENABLED,
+    PILLCHAT_IOS_WEB_ORIGIN: process.env.PILLCHAT_IOS_WEB_ORIGIN,
+    PILLCHAT_LEGACY_WEB_ORIGIN: process.env.PILLCHAT_LEGACY_WEB_ORIGIN,
+    PILLCHAT_LEGACY_API_ORIGIN: process.env.PILLCHAT_LEGACY_API_ORIGIN,
+  });
+  if (!deployment || new URL(request.url).origin !== deployment.web) {
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: LOGIN_NO_STORE_HEADERS,
+    });
+  }
+  if (deployment.sandbox && !(await iosReviewBackendReady(deployment.api))) {
+    return new NextResponse("심사 서버 연결을 확인할 수 없습니다.", {
+      status: 503,
+      headers: LOGIN_NO_STORE_HEADERS,
+    });
+  }
+  return handleRequest(request);
+}
+
+function handleRequest(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname.startsWith("/api/")) return NextResponse.next();
   if (
     !MEMBERSHIP_CHECKOUT_ENABLED &&
     (pathname === "/membership" || pathname.startsWith("/membership/"))
@@ -65,6 +105,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api/|_next/|brand/|fonts/|icons/|illustrations/|favicon\\.ico$).*)",
+    "/((?!_next/|brand/|fonts/|icons/|illustrations/|favicon\\.ico$).*)",
   ],
 };

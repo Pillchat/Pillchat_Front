@@ -8,6 +8,7 @@ import {
   savePendingOAuthSignup,
 } from "./oauthSignup";
 import {
+  getAppleNativeCredentials,
   getNachocodeNativeOAuthToken,
   throwIfNativeOAuthAborted,
 } from "./nachocodeNativeOAuth";
@@ -30,6 +31,7 @@ type NativeOAuthResult = "authenticated" | "onboarding";
 const providerLabels: Record<OAuthProvider, string> = {
   google: "Google",
   kakao: "카카오",
+  apple: "Apple",
 };
 
 const getAccessToken = (data: any) =>
@@ -46,11 +48,14 @@ export const completeNachocodeOAuthLogin = async ({
 }: CompleteNachocodeOAuthLoginParams): Promise<NativeOAuthResult> => {
   const providerLabel = providerLabels[provider];
   throwIfNativeOAuthAborted(signal);
-  const token = await getNachocodeNativeOAuthToken(provider, { signal });
+  const credentials =
+    provider === "apple"
+      ? await getAppleNativeCredentials({ signal })
+      : { token: await getNachocodeNativeOAuthToken(provider, { signal }) };
   throwIfNativeOAuthAborted(signal);
   const result = await requestOAuthJson(
     `/api/auth/oauth/${provider}/native`,
-    { token },
+    credentials,
     { signal },
   );
   throwIfNativeOAuthAborted(signal);
@@ -69,7 +74,7 @@ export const completeNachocodeOAuthLogin = async ({
       email: getOAuthEmail(result.data),
       name: getOAuthName(result.data),
     });
-    if (provider === "kakao") clearSignupDraft();
+    if (provider !== "google") clearSignupDraft();
 
     return "onboarding";
   }

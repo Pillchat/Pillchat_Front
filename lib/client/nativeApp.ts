@@ -7,8 +7,42 @@ export const APP_KEYBOARD = "pillchat:keyboard";
 export const nachocodeSandbox =
   process.env.NEXT_PUBLIC_NACHOCODE_SANDBOX === "true";
 
+let sdkLoad: Promise<NativeSdk | null> | undefined;
 const initialized = new WeakMap<NativeSdk, Promise<NativeSdk | null>>();
 const connected = new WeakSet<NativeSdk>();
+
+export async function loadNativeSdk() {
+  if (typeof window === "undefined") return null;
+  if (window.Nachocode) return window.Nachocode;
+  if (
+    process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED !== "true" &&
+    process.env.NEXT_PUBLIC_APPLE_SIGN_IN_ENABLED !== "true"
+  ) {
+    return null;
+  }
+  sdkLoad ??= new Promise<NativeSdk | null>((resolve) => {
+    const script = document.createElement("script");
+    script.src =
+      "https://cdn.nachocode.io/nachocode/client-sdk/@1.11.4/client-sdk.min.js";
+    script.async = true;
+    function finish() {
+      clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      const sdk = window.Nachocode ?? null;
+      if (!sdk) script.remove();
+      resolve(sdk);
+    }
+    const timeout = setTimeout(finish, 5_000);
+    script.onload = finish;
+    script.onerror = finish;
+    document.head.appendChild(script);
+  }).then((sdk) => {
+    if (!sdk) sdkLoad = undefined;
+    return sdk;
+  });
+  return sdkLoad;
+}
 
 export function getNativeApp() {
   if (typeof window === "undefined") return null;
@@ -21,7 +55,7 @@ export function getNativeApp() {
 }
 
 export async function initializeNativeApp() {
-  const sdk = typeof window !== "undefined" ? window.Nachocode : undefined;
+  const sdk = await loadNativeSdk();
   if (!sdk) return null;
   let task = initialized.get(sdk);
   if (!task) {

@@ -4,10 +4,12 @@ import { loader, storage, jwt } from "./helpers/load-ts.mjs";
 
 function client(response) {
   const localStorage = storage();
-  localStorage.setItem("access_token", jwt("policy-user"));
+  const accessToken = jwt("policy-user");
+  localStorage.setItem("access_token", accessToken);
   const calls = [];
   const load = loader({
     window: { localStorage, sessionStorage: storage() },
+    document: { cookie: `access_token=${accessToken}` },
     fetch: async (url, options) => {
       calls.push({ url, ...options });
       return response.clone();
