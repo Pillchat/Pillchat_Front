@@ -42,6 +42,8 @@ declare global {
         isApp: () => boolean;
       };
       device?: { isIOS: () => boolean };
+      app?: { getCurrentAppVersion: () => string | void };
+      navigation?: { resetToRoot: (url?: string) => void };
       setting?: { setPullToRefresh?: (enabled: boolean) => void };
       iap?: {
         purchase: (

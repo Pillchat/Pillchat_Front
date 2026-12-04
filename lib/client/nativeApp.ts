@@ -1,3 +1,5 @@
+import { iosReviewEntry } from "./iosReviewEntry";
+
 type NativeSdk = NonNullable<Window["Nachocode"]>;
 
 export const NATIVE_READY = "pillchat:native-ready";
@@ -9,6 +11,32 @@ export const nachocodeSandbox =
 
 const initialized = new WeakMap<NativeSdk, Promise<NativeSdk | null>>();
 const connected = new WeakSet<NativeSdk>();
+let reviewSdkLoad: Promise<NativeSdk | undefined> | undefined;
+
+function loadReviewSdk() {
+  if (!iosReviewEntry()) return;
+  reviewSdkLoad ??= new Promise<NativeSdk | undefined>((resolve) => {
+    const script = document.createElement("script");
+    script.src =
+      "https://cdn.nachocode.io/nachocode/client-sdk/@1.11.4/client-sdk.min.js";
+    script.async = true;
+    function finish() {
+      clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      if (!window.Nachocode) script.remove();
+      resolve(window.Nachocode);
+    }
+    const timeout = setTimeout(finish, 5_000);
+    script.onload = finish;
+    script.onerror = finish;
+    document.head.appendChild(script);
+  }).then((sdk) => {
+    if (!sdk) reviewSdkLoad = undefined;
+    return sdk;
+  });
+  return reviewSdkLoad;
+}
 
 export function getNativeApp() {
   if (typeof window === "undefined") return null;
@@ -21,7 +49,8 @@ export function getNativeApp() {
 }
 
 export async function initializeNativeApp() {
-  const sdk = typeof window !== "undefined" ? window.Nachocode : undefined;
+  if (typeof window === "undefined") return null;
+  const sdk = window.Nachocode ?? (await loadReviewSdk());
   if (!sdk) return null;
   let task = initialized.get(sdk);
   if (!task) {
