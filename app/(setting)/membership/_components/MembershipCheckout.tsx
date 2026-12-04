@@ -201,14 +201,13 @@ function Checkout({ userId }: { userId: string | null }) {
           </p>
           <h1
             id="membership-title"
-            className="mt-3 text-[22px] font-bold leading-9 tracking-normal"
+            className="mt-3 break-keep text-[22px] font-bold leading-[30px] tracking-normal"
           >
-            전문검수문제를
-            <br />
-            필요한 기간만큼
+            카공 커피 한 잔 값으로
+            <br />한 달 치 공부 끝내자!
           </h1>
           <p className="mt-3 text-[13px] leading-[22px] tracking-[0.1px] text-muted-foreground">
-            카공 커피 한 잔 값(3,900원)으로 한 달 치 공부 끝내자!
+            전문가가 만들고 검수한 문제를 풀어요.
           </p>
         </section>
 
