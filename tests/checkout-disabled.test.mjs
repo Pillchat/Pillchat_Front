@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loader } from "./helpers/load-ts.mjs";
 
-test("checkout URLs redirect before authentication, including stale deep links", () => {
+test("disabled checkout URLs redirect before authentication, including stale deep links", () => {
   const { middleware } = loader(
     {},
     {
+      "./constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: false },
       "next/server": {
         NextResponse: {
           redirect: (url) => ({ destination: String(url) }),
@@ -34,10 +35,14 @@ test("checkout URLs redirect before authentication, including stale deep links",
   }
 });
 
-test("checkout page itself redirects without loading any client purchase code", () => {
+test("disabled checkout page redirects without rendering checkout", () => {
   const { default: Page } = loader(
     {},
     {
+      "@/constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: false },
+      "./_components/MembershipCheckout": () => {
+        throw new Error("Disabled checkout must not render");
+      },
       "next/navigation": {
         redirect: (path) => {
           throw new Error(`REDIRECT:${path}`);
@@ -53,6 +58,7 @@ test("subscription API never forwards a product lookup or purchase confirmation"
   const { GET } = loader(
     {},
     {
+      "@/constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: false },
       "next/server": {
         NextResponse: { json: (body, options) => Response.json(body, options) },
       },
