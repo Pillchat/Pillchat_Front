@@ -1,7 +1,22 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
+import { backendProxy } from "@/lib/server/backendProxy";
 
-// Do not forward purchase confirmations or product lookups while checkout is paused.
-export function GET() {
+export function GET(request: NextRequest) {
+  if (MEMBERSHIP_CHECKOUT_ENABLED) {
+    const purchaseId = request.nextUrl.searchParams.get("purchaseId");
+    if (
+      purchaseId !== null &&
+      (!/^[1-9]\d*$/.test(purchaseId) ||
+        !Number.isSafeInteger(Number(purchaseId)))
+    ) {
+      return NextResponse.json(
+        { message: "유효한 구매 번호가 필요합니다." },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    return backendProxy(request);
+  }
   return NextResponse.json(
     {
       code: "MEMBERSHIP_CHECKOUT_DISABLED",

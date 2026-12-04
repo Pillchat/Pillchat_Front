@@ -1,0 +1,225 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getCurrentUserId } from "@/lib/client/auth";
+import { isMembershipActive, readMembership } from "@/lib/client/membership";
+import {
+  getNativeApp,
+  initializeNativeApp,
+  nachocodeSandbox,
+  NATIVE_READY,
+} from "@/lib/client/nativeApp";
+import type { MembershipPass } from "@/constants/membership";
+
+type PendingPurchase = number | "unknown" | null;
+export type CheckoutOutcome = {
+  kind: "complete" | "refunded" | "cancelled" | "error" | "web" | "update";
+  message: string;
+};
+
+export function useMembershipCheckout(userId: string | null) {
+  const [selectedPass, setSelectedPass] = useState<MembershipPass>();
+  const [outcome, setOutcome] = useState<CheckoutOutcome | null>(null);
+  const [buying, setBuying] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [native, setNative] = useState<"checking" | "web" | "ready" | "update">(
+    "checking",
+  );
+  const pendingKey = userId ? `pillchat:pending-iap:v1:${userId}` : null;
+  const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase>(
+    () => {
+      if (!pendingKey || typeof window === "undefined") return null;
+      try {
+        const stored = window.localStorage.getItem(pendingKey);
+        if (stored === "unknown") return "unknown";
+        const id = Number(stored);
+        return id > 0 && Number.isSafeInteger(id) ? id : null;
+      } catch {
+        return null;
+      }
+    },
+  );
+  const busy = useRef(false);
+  const client = useQueryClient();
+  const membership = useQuery({
+    queryKey: ["my-membership", userId],
+    queryFn: () => readMembership(),
+    enabled: Boolean(userId),
+    retry: false,
+  });
+
+  useEffect(() => {
+    const sync = () => {
+      const sdk = getNativeApp();
+      setNative(!sdk ? "web" : sdk.iap ? "ready" : "update");
+    };
+    sync();
+    window.addEventListener(NATIVE_READY, sync);
+    return () => window.removeEventListener(NATIVE_READY, sync);
+  }, []);
+
+  const report = (kind: CheckoutOutcome["kind"], message: string) =>
+    setOutcome({ kind, message });
+
+  const rememberPurchase = (value: PendingPurchase) => {
+    setPendingPurchase(value);
+    try {
+      if (!pendingKey) return;
+      if (value === null) window.localStorage.removeItem(pendingKey);
+      else window.localStorage.setItem(pendingKey, String(value));
+    } catch {
+      // In-memory duplicate-purchase protection still applies.
+    }
+  };
+
+  async function confirmPurchase(id: number) {
+    setChecking(true);
+    try {
+      const result = await readMembership(id);
+      if (result.purchaseUserId !== userId || getCurrentUserId() !== userId) {
+        report("error", "구매한 계정으로 로그인한 뒤 다시 확인해주세요.");
+        return;
+      }
+      if (result.purchaseStatus === "CONFIRMED") {
+        setSelectedPass(undefined);
+        report("complete", "결제는 완료됐어요. 이용권 정보를 반영하고 있어요.");
+        const refreshed = await membership.refetch();
+        // Keep the purchase ID across reloads until entitlement is actually visible.
+        if (!refreshed.isError && isMembershipActive(refreshed.data)) {
+          rememberPurchase(null);
+        }
+        return;
+      }
+      if (result.purchaseStatus === "REFUNDED") {
+        rememberPurchase(null);
+        setSelectedPass(undefined);
+        report("refunded", "환불 처리된 구매예요.");
+        await membership.refetch();
+        return;
+      }
+      report(
+        "error",
+        "구매를 확인 중이에요. 잠시 후 상태를 다시 확인해주세요.",
+      );
+    } catch {
+      report(
+        "error",
+        "구매 확인이 지연되고 있어요. 다시 결제하지 않고 상태를 확인할 수 있어요.",
+      );
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function purchase() {
+    if (
+      !selectedPass ||
+      !userId ||
+      busy.current ||
+      pendingPurchase !== null ||
+      membership.isError ||
+      isMembershipActive(membership.data) ||
+      outcome?.kind === "complete"
+    )
+      return;
+    busy.current = true;
+    setBuying(true);
+    setOutcome(null);
+    let storeStarted = false;
+    try {
+      const sdk = await initializeNativeApp();
+      if (!sdk) {
+        report("web", "이용권은 필챗 앱에서 구매할 수 있어요.");
+        return;
+      }
+      if (!sdk.iap) {
+        report("update", "필챗 앱을 업데이트한 뒤 다시 이용해주세요.");
+        return;
+      }
+      const account = await readMembership();
+      if (account.purchaseUserId !== userId || getCurrentUserId() !== userId) {
+        report("error", "로그인 상태를 확인하고 다시 시도해주세요.");
+        return;
+      }
+      client.setQueryData(["my-membership", userId], account);
+      // Recheck immediately before opening the store, including changes on other devices.
+      if (isMembershipActive(account)) {
+        setSelectedPass(undefined);
+        return;
+      }
+      const productKey = account.storeProducts?.[selectedPass.days];
+      const environment = nachocodeSandbox ? "sandbox" : "production";
+      if (!productKey || account.purchaseEnvironment !== environment) {
+        report(
+          "error",
+          "선택한 이용권을 아직 구매할 수 없어요. 잠시 후 다시 시도해주세요.",
+        );
+        return;
+      }
+      rememberPurchase("unknown");
+      storeStarted = true;
+      const result = await new Promise<NachocodePurchaseResult>(
+        (resolve, reject) => {
+          void sdk.iap!.purchase(productKey, userId, resolve).catch(reject);
+        },
+      );
+      if (getCurrentUserId() !== userId) return;
+      if (!result.status.success) {
+        const code = result.status.error?.code;
+        if (code === "ERR-NNA-ILA-22" || code === "ERR-NNI-ILA-22") {
+          rememberPurchase(null);
+          report("cancelled", "결제가 취소됐어요.");
+        } else {
+          report(
+            "error",
+            "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
+          );
+        }
+        return;
+      }
+      const id = result.purchaseId;
+      if (!id || id < 0 || !Number.isSafeInteger(id)) {
+        void membership.refetch();
+        report(
+          "error",
+          "결제 결과를 확인하지 못했어요. 스토어 구매 내역을 확인한 뒤 문의해주세요.",
+        );
+        return;
+      }
+      rememberPurchase(id);
+      await confirmPurchase(id);
+    } catch {
+      report(
+        "error",
+        storeStarted
+          ? "결제 결과를 확인하지 못했어요. 스토어 구매 내역을 먼저 확인해주세요."
+          : "이용권 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
+      );
+    } finally {
+      busy.current = false;
+      setBuying(false);
+    }
+  }
+
+  return {
+    membership,
+    selectedPass,
+    setSelectedPass,
+    outcome,
+    buying,
+    checking,
+    native,
+    pendingPurchase,
+    purchase,
+    returnToCheckout: () => setOutcome(null),
+    retryCheckout: async () => {
+      await membership.refetch();
+      setOutcome(null);
+    },
+    confirmPending: () =>
+      typeof pendingPurchase === "number" && !checking && !busy.current
+        ? confirmPurchase(pendingPurchase)
+        : Promise.resolve(),
+  };
+}
