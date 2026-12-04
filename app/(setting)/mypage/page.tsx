@@ -68,7 +68,7 @@ const MyPage: FC = () => {
               <button
                 type="button"
                 onClick={onMyProfile}
-                className="text-brand mt-2 min-h-11 text-[13px] font-semibold"
+                className="mt-2 min-h-11 text-[13px] font-semibold text-brand"
               >
                 다시 시도
               </button>

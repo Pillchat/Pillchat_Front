@@ -30,7 +30,7 @@ export default function MembershipPaymentGuide() {
           ref={trigger}
           type="button"
           {...focusProps}
-          className={`text-muted-foreground mt-4 flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left text-[13px] ${focus}`}
+          className={`mt-4 flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left text-[13px] text-muted-foreground ${focus}`}
         >
           이용·결제 안내 및 약관
           <ChevronRight aria-hidden="true" className="size-3.5" />
@@ -40,7 +40,7 @@ export default function MembershipPaymentGuide() {
         <DialogOverlay className="bg-black/30" />
         <Content
           data-app-dialog
-          className="learning-brand-palette bg-background text-foreground fixed bottom-0 left-1/2 z-50 flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-[560px] -translate-x-1/2 flex-col rounded-t-[20px] outline-none"
+          className="learning-brand-palette fixed bottom-0 left-1/2 z-50 flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-[560px] -translate-x-1/2 flex-col rounded-t-[20px] bg-background text-foreground outline-none"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             title.current?.focus({ preventScroll: true });
@@ -77,7 +77,7 @@ export default function MembershipPaymentGuide() {
               <h3 className="text-sm font-semibold leading-6">
                 한 번 결제하고, 선택한 기간만큼
               </h3>
-              <p className="text-muted-foreground mt-2 text-[13px] leading-[22px]">
+              <p className="mt-2 text-[13px] leading-[22px] text-muted-foreground">
                 15일·30일 이용권은 자동으로 갱신되지 않습니다.
               </p>
             </section>
@@ -85,7 +85,7 @@ export default function MembershipPaymentGuide() {
               <h3 className="text-sm font-semibold leading-6">
                 결제는 필챗 앱에서 진행해요
               </h3>
-              <p className="text-muted-foreground mt-2 text-[13px] leading-[22px]">
+              <p className="mt-2 text-[13px] leading-[22px] text-muted-foreground">
                 최종 결제 금액은 스토어 결제 화면에서 확인할 수 있어요.
               </p>
             </section>
