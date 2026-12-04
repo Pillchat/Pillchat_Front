@@ -15,7 +15,9 @@
 | `PILLCHAT_LEGACY_WEB_ORIGIN` | 미설정 | 기존 운영 웹 주소 | 기존 운영 웹 주소 |
 | `PILLCHAT_LEGACY_API_ORIGIN` | 미설정 | 현재 운영 HTTPS API 주소 | 현재 운영 HTTPS API 주소 |
 
-주소 설정에는 경로를 붙이지 않는다. 새 프로젝트에서 나쵸코드 SDK 키와 해당 도메인 허용 설정을 확인한다. Apple 로그인은 기존 iOS Bundle ID가 유지된 새 나쵸코드 **출시용** 빌드에서 켠다. 빌드를 올리기 전에 기존 설치본을 다시 실행해서 원래 주소가 열리는지 확인한다. 나쵸코드에서 시작 주소가 기존 설치본에도 동시에 반영되면 이 구성을 그대로 제출할 수 없다.
+주소 설정에는 경로를 붙이지 않는다. 새 프로젝트에서 나쵸코드 SDK 키와 해당 도메인 허용 설정을 확인한다. Apple 로그인은 기존 iOS Bundle ID가 유지된 새 나쵸코드 **출시용** 빌드에서 켠다.
+
+나쵸코드의 기존 시작 URL은 그대로 둔다. 기존 웹 배포에 `NEXT_PUBLIC_IOS_REVIEW_SOURCE_ORIGIN`(기존 앱의 HTTPS 주소), `NEXT_PUBLIC_IOS_REVIEW_TARGET_ORIGIN`(고정 심사 웹 주소), `NEXT_PUBLIC_IOS_REVIEW_APP_VERSION`(새 빌드의 앱 버전)을 설정한다. 네이티브 SDK가 해당 버전의 iOS 앱임을 확인하면 심사 주소를 앱 안에서 새 루트로 연다. 앱 버전을 바꾸지 않고 빌드 번호만 올리면 이 방식으로 설치본을 구분할 수 없다. 기존 설치본, Android 앱, 일반 브라우저가 원래 주소에 머무르고 새 빌드에서 심사 화면이 열리는지 확인한다.
 
 심사 프로젝트에 운영 API 주소를 넣으면 배포 검사가 실패한다. 웹은 심사 API가 `GET /api/runtime/ios-review`에서 샌드박스 상태를 확인해 줄 때만 페이지와 API를 연다. 인증과 결제 정보는 심사 API를 통해서만 처리한다.
 

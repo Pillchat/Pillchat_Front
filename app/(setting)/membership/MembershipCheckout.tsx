@@ -43,6 +43,9 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
     retry: false,
   });
   const currentPass = membership.data;
+  const expectedPurchaseUserId = nachocodeSandbox
+    ? `ios-review-${userId}`
+    : userId;
   const expiresOn = currentPass?.endDate?.slice(0, 10).replaceAll("-", ".");
   const purchaseReady =
     !!selectedPass &&
@@ -55,7 +58,10 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
   async function confirmPurchase(purchaseId: number) {
     try {
       const result = await readMembership(purchaseId);
-      if (result.purchaseUserId !== userId || getCurrentUserId() !== userId)
+      if (
+        result.purchaseUserId !== expectedPurchaseUserId ||
+        getCurrentUserId() !== userId
+      )
         return;
       if (
         result.purchaseStatus === "CONFIRMED" ||
@@ -104,7 +110,12 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
       }
       const account = await readMembership();
       const productKey = account.storeProducts?.[selectedPass.days];
-      if (account.purchaseUserId !== userId || getCurrentUserId() !== userId) {
+      const purchaseUserId = account.purchaseUserId;
+      if (
+        !purchaseUserId ||
+        purchaseUserId !== expectedPurchaseUserId ||
+        getCurrentUserId() !== userId
+      ) {
         setNotice("로그인 상태를 확인하고 다시 시도해주세요.");
         return;
       }
@@ -121,7 +132,7 @@ function MembershipCheckout({ userId }: { userId: string | null }) {
       const { iap } = sdk;
       const result = await new Promise<NachocodePurchaseResult>(
         (resolve, reject) => {
-          void iap.purchase(productKey, userId, resolve).catch(reject);
+          void iap.purchase(productKey, purchaseUserId, resolve).catch(reject);
         },
       );
       if (getCurrentUserId() !== userId) return;
