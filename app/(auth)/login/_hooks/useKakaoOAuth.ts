@@ -68,20 +68,34 @@ export const useKakaoOAuth = (rememberMe: boolean) => {
           rememberMe,
           saveTokensAndSetupRefresh,
           signal,
+        }).catch((error: unknown) => {
+          // Start a new web authorization when native token validation is unavailable.
+          if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "OAUTH_PROVIDER_UNAVAILABLE"
+          ) {
+            return null;
+          }
+          throw error;
         });
         if (!isActive()) return;
-        router.replace(
-          result === "onboarding"
-            ? "/onboarding/oauth"
-            : consumeLoginReturnTo(),
-        );
-        current.leavingPage = true;
-        return;
+        if (result) {
+          router.replace(
+            result === "onboarding"
+              ? "/onboarding/oauth"
+              : consumeLoginReturnTo(),
+          );
+          current.leavingPage = true;
+          return;
+        }
       }
 
       if (!isActive()) return;
+      const url = buildKakaoOAuthUrl({ rememberMe });
       current.web = true;
-      window.location.href = buildKakaoOAuthUrl({ rememberMe });
+      window.location.href = url;
       current.leavingPage = true;
     } catch (error: any) {
       if (isActive()) {
