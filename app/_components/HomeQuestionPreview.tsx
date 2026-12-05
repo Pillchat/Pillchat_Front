@@ -47,7 +47,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const [expanded, setExpanded] = useState(false);
   const [scope, setScope] = useState<{
     subject: string;
-    chapters: string[];
+    chapters: string[] | null;
   } | null>(null);
   const dailyPreview = useQuery({
     queryKey: ["handcrafted-daily-preview", userId],
@@ -189,12 +189,15 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const choosingScope = scope !== null;
   const isQuestionOpen = expanded && !!question && !choosingScope;
   const scopeChapters = scope ? chaptersFor(scope.subject) : [];
+  const selectedChapters =
+    scope?.chapters?.filter((chapter) => scopeChapters.includes(chapter)) ??
+    scopeChapters;
   const hasUnansweredInScope =
     scope &&
     questions.some(
       (item) =>
         item.subject === scope.subject &&
-        scope.chapters.includes(item.chapter) &&
+        selectedChapters.includes(item.chapter) &&
         !progress?.submitted.includes(item.id),
     );
   const isComplete = !!progress && !question && !remainingCount;
@@ -236,7 +239,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     if (!progress) return;
     setScope({
       subject: progress.subject ?? DEFAULT_PREVIEW_SUBJECT,
-      chapters: progress.chapters,
+      chapters: progress.subject ? progress.chapters : null,
     });
     requestAnimationFrame(() => scopeHeading.current?.focus());
   }
@@ -250,7 +253,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     const next = startPreviewAttempt(
       current,
       scope.subject,
-      scope.chapters,
+      selectedChapters,
       questions,
     );
     if (next === current) return;
@@ -371,10 +374,9 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                 <select
                   value={scope.subject}
                   className="min-h-11 min-w-0 rounded-lg border bg-background px-3 font-semibold text-foreground"
-                  onChange={(event) => {
-                    const subject = event.target.value;
-                    setScope({ subject, chapters: chaptersFor(subject) });
-                  }}
+                  onChange={(event) =>
+                    setScope({ subject: event.target.value, chapters: null })
+                  }
                 >
                   {!subjects.includes(scope.subject) && (
                     <option>{scope.subject}</option>
@@ -387,21 +389,21 @@ function QuestionPreview({ userId }: { userId: string | null }) {
               <fieldset className="min-w-0">
                 <legend className="text-sm text-muted-foreground">단원</legend>
                 <div className="mt-1 flex flex-wrap gap-2">
-                  {previewChapters.map((chapter) => (
+                  {scopeChapters.map((chapter) => (
                     <label
                       key={chapter}
                       className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm"
                     >
                       <input
                         type="checkbox"
-                        checked={scope.chapters.includes(chapter)}
+                        checked={selectedChapters.includes(chapter)}
                         className="size-4 accent-brand"
                         onChange={(event) =>
                           setScope({
                             ...scope,
                             chapters: event.target.checked
-                              ? [...scope.chapters, chapter]
-                              : scope.chapters.filter(
+                              ? [...selectedChapters, chapter]
+                              : selectedChapters.filter(
                                   (value) => value !== chapter,
                                 ),
                           })
@@ -412,13 +414,14 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                   ))}
                 </div>
               </fieldset>
-              {scope.chapters.length > 0 && !hasUnansweredInScope && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {dailyPreview.isFetching
-                    ? "학습 범위를 불러오는 중이에요."
-                    : "이 범위에 남은 문제가 없어요. 다른 과목이나 단원을 선택해 주세요."}
-                </p>
-              )}
+              {(scopeChapters.length === 0 || selectedChapters.length > 0) &&
+                !hasUnansweredInScope && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {dailyPreview.isFetching
+                      ? "학습 범위를 불러오는 중이에요."
+                      : "이 범위에 남은 문제가 없어요. 다른 과목이나 단원을 선택해 주세요."}
+                  </p>
+                )}
               <Button
                 type="button"
                 className="h-11 w-full rounded-lg bg-brand font-semibold text-brand-foreground hover:bg-brand disabled:bg-muted disabled:text-muted-foreground"
