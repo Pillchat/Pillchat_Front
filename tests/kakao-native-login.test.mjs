@@ -363,6 +363,49 @@ test("native exchange timeout uses the shared request deadline and unlocks login
   env.unmount();
 });
 
+test("unavailable native verification starts fresh web authorization without replaying the token", async () => {
+  const calls = [];
+  const env = environment({
+    realExchange: true,
+    fetch: async (url, { body }) => {
+      calls.push([url, JSON.parse(body)]);
+      return Response.json(
+        { success: false, code: "OAUTH_PROVIDER_UNAVAILABLE" },
+        { status: 503 },
+      );
+    },
+  });
+  const pending = env.render().startKakaoLogin();
+  await flush();
+  env.callbacks[0]({ status: "success" }, { accessToken: "native-token" });
+  await pending;
+
+  const url = new URL(env.window.location.href);
+  assert.equal(
+    url.origin + url.pathname,
+    "https://kauth.kakao.com/oauth/authorize",
+  );
+  assert.equal(url.searchParams.get("response_type"), "code");
+  assert.equal(
+    url.searchParams.get("redirect_uri"),
+    "https://pillchat.test/login/oauth/kakao",
+  );
+  assert.equal(
+    url.searchParams.get("state"),
+    env.window.sessionStorage.getItem("kakao_oauth_state"),
+  );
+  assert.match(url.searchParams.get("state"), /^[a-f0-9]{32}$/);
+  assert.equal(
+    env.window.sessionStorage.getItem("kakao_oauth_remember_me"),
+    "true",
+  );
+  assert.deepEqual(calls, [
+    ["/api/auth/oauth/kakao/native", { token: "native-token" }],
+  ]);
+  assert.deepEqual(env.saved, []);
+  env.unmount();
+});
+
 test("back-forward cache return releases web-login guard and starts a new authorization request", async () => {
   const env = environment({ sdk: false });
   await env.render().startKakaoLogin();
@@ -416,6 +459,7 @@ test("backend business error stays visible and a subsequent attempt can succeed"
   await first;
   assert.equal(env.render().kakaoLoginError, "이미 사용 중인 이메일입니다.");
   assert.equal(env.render().isKakaoLoginLoading, false);
+  assert.equal(env.window.location.href, undefined);
   const retry = env.render().startKakaoLogin();
   await flush();
   env.callbacks[1]({ status: "success" }, { accessToken: "native-second" });

@@ -132,6 +132,49 @@ describe("홈 미리보기 문제", () => {
     });
   });
 
+  it("서버에서 받은 과목별 단원만 표시하고 선택한 단원에서 문제를 낸다", () => {
+    cy.intercept(
+      "GET",
+      "**/api/learning/handcrafted/daily-preview",
+      [
+        ["약물치료학", "심혈관질환"],
+        ["의약품분석학", "중화적정법"],
+        ["의약품분석학", "분광광도법"],
+      ].map(([subject, chapter], index) => ({
+        id: `bank:${index + 200}`,
+        subject,
+        chapter,
+        stem: `${chapter} 미리보기 문제`,
+        choices: [
+          { id: "A", text: "첫 번째 보기" },
+          { id: "B", text: "두 번째 보기" },
+        ],
+        correctChoiceId: "A",
+        explanation: "미리보기 해설",
+      })),
+    ).as("previewCatalog");
+    cy.viewport(390, 844);
+    press("3문제 풀기");
+    cy.wait("@previewCatalog");
+    preview()
+      .contains("label", "심혈관질환")
+      .find("input")
+      .should("be.checked");
+    preview().find("select").select("의약품분석학");
+    preview().find('fieldset input[type="checkbox"]').should("have.length", 2);
+    preview().contains("label", "내분비").should("not.exist");
+    preview().contains("label", "위장관").should("not.exist");
+    preview().contains("label", "심혈관질환").should("not.exist");
+    preview().contains("label", "중화적정법").find("input").uncheck();
+    preview()
+      .contains("label", "분광광도법")
+      .find("input")
+      .should("be.checked");
+    press("문제 풀기 시작");
+    preview().contains("의약품분석학 · 분광광도법").should("be.visible");
+    preview().contains("분광광도법 미리보기 문제").should("be.visible");
+  });
+
   it("단원 선택 후 새로고침해도 저장된 순서와 채점 결과를 유지한다", () => {
     cy.viewport(390, 844);
     startPreview();
