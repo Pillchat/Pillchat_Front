@@ -30,6 +30,7 @@ function openSetup(modern = true, unitOnly = false) {
   cy.intercept("GET", "**/api/questionbank/ai-questions/subjects", [
     { subjectId: 1, name: "약물치료학", categoryName: "임상약학" },
     { subjectId: 2, name: "생화학", categoryName: "기초약학" },
+    { subjectId: 3, name: "면역학", categoryName: "기초약학" },
   ]);
   cy.intercept("GET", "**/api/learning/catalog?*", {
     banks: [],
@@ -94,6 +95,14 @@ function openSetup(modern = true, unitOnly = false) {
   cy.contains("h1", "오늘 풀 문제를 골라요").should("be.visible");
 }
 
+function chooseSubject(name: string) {
+  cy.get("#handcrafted-subject").click();
+  cy.get('[role="dialog"] [role="group"][aria-label="과목 선택"]')
+    .contains("button", name)
+    .click();
+  cy.get('[role="dialog"]').should("not.exist");
+}
+
 const group = (label: string) =>
   cy.get(`[role="group"][aria-label="${label}"]`);
 const chooseTopic = (name: string) =>
@@ -102,9 +111,41 @@ const chooseTopic = (name: string) =>
 describe("전문검수문제 실제 학습 범위 선택", () => {
   beforeEach(() => cy.viewport(390, 844));
 
+  it("앱 과목 선택 목록에서 검색하고 준비 중인 과목을 분리해 표시한다", () => {
+    openSetup();
+    cy.get("#handcrafted-subject").click();
+    cy.get('[role="dialog"]').within(() => {
+      cy.contains("button", "약물치료학").should(
+        "have.attr",
+        "aria-pressed",
+        "true",
+      );
+      cy.contains("button", "생화학").should("contain.text", "5문항");
+      cy.contains("button", "면역학").should("not.exist");
+      cy.contains("button", "준비 중인 과목 1개").click();
+      cy.contains("button", "면역학").should("be.disabled");
+      cy.contains("button", "준비 중인 과목 1개").click();
+    });
+    if (Cypress.env("screenAudit")) {
+      cy.screenshot("handcrafted-subject-picker", { capture: "viewport" });
+    }
+    cy.get('[role="dialog"]').find('input[type="search"]').type("생 화 학");
+    cy.get('[role="dialog"]')
+      .contains("button", "약물치료학")
+      .should("not.exist");
+    cy.get('[role="dialog"]').contains("button", "생화학").click();
+    cy.get('[role="dialog"]').should("not.exist");
+    cy.get("#handcrafted-subject").should("contain.text", "생화학");
+    cy.get("#handcrafted-subject").click();
+    cy.get('[role="dialog"] input[type="search"]').should("have.value", "");
+    cy.get('button[aria-label="과목 선택 닫기"]').click();
+    cy.get("#handcrafted-subject").should("be.focused");
+    expectNoHorizontalOverflow();
+  });
+
   it("세부주제가 없는 과목은 단원 선택 직후 문항 수를 고를 수 있다", () => {
     openSetup(true, true);
-    cy.get("#handcrafted-subject").select("2", { force: true });
+    chooseSubject("생화학");
     group("단원 선택").contains("button", "에너지 대사").click();
     group("세부주제 선택").should("not.exist");
     cy.wait("@availability")
@@ -221,7 +262,7 @@ describe("전문검수문제 실제 학습 범위 선택", () => {
     chooseTopic("천식");
     cy.contains("몇 문제를 풀까요?").should("be.visible");
     expectNoHorizontalOverflow();
-    cy.get("#handcrafted-subject").select("2", { force: true });
+    chooseSubject("생화학");
     cy.get('button[aria-label^="단원 변경"]').should("not.exist");
     group("단원 선택").contains("button", "에너지 대사").should("be.visible");
     cy.contains("몇 문제를 풀까요?").should("not.exist");
