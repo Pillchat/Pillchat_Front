@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "@/lib/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import HomeEventIcon from "@/components/home/HomeEventIcon";
@@ -22,10 +23,13 @@ import {
   DEFAULT_PREVIEW_SUBJECT,
   type PreviewProgress,
 } from "@/lib/learning/home-preview";
-import { useRouter } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { LearningNoticeBoundary } from "@/components/legal/LearningNoticeGate";
 import { homeUI } from "@/components/home/styles";
+import HomePreviewScope, {
+  type PreviewScopeSelection,
+} from "./HomePreviewScope";
+import HomePreviewResult, { type PreviewResult } from "./HomePreviewResult";
 
 export default function HomeQuestionPreview() {
   const userId = useAuthIdentity();
@@ -34,8 +38,9 @@ export default function HomeQuestionPreview() {
 }
 
 function QuestionPreview({ userId }: { userId: string | null }) {
-  const router = useRouter();
   const { focusProps, restoreFocus } = usePointerAwareFocus();
+  const router = useRouter();
+  const leavingForMore = useRef(false);
   // shortcut: Today’s progress is local to this device until account sync is added.
   const storageKey = userId ? `pillchat:home-preview:v1:${userId}` : null;
   // A display preference survives daily question resets without changing answers.
@@ -45,10 +50,8 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const [progress, setProgress] = useState<PreviewProgress | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [scope, setScope] = useState<{
-    subject: string;
-    chapters: string[] | null;
-  } | null>(null);
+  const [result, setResult] = useState<PreviewResult | null>(null);
+  const [scope, setScope] = useState<PreviewScopeSelection | null>(null);
   const dailyPreview = useQuery({
     queryKey: ["handcrafted-daily-preview", userId],
     enabled: !!userId && scope !== null,
@@ -87,6 +90,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     let timer: number;
     const restore = () => {
       const today = previewStudyDate();
+      setResult((current) => (current?.studyDate === today ? current : null));
       let stored: string | null = null;
       try {
         if (storageKey) stored = localStorage.getItem(storageKey);
@@ -190,8 +194,11 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const isQuestionOpen = expanded && !!question && !choosingScope;
   const scopeChapters = scope ? chaptersFor(scope.subject) : [];
   const selectedChapters =
-    scope?.chapters?.filter((chapter) => scopeChapters.includes(chapter)) ??
-    scopeChapters;
+    scope?.chapters === "all"
+      ? scopeChapters
+      : (scope?.chapters?.filter((chapter) =>
+          scopeChapters.includes(chapter),
+        ) ?? []);
   const hasUnansweredInScope =
     scope &&
     questions.some(
@@ -201,22 +208,22 @@ function QuestionPreview({ userId }: { userId: string | null }) {
         !progress?.submitted.includes(item.id),
     );
   const isComplete = !!progress && !question && !remainingCount;
-  const title = isComplete ? "오늘의 문제 완료" : "오늘의 문제";
+  const title = isComplete ? "오늘의 문제를 전부 풀었습니다!" : "오늘의 문제";
   const action = !progress
     ? "준비 중"
-    : choosingScope
-      ? "선택 접기"
-      : question
-        ? isQuestionOpen
-          ? "문제 접기"
-          : attempt.answers.length
-            ? "이어서 풀기"
-            : `${attempt.questionIds.length}문제 풀기`
-        : remainingCount
-          ? `${remainingCount}문제 풀기`
-          : attempt
-            ? "더 풀기"
-            : "완료";
+    : isComplete
+      ? "더 풀기"
+      : choosingScope
+        ? "선택 접기"
+        : question
+          ? isQuestionOpen
+            ? "문제 접기"
+            : attempt.answers.length
+              ? "이어서 풀기"
+              : `${attempt.questionIds.length}문제 풀기`
+          : remainingCount
+            ? `${remainingCount}문제 풀기`
+            : "더 풀기";
 
   function focusPrompt() {
     requestAnimationFrame(() => {
@@ -284,9 +291,32 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     requestAnimationFrame(() => restoreFocus(actionButton.current));
   }
 
-  function continueLearning() {
-    if (!progress) return;
+  function openMoreQuestions() {
+    leavingForMore.current = true;
+    closeResult();
     router.push("/questionbank/handcrafted");
+  }
+
+  function closeResult() {
+    setResult(null);
+    // Answers are already saved. Closing only finishes this view; never replace
+    // a newer attempt or restore yesterday's progress after an app resume.
+    if (
+      result &&
+      progress &&
+      attempt &&
+      progress.studyDate === previewStudyDate() &&
+      result.studyDate === progress.studyDate &&
+      result.questionIds.join("|") === attempt.questionIds.join("|") &&
+      attempt.answers.length === attempt.questionIds.length &&
+      attempt.position < attempt.questionIds.length
+    ) {
+      save({
+        ...progress,
+        attempt: { ...attempt, position: attempt.questionIds.length },
+      });
+      setSelected(null);
+    }
   }
 
   return (
@@ -302,7 +332,10 @@ function QuestionPreview({ userId }: { userId: string | null }) {
           <div className="min-w-0 break-words">
             <h2
               id={titleId}
-              className="text-[15px] font-semibold leading-[22px] tracking-[-0.3px] text-foreground"
+              ref={isComplete ? focusTarget : undefined}
+              tabIndex={isComplete ? -1 : undefined}
+              aria-live="polite"
+              className="text-[15px] font-semibold leading-[22px] tracking-[-0.3px] text-foreground focus:outline-none"
             >
               {title}
             </h2>
@@ -339,17 +372,19 @@ function QuestionPreview({ userId }: { userId: string | null }) {
             )}
             aria-label={`${title}, ${action}`}
             aria-describedby={descriptionId}
-            disabled={!progress || (!attempt && !remainingCount)}
+            disabled={!progress}
             onClick={
-              choosingScope
-                ? toggleScope
-                : question
-                  ? expanded
-                    ? closeQuestion
-                    : openQuestion
-                  : remainingCount
-                    ? toggleScope
-                    : continueLearning
+              isComplete
+                ? openMoreQuestions
+                : choosingScope
+                  ? toggleScope
+                  : question
+                    ? expanded
+                      ? closeQuestion
+                      : openQuestion
+                    : remainingCount
+                      ? toggleScope
+                      : undefined
             }
             aria-controls={!isComplete ? quizId : undefined}
             aria-expanded={
@@ -361,59 +396,21 @@ function QuestionPreview({ userId }: { userId: string | null }) {
         </div>
         <div id={quizId}>
           {scope && remainingCount > 0 && (
-            <div className="space-y-3 pb-4">
+            <div className="space-y-5 pb-4 pt-2">
               <h3
                 ref={scopeHeading}
                 tabIndex={-1}
-                className="text-sm font-semibold focus:outline-none"
+                className="sr-only focus:outline-none"
               >
                 학습 범위 선택
               </h3>
-              <label className="flex items-center gap-3 text-sm text-muted-foreground">
-                과목
-                <select
-                  value={scope.subject}
-                  className="min-h-11 min-w-0 rounded-lg border bg-background px-3 font-semibold text-foreground"
-                  onChange={(event) =>
-                    setScope({ subject: event.target.value, chapters: null })
-                  }
-                >
-                  {!subjects.includes(scope.subject) && (
-                    <option>{scope.subject}</option>
-                  )}
-                  {subjects.map((subject) => (
-                    <option key={subject}>{subject}</option>
-                  ))}
-                </select>
-              </label>
-              <fieldset className="min-w-0">
-                <legend className="text-sm text-muted-foreground">단원</legend>
-                <div className="mt-1 flex flex-wrap gap-2">
-                  {scopeChapters.map((chapter) => (
-                    <label
-                      key={chapter}
-                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedChapters.includes(chapter)}
-                        className="size-4 accent-brand"
-                        onChange={(event) =>
-                          setScope({
-                            ...scope,
-                            chapters: event.target.checked
-                              ? [...selectedChapters, chapter]
-                              : selectedChapters.filter(
-                                  (value) => value !== chapter,
-                                ),
-                          })
-                        }
-                      />
-                      {chapter}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <HomePreviewScope
+                value={scope}
+                subjects={subjects}
+                chapters={scopeChapters}
+                selectedChapters={selectedChapters}
+                onChange={setScope}
+              />
               {(scopeChapters.length === 0 || selectedChapters.length > 0) &&
                 !hasUnansweredInScope && (
                   <p role="status" className="text-sm text-muted-foreground">
@@ -583,6 +580,15 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                   disabled={!choiceId}
                   onClick={() => {
                     if (submittedAnswer) {
+                      if (attempt.position + 1 === attempt.questionIds.length) {
+                        setResult({
+                          correct: correctCount,
+                          total: attempt.questionIds.length,
+                          studyDate: progress.studyDate,
+                          questionIds: [...attempt.questionIds],
+                        });
+                        return;
+                      }
                       save({
                         ...progress,
                         attempt: { ...attempt, position: attempt.position + 1 },
@@ -605,6 +611,14 @@ function QuestionPreview({ userId }: { userId: string | null }) {
           ) : null}
         </div>
       </section>
+      <HomePreviewResult
+        result={result}
+        onClose={closeResult}
+        onMore={openMoreQuestions}
+        onAfterClose={() => {
+          if (!leavingForMore.current) focusPrompt();
+        }}
+      />
     </>
   );
 }
