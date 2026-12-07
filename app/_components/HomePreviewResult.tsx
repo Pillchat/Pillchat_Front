@@ -109,7 +109,7 @@ export default function HomePreviewResult({
             </svg>
             <div
               aria-hidden="true"
-              className="grid grid-cols-[1ch_auto_1ch] items-baseline justify-items-center gap-0.5 text-[36px] leading-none tabular-nums"
+              className="grid grid-cols-[1ch_auto_1ch] items-baseline justify-items-center gap-0.5 text-[36px] tabular-nums leading-none"
             >
               <span className="font-semibold text-brand">{correct}</span>
               <span className="text-[24px] font-normal text-muted-foreground/60">
