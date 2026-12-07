@@ -1,5 +1,7 @@
 "use client";
 
+import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
+
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight } from "lucide-react";
 import {
@@ -16,12 +18,18 @@ import {
 } from "@/lib/learning/handcraftedScope";
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 import { HANDCRAFTED_REVIEW_NOTICE } from "@/lib/legal/policy";
+import {
+  StudySubjectPicker,
+  StudyScopeOption,
+  StudyScopeTag,
+} from "./StudySelectionControls";
 
 export default function HandcraftedSetup({
   session: s,
 }: {
   session: LearningSession;
 }) {
+  const { restoreFocus } = usePointerAwareFocus();
   const initial =
     typeof window === "undefined"
       ? new URLSearchParams()
@@ -133,9 +141,9 @@ export default function HandcraftedSetup({
           scopeOptionsRef.current?.querySelector<HTMLButtonElement>(
             "button:not(:disabled)",
           ));
-    target?.focus({ preventScroll: true });
+    restoreFocus(target ?? null);
     focusScopeAfterChange.current = false;
-  }, [unitChosen, editingUnit, unitId, subjectId, unitOnly]);
+  }, [unitChosen, editingUnit, unitId, subjectId, unitOnly, restoreFocus]);
   function resetScope() {
     focusScopeAfterChange.current = true;
     setUnitId(null);
@@ -165,13 +173,6 @@ export default function HandcraftedSetup({
           .filter((value) => value > 0 && value <= maxQuestionCount)
           .sort((a, b) => a - b)
       : [];
-  const groups = options.reduce<Record<string, typeof options>>(
-    (result, item) => {
-      (result[item.categoryName || "과목"] ??= []).push(item);
-      return result;
-    },
-    {},
-  );
   const canStart =
     !s.disabled &&
     scopeReady &&
@@ -241,82 +242,38 @@ export default function HandcraftedSetup({
             </p>
           ) : (
             <>
-              <div>
-                <label
-                  htmlFor="handcrafted-subject"
-                  className="text-[13px] font-medium text-muted-foreground"
-                >
-                  과목
-                </label>
-                <div className="relative mt-1 flex min-h-14 items-center gap-3 rounded-md px-3 has-[select:focus-visible:not([data-pointer-focus])]:outline has-[select:focus-visible:not([data-pointer-focus])]:outline-2 has-[select:focus-visible:not([data-pointer-focus])]:outline-offset-2 has-[select:focus-visible:not([data-pointer-focus])]:outline-brand">
-                  <BookOpen
-                    aria-hidden="true"
-                    strokeWidth={1.5}
-                    className="size-7 shrink-0 fill-current text-brand"
-                  />
-                  <span aria-hidden="true" className="min-w-0 flex-1 py-1.5">
-                    <span className="block break-words text-base font-semibold leading-6 tracking-[-0.3px]">
-                      {selected?.name ??
-                        (options.length
-                          ? "학습 가능한 과목이 없어요"
-                          : "등록된 과목이 없어요")}
-                    </span>
-                    {selected && (
-                      <span className="mt-0.5 block text-xs leading-[18px] text-muted-foreground">
-                        {selected.categoryName || "과목"} ·{" "}
-                        {selected.availableCount}문항
-                      </span>
-                    )}
-                  </span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="size-[18px] shrink-0 text-muted-foreground"
-                  />
-                  <select
-                    id="handcrafted-subject"
-                    value={selected?.optionId ?? ""}
-                    disabled={s.disabled || !options.length}
-                    className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0 disabled:cursor-default"
-                    aria-describedby="handcrafted-subject-help"
-                    onPointerDown={(event) => {
-                      event.currentTarget.dataset.pointerFocus = "true";
-                    }}
-                    onKeyDown={(event) => {
-                      delete event.currentTarget.dataset.pointerFocus;
-                    }}
-                    onBlur={(event) => {
-                      delete event.currentTarget.dataset.pointerFocus;
-                    }}
-                    onChange={(event) => {
-                      const option = options.find(
-                        (item) => item.optionId === event.target.value,
-                      );
-                      if (!option || option.availableCount <= 0) return;
-                      setSubjectId(option.optionId);
-                      resetScope();
-                    }}
-                  >
-                    <option value="" disabled>
-                      {options.length
-                        ? "학습 가능한 과목이 없습니다"
-                        : "등록된 과목이 없습니다"}
-                    </option>
-                    {Object.entries(groups).map(([category, subjects]) => (
-                      <optgroup key={category} label={category}>
-                        {subjects.map((item) => (
-                          <option
-                            key={item.optionId}
-                            value={item.optionId}
-                            disabled={item.availableCount === 0}
-                          >
-                            {item.name} ({item.availableCount}문항)
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <StudySubjectPicker
+                id="handcrafted-subject"
+                value={selected?.optionId ?? ""}
+                selectedName={
+                  selected?.name ??
+                  (options.length
+                    ? "학습 가능한 과목이 없어요"
+                    : "등록된 과목이 없어요")
+                }
+                description={
+                  selected
+                    ? `${selected.categoryName || "과목"} · ${selected.availableCount}문항`
+                    : undefined
+                }
+                disabled={s.disabled || !options.length}
+                aria-describedby="handcrafted-subject-help"
+                options={options.map((item) => ({
+                  value: item.optionId,
+                  label: item.name,
+                  group: item.categoryName || "과목",
+                  detail: `${item.availableCount}문항`,
+                  disabled: item.availableCount === 0,
+                }))}
+                onValueChange={(value) => {
+                  const option = options.find(
+                    (item) => item.optionId === value,
+                  );
+                  if (!option || option.availableCount <= 0) return;
+                  setSubjectId(option.optionId);
+                  resetScope();
+                }}
+              />
               <section aria-labelledby="handcrafted-scope-label">
                 <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
                   <span
@@ -327,9 +284,8 @@ export default function HandcraftedSetup({
                   </span>
                   {unitChosen && !editingUnit && (
                     <>
-                      <button
+                      <StudyScopeTag
                         ref={changeUnitRef}
-                        type="button"
                         aria-label={`단원 변경, 선택한 범위 ${unit?.name ?? allUnitsLabel}`}
                         aria-controls="handcrafted-scope-options"
                         disabled={s.disabled}
@@ -337,16 +293,9 @@ export default function HandcraftedSetup({
                           focusScopeAfterChange.current = true;
                           setEditingUnit(true);
                         }}
-                        className="flex min-h-11 min-w-0 max-w-full items-center rounded-[8px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40"
                       >
-                        <span className="flex items-center gap-1 rounded-[8px] bg-brandSecondary px-3 py-1.5 text-xs font-semibold leading-5 text-brand dark:bg-brand/15 dark:text-primary-800">
-                          {unit?.name ?? allUnitsLabel}
-                          <ChevronDown
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0"
-                          />
-                        </span>
-                      </button>
+                        {unit?.name ?? allUnitsLabel}
+                      </StudyScopeTag>
                       {showTopics && (
                         <span
                           id="handcrafted-scope-hint"
@@ -380,9 +329,8 @@ export default function HandcraftedSetup({
                 >
                   {showTopics ? (
                     <>
-                      <button
-                        type="button"
-                        aria-pressed={allSelected}
+                      <StudyScopeOption
+                        selected={allSelected}
                         disabled={
                           s.disabled ||
                           !subject ||
@@ -393,36 +341,31 @@ export default function HandcraftedSetup({
                             allSelected ? [] : unit ? selectableTopicIds : null,
                           )
                         }
-                        className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${allSelected ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
                       >
                         전체
-                      </button>
+                      </StudyScopeOption>
                       {topics.map((topic) => (
-                        <button
-                          type="button"
+                        <StudyScopeOption
                           key={topic.topicId}
-                          aria-pressed={selectedIds.includes(topic.topicId)}
+                          selected={selectedIds.includes(topic.topicId)}
                           disabled={s.disabled || topic.availableCount === 0}
                           onClick={() => toggleTopic(topic.topicId)}
-                          className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${selectedIds.includes(topic.topicId) ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
                         >
                           {topic.name}
-                        </button>
+                        </StudyScopeOption>
                       ))}
                     </>
                   ) : (
                     [{ unitId: "", name: allUnitsLabel }, ...units].map(
                       (item) => (
-                        <button
-                          type="button"
+                        <StudyScopeOption
                           key={item.unitId}
-                          aria-pressed={unitChosen && unitId === item.unitId}
+                          selected={unitChosen && unitId === item.unitId}
                           disabled={s.disabled || !subject}
                           onClick={() => chooseUnit(item.unitId)}
-                          className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40 ${unitChosen && unitId === item.unitId ? "bg-brandSecondary text-brand dark:bg-brand/15 dark:text-primary-800" : "text-muted-foreground enabled:hover:text-foreground"}`}
                         >
                           {item.name}
-                        </button>
+                        </StudyScopeOption>
                       ),
                     )
                   )}

@@ -10,13 +10,52 @@ const entry = () => preview().find('button[aria-label^="오늘의"]');
 function press(text: string | RegExp) {
   if (
     typeof text === "string" &&
-    ["접기", "3문제 풀기", "이어서", "더 풀기"].includes(text)
+    ["접기", "3문제 풀기", "이어서"].includes(text)
   ) {
     entry().should("have.attr", "aria-label").and("include", text);
     entry().scrollIntoView().click();
     return;
   }
   preview().contains("button", text).scrollIntoView().click();
+}
+
+const resultDialog = () =>
+  cy.get('[role="dialog"]:contains("오늘의 문제 결과")');
+
+function confirmResult(correct?: number, total = 3) {
+  resultDialog().should("be.visible");
+  resultDialog()
+    .find('[role="progressbar"]')
+    .should("have.attr", "aria-valuemax", String(total));
+  if (correct !== undefined)
+    resultDialog()
+      .find('[role="progressbar"]')
+      .should("have.attr", "aria-valuenow", String(correct));
+  resultDialog()
+    .contains("button", /^확인$/)
+    .click();
+  resultDialog().should("not.exist");
+}
+
+function chooseSubject(name: string) {
+  preview().find('button[aria-haspopup="dialog"]').click();
+  cy.get('[role="dialog"]').find('input[type="search"]').type(name);
+  cy.get('[role="dialog"] [role="group"][aria-label="과목 선택"]')
+    .contains("button", name)
+    .click();
+  cy.get('[role="dialog"]').should("not.exist");
+}
+
+function chooseUnit(name: string) {
+  preview().then(($section) => {
+    if ($section.find('button[aria-label^="단원 변경"]').length) {
+      preview().find('button[aria-label^="단원 변경"]').click();
+    }
+  });
+  preview()
+    .find('[role="group"][aria-label="단원 선택"]')
+    .contains("button", name)
+    .click();
 }
 
 function capture(state: string, focused = false) {
@@ -57,6 +96,7 @@ describe("홈 미리보기 문제", () => {
 
   function startPreview() {
     press("3문제 풀기");
+    chooseUnit("전체 단원");
     press("문제 풀기 시작");
   }
 
@@ -66,15 +106,55 @@ describe("홈 미리보기 문제", () => {
     entry().should("have.attr", "aria-expanded", "false");
     press("3문제 풀기");
     preview().contains("h3", "학습 범위 선택").should("be.focused");
-    preview().find("select").should("have.value", "약물치료학");
-    preview().contains("label", "내분비").find("input").uncheck();
-    preview().contains("label", "위장관").find("input").uncheck();
+    preview()
+      .find('button[aria-haspopup="dialog"]')
+      .should("contain.text", "약물치료학");
+    preview().find('input[type="checkbox"]').should("not.exist");
+    preview().find('button[aria-label^="단원 변경"]').should("not.exist");
     preview().contains("button", "문제 풀기 시작").should("be.disabled");
-    preview().contains("label", "위장관").find("input").check();
+    capture("scope-options", true);
+    chooseUnit("위장관");
+    preview()
+      .find('button[aria-label^="단원 변경"]')
+      .should("be.focused")
+      .and("contain.text", "위장관")
+      .and("have.css", "outline-width", "0px");
+    preview()
+      .find('[role="group"][aria-label="단원 선택"]')
+      .should("not.be.visible");
+    capture("scope-selected", true);
     press("문제 풀기 시작");
     preview().contains("약물치료학 · 위장관").should("be.visible");
     cy.reload();
     preview().contains("약물치료학 · 위장관").should("be.visible");
+  });
+
+  it("과목 선택은 검색 가능한 앱 시트로 열리고 닫으면 기존 단원을 유지한다", () => {
+    cy.viewport(320, 568);
+    press("3문제 풀기");
+    chooseUnit("위장관");
+    preview().find('button[aria-haspopup="dialog"]').click();
+    cy.get('[role="dialog"]')
+      .should("be.visible")
+      .within(() => {
+        cy.contains("과목을 골라주세요").should("be.focused");
+        cy.get('button[aria-pressed="true"]').should(
+          "contain.text",
+          "약물치료학",
+        );
+        cy.get('input[type="search"]').type("없는 과목");
+        cy.contains("선택 가능한 검색 결과가 없어요.").should("be.visible");
+        cy.get('button[aria-label="검색어 지우기"]').click();
+        cy.contains("button", "약물치료학").should("be.visible");
+      });
+    expectNoHorizontalOverflow();
+    capture("subject-picker");
+    cy.get('[role="dialog"]').type("{esc}");
+    cy.get('[role="dialog"]').should("not.exist");
+    preview().find('button[aria-haspopup="dialog"]').should("be.focused");
+    preview()
+      .find('button[aria-label^="단원 변경"]')
+      .should("contain.text", "위장관");
   });
 
   it("다른 과목을 선택하고 변경해도 풀이 기록과 하루 3문제 한도가 유지된다", () => {
@@ -96,7 +176,8 @@ describe("홈 미리보기 문제", () => {
     cy.reload();
     press("3문제 풀기");
     cy.wait("@previewCatalog");
-    preview().find("select").select("예방약학");
+    chooseSubject("예방약학");
+    chooseUnit("역학과 선별검사");
     press("문제 풀기 시작");
     preview().contains("예방약학 · 역학과 선별검사").should("be.visible");
     preview().find('input[value="A"]').check();
@@ -106,12 +187,12 @@ describe("홈 미리보기 문제", () => {
     preview().contains("2 / 3").should("be.visible");
     press("과목 변경");
     cy.wait("@previewCatalog");
-    preview().find("select").select("약물치료학");
+    chooseSubject("약물치료학");
     press("선택 접기");
     preview().contains("예방약학 · 역학과 선별검사").should("be.visible");
     press("과목 변경");
-    preview().find("select").select("약물치료학");
-    preview().contains("label", "위장관").find("input").uncheck();
+    chooseSubject("약물치료학");
+    chooseUnit("내분비");
     press("문제 풀기 시작");
     preview().contains("약물치료학 · 내분비").should("be.visible");
     preview().contains("2 / 3").should("be.visible");
@@ -120,7 +201,8 @@ describe("홈 미리보기 문제", () => {
       press("정답 확인");
       press(next);
     }
-    preview().contains("오늘의 문제 완료").should("be.visible");
+    confirmResult();
+    preview().contains("오늘의 문제를 전부 풀었습니다!").should("be.visible");
     preview().contains("button", "과목 변경").should("not.exist");
     cy.window().then((win) => {
       const saved = JSON.parse(
@@ -156,23 +238,32 @@ describe("홈 미리보기 문제", () => {
     cy.viewport(390, 844);
     press("3문제 풀기");
     cy.wait("@previewCatalog");
+    preview().contains("button", "심혈관질환").should("be.visible");
+    chooseSubject("의약품분석학");
     preview()
-      .contains("label", "심혈관질환")
-      .find("input")
-      .should("be.checked");
-    preview().find("select").select("의약품분석학");
-    preview().find('fieldset input[type="checkbox"]').should("have.length", 2);
-    preview().contains("label", "내분비").should("not.exist");
-    preview().contains("label", "위장관").should("not.exist");
-    preview().contains("label", "심혈관질환").should("not.exist");
-    preview().contains("label", "중화적정법").find("input").uncheck();
+      .find('[role="group"][aria-label="단원 선택"] button')
+      .should("have.length", 3);
+    preview().contains("button", "내분비").should("not.exist");
+    preview().contains("button", "위장관").should("not.exist");
+    preview().contains("button", "심혈관질환").should("not.exist");
+    chooseUnit("분광광도법");
     preview()
-      .contains("label", "분광광도법")
-      .find("input")
-      .should("be.checked");
+      .find('button[aria-label^="단원 변경"]')
+      .should("contain.text", "분광광도법");
+    chooseUnit("중화적정법");
+    preview()
+      .find('button[aria-label^="단원 변경"]')
+      .should("contain.text", "중화적정법");
+    chooseUnit("분광광도법");
     press("문제 풀기 시작");
     preview().contains("의약품분석학 · 분광광도법").should("be.visible");
     preview().contains("분광광도법 미리보기 문제").should("be.visible");
+    preview().find('input[value="A"]').check();
+    press("정답 확인");
+    press("결과 보기");
+    confirmResult(1, 1);
+    entry().should("be.enabled").and("contain.text", "2문제 풀기");
+    preview().contains("오늘의 문제를 전부 풀었습니다!").should("not.exist");
   });
 
   it("단원 선택 후 새로고침해도 저장된 순서와 채점 결과를 유지한다", () => {
@@ -248,15 +339,21 @@ describe("홈 미리보기 문제", () => {
     preview().find('input[value="D"]').check();
     press("정답 확인");
     press("결과 보기");
+    // The last explanation stays mounted until the result is acknowledged.
+    preview().find('input[type="radio"]').should("have.length", 5);
+    resultDialog()
+      .find('[role="progressbar"]')
+      .should("have.attr", "aria-valuetext", "3문제 중 2문제 정답");
+    confirmResult(2);
     preview().contains("2/3 문제 정답").should("be.visible");
     preview().contains("미리보기 완료").should("not.exist");
     preview().contains("오늘의 미리보기").should("not.exist");
-    press("더 풀기");
-    cy.location("pathname", { timeout: 15000 }).should(
-      "eq",
-      "/questionbank/handcrafted",
-    );
-    cy.contains("header", "전문검수문제").should("be.visible");
+    preview()
+      .contains("h2", "오늘의 문제를 전부 풀었습니다!")
+      .should("be.focused");
+    entry().should("be.enabled").and("have.text", "더 풀기");
+    cy.get('[data-bottom-navigation] a[href="/mypage"]').click();
+    cy.location("pathname", { timeout: 15000 }).should("eq", "/mypage");
     cy.go("back");
     preview().contains("2/3 문제 정답").should("be.visible");
     cy.reload();
@@ -400,7 +497,7 @@ describe("홈 미리보기 문제", () => {
     });
   });
 
-  it("오늘의 문제 완료 후 더 풀기는 결제 조회 없이 전문검수문제로 이동한다", () => {
+  it("오늘의 문제 완료 기록을 유지하고 더 풀기로 전문검수문제에 이동한다", () => {
     cy.viewport(390, 844);
     const subscription = cy.stub().as("subscription");
     cy.intercept("GET", "**/api/subscription/my*", (req) => {
@@ -416,13 +513,142 @@ describe("홈 미리보기 문제", () => {
       press("정답 확인");
       press(index < 2 ? "다음 문제" : "결과 보기");
     }
-    press("더 풀기");
-    cy.location("pathname", { timeout: 15000 }).should(
-      "eq",
-      "/questionbank/handcrafted",
+    for (const width of [390, 320]) {
+      cy.viewport(width, 568);
+      resultDialog().should("be.visible");
+      resultDialog()
+        .find('[role="progressbar"]')
+        .should("have.attr", "aria-valuenow", "1");
+      expectNoHorizontalOverflow();
+    }
+    capture("result-ring");
+    confirmResult(1);
+    const expectComplete = () => {
+      preview().should("be.visible");
+      preview()
+        .contains("h2", "오늘의 문제를 전부 풀었습니다!")
+        .should("be.visible");
+      entry()
+        .should("be.visible")
+        .and("be.enabled")
+        .and("have.text", "더 풀기");
+      preview().find('input[type="radio"]').should("not.exist");
+      cy.location("pathname").should("eq", "/");
+    };
+    expectComplete();
+    for (const width of [390, 320]) {
+      cy.viewport(width, 844);
+      expectComplete();
+      expectNoHorizontalOverflow();
+    }
+    capture("completed");
+    cy.reload();
+    expectComplete();
+    cy.window().then((win) =>
+      win.dispatchEvent(new win.Event("pillchat:resume")),
     );
+    expectComplete();
     cy.get("@subscription").should("not.have.been.called");
+    cy.contains("button", "기록 보기").then(($record) => {
+      entry()
+        .should("have.css", "background-color", $record.css("background-color"))
+        .and("have.css", "color", $record.css("color"));
+    });
+    entry().click();
+    cy.location("pathname").should("eq", "/questionbank/handcrafted");
+    cy.go("back");
+    expectComplete();
+    preview().contains("1/3 문제 정답").should("be.visible");
   });
+
+  it("결과 모달의 더 풀기는 완료 기록을 저장하고 전문검수문제로 이동한다", () => {
+    cy.viewport(320, 568);
+    startPreview();
+    for (let index = 0; index < 3; index++) {
+      preview().find('input[value="A"]').check();
+      press("정답 확인");
+      press(index < 2 ? "다음 문제" : "결과 보기");
+    }
+    resultDialog()
+      .contains("button", /^확인$/)
+      .then(($confirm) => {
+        resultDialog()
+          .contains("button", /^더 풀기$/)
+          .should(($more) => {
+            const confirm = $confirm[0].getBoundingClientRect();
+            const more = $more[0].getBoundingClientRect();
+            expect(more.top).to.equal(confirm.top);
+            expect(more.left).to.be.greaterThan(confirm.right);
+            expect(more.height).to.be.at.least(44);
+          });
+      });
+    expectNoHorizontalOverflow();
+    resultDialog()
+      .contains("button", /^더 풀기$/)
+      .click();
+    cy.location("pathname").should("eq", "/questionbank/handcrafted");
+    cy.window().then((win) => {
+      const progress = JSON.parse(
+        win.localStorage.getItem("pillchat:home-preview:v1:layout-user")!,
+      );
+      expect(progress.submitted).to.have.length(3);
+      expect(progress.attempt.position).to.equal(3);
+      expect(progress.attempt.answers).to.have.length(3);
+    });
+    cy.go("back");
+    resultDialog().should("not.exist");
+    preview().contains("1/3 문제 정답").should("be.visible");
+    entry().should("be.enabled").and("have.text", "더 풀기");
+    cy.reload();
+    preview().contains("1/3 문제 정답").should("be.visible");
+    entry().should("be.enabled").and("have.text", "더 풀기");
+  });
+
+  for (const correct of [0, 3]) {
+    it(`${correct}/3 결과를 표시하고 닫기·새로고침 후에도 완료 기록을 유지한다`, () => {
+      cy.intercept(
+        "GET",
+        "**/api/learning/handcrafted/daily-preview",
+        Array.from({ length: 3 }, (_, index) => ({
+          id: `bank:${index + 500}`,
+          subject: "예방약학",
+          chapter: "역학",
+          stem: `결과 확인 문제 ${index + 1}`,
+          choices: [
+            { id: "A", text: "정답 보기" },
+            { id: "B", text: "오답 보기" },
+          ],
+          correctChoiceId: "A",
+          explanation: "결과 확인 해설",
+        })),
+      ).as("resultQuestions");
+      cy.viewport(390, 844);
+      press("3문제 풀기");
+      cy.wait("@resultQuestions");
+      chooseSubject("예방약학");
+      chooseUnit("전체 단원");
+      press("문제 풀기 시작");
+      for (let index = 0; index < 3; index++) {
+        preview()
+          .find(`input[value="${correct ? "A" : "B"}"]`)
+          .check();
+        press("정답 확인");
+        press(index < 2 ? "다음 문제" : "결과 보기");
+      }
+      resultDialog()
+        .find('[role="progressbar"]')
+        .should("have.attr", "aria-valuenow", String(correct))
+        .and("have.attr", "aria-valuemax", "3");
+      resultDialog().type("{esc}");
+      resultDialog().should("not.exist");
+      entry().should("be.enabled").and("have.text", "더 풀기");
+      preview().contains(`${correct}/3 문제 정답`).should("be.visible");
+      cy.reload();
+      resultDialog().should("not.exist");
+      entry().should("be.enabled").and("have.text", "더 풀기");
+      preview().contains(`${correct}/3 문제 정답`).should("be.visible");
+    });
+  }
 
   it("320px 홈에서 출석·랜덤 문제·학습 정보를 모두 표시한다", () => {
     cy.viewport(320, 568);
@@ -430,6 +656,8 @@ describe("홈 미리보기 문제", () => {
     expectNoHorizontalOverflow();
     capture("320-home");
     press("3문제 풀기");
+    expectNoHorizontalOverflow();
+    chooseUnit("전체 단원");
     expectNoHorizontalOverflow();
     press("문제 풀기 시작");
     preview().contains("1 / 3").should("be.visible");
