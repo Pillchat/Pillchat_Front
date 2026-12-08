@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
 import { fetchAPI } from "@/lib/client/fetch";
+import { isMembershipActive, readMembership } from "@/lib/client/membership";
+import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
 import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
   getPreviewQuestion,
@@ -30,6 +32,7 @@ import HomePreviewScope, {
   type PreviewScopeSelection,
 } from "./HomePreviewScope";
 import HomePreviewResult, { type PreviewResult } from "./HomePreviewResult";
+import { QuestionContent } from "@/components/learning/QuestionContent";
 
 export default function HomeQuestionPreview() {
   const userId = useAuthIdentity();
@@ -84,7 +87,6 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const changeSubjectButton = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const promptId = useId();
-  const contextId = `${promptId}-context`;
 
   useEffect(() => {
     let timer: number;
@@ -291,9 +293,16 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     requestAnimationFrame(() => restoreFocus(actionButton.current));
   }
 
-  function openMoreQuestions() {
+  async function openMoreQuestions() {
     leavingForMore.current = true;
     closeResult();
+    if (MEMBERSHIP_CHECKOUT_ENABLED && remainingCount === 0) {
+      const membership = await readMembership().catch(() => undefined);
+      if (!isMembershipActive(membership)) {
+        router.push("/membership");
+        return;
+      }
+    }
     router.push("/questionbank/handcrafted");
   }
 
@@ -466,23 +475,17 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                   ref={questionStart}
                   className="mt-3 scroll-mt-24 space-y-2.5"
                 >
-                  {question.context && (
-                    <p
-                      id={contextId}
-                      className="whitespace-pre-wrap break-words break-keep text-body-large leading-relaxed"
-                    >
-                      {question.context}
-                    </p>
-                  )}
-                  <h3
-                    id={promptId}
-                    ref={focusTarget}
-                    tabIndex={-1}
-                    aria-describedby={question.context ? contextId : undefined}
-                    className="whitespace-pre-wrap break-words break-keep text-title-large focus:outline-none"
-                  >
-                    {question.stem}
-                  </h3>
+                  <QuestionContent
+                    heading="h3"
+                    headingProps={{
+                      id: promptId,
+                      ref: focusTarget,
+                      tabIndex: -1,
+                    }}
+                    stem={question.stem}
+                    referenceContent={question.context}
+                    body={question.body}
+                  />
                 </div>
                 <fieldset
                   aria-labelledby={promptId}

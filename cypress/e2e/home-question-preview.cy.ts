@@ -497,14 +497,15 @@ describe("홈 미리보기 문제", () => {
     });
   });
 
-  it("오늘의 문제 완료 기록을 유지하고 더 풀기로 전문검수문제에 이동한다", () => {
+  it("오늘의 문제 완료 기록을 유지하고 활성 이용권이 있으면 더 풀기로 전문검수문제에 이동한다", () => {
     cy.viewport(390, 844);
     const subscription = cy.stub().as("subscription");
     cy.intercept("GET", "**/api/subscription/my*", (req) => {
       subscription();
       req.reply({
-        statusCode: 404,
-        body: { code: "MEMBERSHIP_CHECKOUT_DISABLED" },
+        planName: "필챗 패스",
+        passDays: 15,
+        endDate: "2099-12-31T14:59:59Z",
       });
     });
     startPreview();
@@ -561,8 +562,13 @@ describe("홈 미리보기 문제", () => {
     preview().contains("1/3 문제 정답").should("be.visible");
   });
 
-  it("결과 모달의 더 풀기는 완료 기록을 저장하고 전문검수문제로 이동한다", () => {
+  it("이용권이 없으면 결과 모달의 더 풀기로 결제 페이지에 이동하고 완료 기록을 유지한다", () => {
     cy.viewport(320, 568);
+    cy.intercept("GET", "**/api/subscription/my*", {
+      planName: "무료",
+      passDays: null,
+      endDate: null,
+    });
     startPreview();
     for (let index = 0; index < 3; index++) {
       preview().find('input[value="A"]').check();
@@ -586,7 +592,7 @@ describe("홈 미리보기 문제", () => {
     resultDialog()
       .contains("button", /^더 풀기$/)
       .click();
-    cy.location("pathname").should("eq", "/questionbank/handcrafted");
+    cy.location("pathname").should("eq", "/membership");
     cy.window().then((win) => {
       const progress = JSON.parse(
         win.localStorage.getItem("pillchat:home-preview:v1:layout-user")!,
@@ -678,16 +684,17 @@ describe("홈 미리보기 문제", () => {
         "h3",
         "이 정보를 바탕으로 할 때 처방된 인슐린으로 적절한 것은 무엇인가?",
       )
-      .should("have.css", "font-weight", "600")
+      .should("have.css", "font-weight", "700")
       .and("have.css", "font-size", "16px")
       .then(($prompt) => {
         const contextId = $prompt.attr("aria-describedby");
         expect(contextId).to.be.a("string");
         preview()
           .find(`[id="${contextId}"]`)
+          .find('[data-question-content="context"]')
           .should("contain.text", "48세 남자가 약국에 방문하여")
           .and("have.css", "font-weight", "400")
-          .and("have.css", "line-height", "26px");
+          .and("have.css", "line-height", "28px");
       });
 
     preview().find('input[value="B"]').check();

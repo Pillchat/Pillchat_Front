@@ -14,11 +14,16 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
+import { cn } from "@/lib/utils";
 
 const focus =
   "focus:outline-none [&:focus-visible:not([data-pointer-focus])]:outline [&:focus-visible:not([data-pointer-focus])]:outline-2 [&:focus-visible:not([data-pointer-focus])]:outline-offset-2 [&:focus-visible:not([data-pointer-focus])]:outline-brand";
 
-export default function MembershipPaymentGuide() {
+export default function MembershipPaymentGuide({
+  className,
+}: {
+  className?: string;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const { focusProps, restoreFocus } = usePointerAwareFocus();
@@ -30,7 +35,11 @@ export default function MembershipPaymentGuide() {
           ref={trigger}
           type="button"
           {...focusProps}
-          className={`mt-4 flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left text-[13px] text-muted-foreground ${focus}`}
+          className={cn(
+            "mt-4 flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left text-[13px] text-muted-foreground",
+            focus,
+            className,
+          )}
         >
           이용·결제 안내 및 약관
           <ChevronRight aria-hidden="true" className="size-3.5" />

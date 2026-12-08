@@ -1,5 +1,7 @@
 "use client";
 
+import { QuestionContent } from "@/components/learning/QuestionContent";
+
 import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
@@ -256,9 +258,12 @@ const SolvePage = () => {
         }
       >
         {showPassage && (
-          <p className="mb-6 text-base font-medium leading-relaxed text-foreground">
-            {currentQuestion.passage}
-          </p>
+          <div className="mb-6">
+            <QuestionContent
+              stem={currentQuestion.passage}
+              body={currentQuestion.body}
+            />
+          </div>
         )}
         {renderQuestionInput()}
         {gradingState === "graded" && (
@@ -284,9 +289,12 @@ const SolvePage = () => {
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="px-6 py-4">
           {showPassage && (
-            <p className="mb-6 text-base font-medium leading-relaxed text-foreground">
-              {currentQuestion.passage}
-            </p>
+            <div className="mb-6">
+              <QuestionContent
+                stem={currentQuestion.passage}
+                body={currentQuestion.body}
+              />
+            </div>
           )}
           {renderQuestionInput()}
         </div>

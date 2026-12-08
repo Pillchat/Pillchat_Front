@@ -243,6 +243,7 @@ const PremiumPage = () => {
             id: q.id,
             questionType: q.type,
             passage: q.content,
+            body: q.body,
             choices: mapChoices(q.choices),
             // This request generates a single selected subject; server labels may be stale.
             subject: selectedSubject.name,

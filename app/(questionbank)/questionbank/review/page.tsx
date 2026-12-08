@@ -225,6 +225,7 @@ const ReviewListPage = () => {
             id: q.id,
             questionType: q.type,
             passage: q.content,
+            body: q.body,
             choices: mapChoices(q.choices),
             subject: q.subject,
             hint: q.hint,

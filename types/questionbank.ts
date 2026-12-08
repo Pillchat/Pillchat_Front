@@ -1,3 +1,5 @@
+import type { QuestionBody } from "@/lib/learning/questionContent";
+
 /** 문제 생성 출처 */
 export type QuizSourceType = "PDF" | "PREMIUM" | "REVIEW" | "BOOKMARK";
 
@@ -67,6 +69,7 @@ export interface ServerQuestion {
   type: QuestionType;
   subject: string;
   content: string;
+  body?: QuestionBody | null;
   choices: string[] | null;
   answer: string;
   explanation: string | null;
@@ -91,6 +94,7 @@ export interface QuizStartResponse {
     type: QuestionType;
     subject: string;
     content: string;
+    body?: QuestionBody | null;
     choices: string[] | null;
     hint?: string | null;
   }>;
@@ -131,6 +135,7 @@ export interface QuizResultResponse {
     questionType: QuestionType;
     subject: string;
     content: string;
+    body?: QuestionBody | null;
     choices: string[];
     correctAnswer: string;
     explanation: string;
@@ -156,6 +161,7 @@ export interface ReviewQuestionResponse {
   questionType: QuestionType;
   subject: string;
   content: string;
+  body?: QuestionBody | null;
   choices: string[];
   answer: string;
   explanation: string;
@@ -248,6 +254,7 @@ export interface QuizQuestion {
   id: number;
   questionType: QuestionType;
   passage: string;
+  body?: QuestionBody | null;
   choices: Choice[];
   correctAnswer?: string; // 채점 후 서버에서 받은 정답
   explanation?: string; // 채점 후 서버에서 받은 해설

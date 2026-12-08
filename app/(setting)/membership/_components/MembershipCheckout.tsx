@@ -1,8 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { Check } from "lucide-react";
-import { HiCreditCard } from "react-icons/hi2";
+import { Check, ShieldCheck } from "lucide-react";
 import { BookOpen } from "@/components/home/icons";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
 import { screenUI } from "@/components/ui/screen-styles";
@@ -15,6 +14,13 @@ import MembershipPaymentGuide from "./MembershipPaymentGuide";
 import MembershipStateScreen from "./MembershipStateScreen";
 
 const price = (value: number) => `${value.toLocaleString("ko-KR")}원`;
+const [shortPass, longPass] = MEMBERSHIP_PASSES;
+const benefits = [
+  "전문검수문제 무제한 풀이",
+  "선지별 해설로 정답과 오답 이해",
+  "틀린 문제와 저장한 문제 반복 복습",
+  "학습 기록과 약점공략으로 진도 확인",
+];
 const focus =
   "focus:outline-none [&:focus-visible:not([data-pointer-focus])]:outline [&:focus-visible:not([data-pointer-focus])]:outline-2 [&:focus-visible:not([data-pointer-focus])]:outline-offset-2 [&:focus-visible:not([data-pointer-focus])]:outline-brand [&:focus[data-pointer-focus]]:outline-0";
 
@@ -56,7 +62,6 @@ function Checkout({ userId }: { userId: string | null }) {
     : null;
   const pending = pendingPurchase !== null;
   const unavailable = !userId || membership.isFetching || membership.isError;
-  const label = buying ? "결제 확인 중" : "결제하기";
 
   const busy = buying || checking || membership.isFetching;
   let state: ComponentProps<typeof MembershipStateScreen> | null = null;
@@ -193,123 +198,125 @@ function Checkout({ userId }: { userId: string | null }) {
         backHref="/mypage"
         separator={false}
       />
-      <main className="mx-auto w-full max-w-[560px] flex-1 px-6 pb-8 pt-2 md:px-10">
-        <section aria-labelledby="membership-title">
-          <p className="flex items-center gap-2 text-[13px] font-semibold leading-5 text-brand">
+      <main className="mx-auto w-full max-w-[480px] flex-1 px-5 pb-4 pt-6 sm:px-8">
+        <section
+          aria-labelledby="membership-title"
+          className="border-b border-border pb-6"
+        >
+          <p className="flex items-center gap-2 text-sm font-semibold leading-5 text-brand">
             <BookOpen aria-hidden="true" className="size-5 shrink-0" />
-            필챗 패스
+            약대생을 위한 필챗 패스
           </p>
           <h1
             id="membership-title"
-            className="mt-3 break-keep text-[22px] font-bold leading-[30px] tracking-normal"
+            className="mt-3 break-keep text-[clamp(1.375rem,6.7vw,1.875rem)] font-bold leading-tight tracking-[-0.035em]"
           >
-            카공 커피 한 잔 값으로
-            <br />한 달 치 공부 끝내자!
+            읽기만 하는 공부는 그만,
+            <br />
+            이번 시험은 문제로 끝내자!
           </h1>
-          <p className="mt-3 text-[13px] leading-[22px] tracking-[0.1px] text-muted-foreground">
-            전문가가 만들고 검수한 문제를 풀어요.
+          <p className="mt-3 break-keep text-[13px] leading-5 text-muted-foreground">
+            <span className="underline decoration-brand/50 decoration-2 underline-offset-2">
+              커피 한 잔
+            </span>
+            보다 부담 없는 시험 대비
           </p>
+          <ul className="mt-4 grid gap-2.5">
+            {benefits.map((benefit) => (
+              <li
+                key={benefit}
+                className="flex items-start gap-2.5 break-keep text-[15px] leading-[22px]"
+              >
+                <Check
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-brand"
+                />
+                {benefit}
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section
-          aria-label="내 이용권"
-          className="mt-10 grid min-h-8 grid-cols-[76px_minmax(0,1fr)] items-start gap-x-3 py-1"
+        <fieldset
+          disabled={unavailable || buying || pending}
+          className="mt-5 min-w-0"
         >
-          <p className="flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">
-            <HiCreditCard aria-hidden="true" className="size-[18px] shrink-0" />
-            내 이용권
-          </p>
-          <p className="min-w-0 text-right text-[13px] leading-5">
-            이용 중인 패스가 없어요
-          </p>
-        </section>
-
-        <section aria-label="이용권 선택">
-          <fieldset
-            disabled={unavailable || buying || pending}
-            className="mt-5 min-w-0"
-          >
-            <legend className="mb-5 w-full text-[13px] font-medium leading-5 text-muted-foreground">
-              <span className="flex items-center justify-between gap-3">
-                <span>이용 기간 선택</span>
-                <span className="whitespace-nowrap text-xs font-normal">
-                  자동 갱신 없음
-                </span>
-              </span>
-            </legend>
-            <div className="grid gap-4">
-              {MEMBERSHIP_PASSES.map((pass) => {
-                const selected = selectedPass?.days === pass.days;
-                return (
-                  <button
-                    key={pass.days}
-                    type="button"
-                    name="membership-pass"
-                    value={pass.days}
-                    aria-label={pass.name}
-                    aria-pressed={selected}
-                    {...focusProps}
-                    onClick={() =>
-                      setSelectedPass((current) =>
-                        current?.days === pass.days ? undefined : pass,
-                      )
-                    }
-                    className={`grid min-h-[78px] w-full min-w-0 cursor-pointer grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] px-4 py-4 text-left transition-colors disabled:cursor-default motion-reduce:transition-none ${focus} ${selected ? "bg-brandSecondary" : "bg-muted/35"}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`flex size-5 shrink-0 items-center justify-center rounded-full ${selected ? "bg-brand text-white" : "bg-muted text-muted-foreground/40"}`}
-                    >
-                      <Check className="size-3.5" strokeWidth={2.5} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[18px] font-semibold leading-6 tracking-[-0.3px]">
-                        {pass.days}일
-                      </span>
-                      <span className="mt-1 block text-xs leading-[18px] text-muted-foreground">
-                        {pass.days === 15
-                          ? "짧게 집중할 때"
-                          : "꾸준히 이어갈 때"}
-                      </span>
-                    </span>
-                    <span
-                      className={`whitespace-nowrap text-[20px] font-semibold tabular-nums leading-7 tracking-[-0.4px] ${selected ? "text-brand" : "text-foreground"}`}
-                    >
-                      {pass.price.toLocaleString("ko-KR")}
-                      <span className="ml-0.5 text-[13px] font-medium">원</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-          <MembershipPaymentGuide />
-        </section>
-      </main>
-
-      <footer className="sticky bottom-0 z-20 mx-auto w-full max-w-[560px] bg-background px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4 md:px-10">
-        {selectedPass && (
-          <div className="mb-4 flex items-center justify-between gap-4">
-            <span className="text-[13px] font-medium text-foreground">
-              <span className="block">결제 금액</span>
-              <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
-                {selectedPass.name}
+          <legend className="mb-3 w-full">
+            <span className="flex items-center justify-between gap-3">
+              <span className="text-base font-bold">이용 기간 선택</span>
+              <span className="whitespace-nowrap text-xs text-muted-foreground underline decoration-brand/50 decoration-2 underline-offset-2">
+                자동 갱신 없음
               </span>
             </span>
-            <output
-              aria-label="결제 금액"
-              aria-live="polite"
-              aria-atomic="true"
-              className="text-2xl font-semibold tabular-nums tracking-normal text-brand"
-            >
-              {price(selectedPass.price)}
-            </output>
+          </legend>
+          <div className="grid gap-3">
+            {MEMBERSHIP_PASSES.map((pass) => {
+              const selected = selectedPass?.days === pass.days;
+              const recommended = pass === longPass;
+              return (
+                <button
+                  key={pass.days}
+                  type="button"
+                  name="membership-pass"
+                  value={pass.days}
+                  aria-label={pass.name}
+                  aria-pressed={selected}
+                  {...focusProps}
+                  onClick={() =>
+                    setSelectedPass((current) =>
+                      current?.days === pass.days ? undefined : pass,
+                    )
+                  }
+                  className={`grid min-h-[78px] w-full min-w-0 cursor-pointer grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-xl border px-3.5 py-3.5 text-left transition-colors disabled:cursor-default motion-reduce:transition-none ${focus} ${selected ? "border-brand bg-brandSecondary dark:bg-brand/10" : "border-border bg-background"}`}
+                >
+                  {recommended && (
+                    <span className="col-span-full flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">
+                        추천
+                      </span>
+                      <span className="text-xs font-semibold tabular-nums text-brand">
+                        하루 {price(Math.round(pass.price / pass.days))}
+                      </span>
+                    </span>
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-5 shrink-0 items-center justify-center rounded-full ${selected ? "bg-brand text-brand-foreground" : "border border-muted-foreground/45"}`}
+                  >
+                    {selected && (
+                      <Check className="size-3.5" strokeWidth={2.5} />
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-lg font-bold leading-6 tracking-tight">
+                      {pass.days}일
+                    </span>
+                    <span className="mt-0.5 block break-keep text-xs leading-[18px] text-muted-foreground">
+                      {recommended
+                        ? `${price(pass.price - shortPass.price)}으로 ${pass.days - shortPass.days}일 더`
+                        : "시험 직전 집중 학습"}
+                    </span>
+                  </span>
+                  <span className="whitespace-nowrap text-[22px] font-bold tabular-nums leading-7 tracking-tight">
+                    {price(pass.price)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        )}
+        </fieldset>
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs leading-5 text-muted-foreground">
+          <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+          <span className="break-keep">
+            한 번만 결제하고, 기간이 끝나면 자동 만료돼요.
+          </span>
+        </p>
+      </main>
+
+      <footer className="sticky bottom-0 z-20 mx-auto flex w-full max-w-[480px] flex-col bg-background px-5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-8">
         <button
           type="button"
-          aria-label="결제하기"
-          aria-busy={buying}
+          name="membership-checkout"
           {...focusProps}
           disabled={
             !selectedPass ||
@@ -321,8 +328,11 @@ function Checkout({ userId }: { userId: string | null }) {
           onClick={() => void purchase()}
           className={`${screenUI.primary} w-full ${focus}`}
         >
-          {label}
+          {selectedPass
+            ? `${selectedPass.days}일 패스 ${price(selectedPass.price)} 결제하기`
+            : "결제하기"}
         </button>
+        <MembershipPaymentGuide className="mt-0 w-auto self-center px-2" />
       </footer>
     </div>
   );

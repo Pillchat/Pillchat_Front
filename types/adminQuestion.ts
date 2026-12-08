@@ -11,6 +11,7 @@ export type AdminQuestionDraft = {
   subject: string;
   topic: string;
   subtopic: string;
+  context?: string;
   prompt: string;
   referenceContent: string;
   choices: AdminQuestionChoice[];

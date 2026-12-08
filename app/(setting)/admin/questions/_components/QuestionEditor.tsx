@@ -241,11 +241,22 @@ export function QuestionEditor({
             </div>
             {(
               [
-                ["prompt", "문제 본문", "문제 내용을 입력해 주세요"],
+                [
+                  "context",
+                  "상황 설명 (선택)",
+                  "환자 사례와 문제의 배경을 입력해 주세요",
+                ],
                 [
                   "referenceContent",
-                  "자료 / 제시문 (선택)",
-                  "문제에 필요한 자료나 제시문을 입력해 주세요",
+                  "제시 자료 (선택)",
+                  "병력, 검사 수치, 표 등 정답 판단에 필요한 자료를 입력해 주세요",
+                ],
+                [
+                  "prompt",
+                  question.context === undefined
+                    ? "질문 또는 기존 원문"
+                    : "질문",
+                  "답해야 할 질문을 입력해 주세요",
                 ],
               ] as const
             ).map(([key, label, placeholder]) => (
@@ -255,7 +266,7 @@ export function QuestionEditor({
                 </Label>
                 <Textarea
                   id={`${fieldId}-${question.id}-${key}`}
-                  value={question[key]}
+                  value={question[key] ?? ""}
                   onChange={(event) =>
                     updateQuestion(question.id, { [key]: event.target.value })
                   }
