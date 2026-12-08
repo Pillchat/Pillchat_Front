@@ -27,16 +27,20 @@ export function cbtQuestion(
 ): CbtDisplayQuestion {
   return {
     id: question.attemptQuestionId,
-    type: question.referenceContent
-      ? "case"
-      : question.media?.length
-        ? "multimedia"
-        : "single",
+    type:
+      question.referenceContent ||
+      question.body?.material ||
+      question.body?.context
+        ? "case"
+        : question.media?.length
+          ? "multimedia"
+          : "single",
     subject: question.subjectName,
     practiceLabel: null,
     topic: "",
     number: index + 1,
     stem: question.stem,
+    body: question.body,
     referenceContent: question.referenceContent,
     choices: question.choices.map((c) => c.text),
     caseGroupId: null,

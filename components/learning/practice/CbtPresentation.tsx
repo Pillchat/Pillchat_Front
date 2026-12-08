@@ -19,9 +19,12 @@ import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 import { cn } from "@/lib/utils";
 import { ModalSurface } from "@/components/molecules/ModalSurface";
 import type { CbtExamQuestion as SampleQuestion } from "@/types/cbt";
+import type { QuestionBody } from "@/lib/learning/questionContent";
+import { QuestionContent } from "@/components/learning/QuestionContent";
 export type CbtDisplayQuestion = Omit<SampleQuestion, "subject" | "media"> & {
   subject: string;
   referenceContent?: string;
+  body?: QuestionBody | null;
   practiceLabel?: string | null;
   media: (SampleQuestion["media"][number] & { url?: string })[];
 };
@@ -223,38 +226,39 @@ export function QuestionPane({
         </div>
       </div>
 
-      <p
-        className={cn("mt-6 whitespace-pre-wrap break-words", typography.stem)}
-      >
-        {question.stem}
-      </p>
-
-      {question.referenceContent && (
-        <p className="mt-4 whitespace-pre-wrap rounded-xl bg-sky-50 p-4">
-          {question.referenceContent}
-        </p>
-      )}
-      {question.type === "case" && !question.referenceContent && (
-        <section className="mt-4 rounded-xl bg-sky-50 p-4">
-          <p
-            className={cn(
-              "font-extrabold text-sky-800",
-              typography.auxiliaryLabel,
-            )}
-          >
-            사례형 문항
-          </p>
-          <p
-            className={cn(
-              "mt-1 font-medium text-sky-950",
-              typography.auxiliaryBody,
-            )}
-          >
-            동일한 환자 사례를 바탕으로 이어지는 문항입니다. 제시된 조건을
-            유지해 답하세요.
-          </p>
-        </section>
-      )}
+      <div className="mt-6">
+        <QuestionContent
+          stem={question.stem}
+          body={question.body}
+          referenceContent={question.referenceContent}
+          referencePosition="after"
+          heading="h2"
+          textClassName={typography.stem}
+        />
+      </div>
+      {question.type === "case" &&
+        !question.body &&
+        !question.referenceContent && (
+          <section className="mt-4 rounded-xl bg-sky-50 p-4">
+            <p
+              className={cn(
+                "font-extrabold text-sky-800",
+                typography.auxiliaryLabel,
+              )}
+            >
+              사례형 문항
+            </p>
+            <p
+              className={cn(
+                "mt-1 font-medium text-sky-950",
+                typography.auxiliaryBody,
+              )}
+            >
+              동일한 환자 사례를 바탕으로 이어지는 문항입니다. 제시된 조건을
+              유지해 답하세요.
+            </p>
+          </section>
+        )}
       {(question.media ?? []).map((media) => (
         <section key={media.id} className="mt-4 rounded-xl bg-[#fafafa] p-4">
           <div

@@ -1,5 +1,6 @@
 import type { ReviewSource } from "@/types/review";
 import { dashboardAttemptHref } from "./dashboard";
+import type { QuestionBody } from "./questionContent";
 export const HISTORY_FILTERS = {
   all: "전체",
   correct: "맞음",
@@ -68,6 +69,7 @@ export type HistoryDetail = {
     topic: string | null;
     content: string;
     referenceContent?: string | null;
+    body?: QuestionBody | null;
     media?: { url: string | null }[];
     choices: { id: string; text: string; explanation: string | null }[];
     outcome: string;

@@ -1,6 +1,9 @@
 import { prepareStorage } from "../support/learning-layout";
 import { mockScreenApis, checkHorizontalBounds } from "../support/screen-audit";
 
+const checkoutButton = () =>
+  cy.get('footer button[name="membership-checkout"]');
+
 const account = {
   planName: "무료",
   passDays: null,
@@ -19,8 +22,7 @@ const activeAccount = {
 
 function assertNoCheckout() {
   cy.get('button[name="membership-pass"]').should("not.exist");
-  cy.get('button[aria-label="결제하기"]').should("not.exist");
-  cy.get('output[aria-label="결제 금액"]').should("not.exist");
+  checkoutButton().should("not.exist");
 }
 
 function visit(
@@ -91,24 +93,23 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.visit("/mypage", { onBeforeLoad: prepareStorage });
     cy.contains("button", "멤버십 관리").click();
     cy.location("pathname").should("eq", "/membership");
-    cy.contains("이용 중인 패스가 없어요").should("be.visible");
-    cy.get('output[aria-label="결제 금액"]').should("not.exist");
-    cy.get("footer").should("not.contain.text", "결제 금액");
-    cy.get('button[name="membership-pass"][value="15"]')
-      .should("not.be.disabled")
-      .click();
-    cy.get('output[aria-label="결제 금액"]').should("have.text", "2,900원");
+    cy.viewport(393, 852);
+    cy.contains("전문검수문제 무제한 풀이").should("be.visible");
+    cy.contains(
+      'button[name="membership-pass"][value="30"]',
+      "하루 130원",
+    ).should("be.visible");
+    checkoutButton().should("have.text", "15일 패스 2,900원 결제하기");
+    capture("membership-redesign-15");
     cy.get('button[name="membership-pass"][value="15"]')
       .should("have.attr", "aria-pressed", "true")
       .click()
       .should("have.attr", "aria-pressed", "false");
-    cy.get('output[aria-label="결제 금액"]').should("not.exist");
-    cy.get("footer").should("not.contain.text", "결제 금액");
-    cy.get('button[name="membership-pass"][value="15"]').click();
+    checkoutButton().should("be.disabled").and("have.text", "결제하기");
     cy.get('button[name="membership-pass"][value="30"]')
       .should("not.be.disabled")
       .click();
-    cy.get('output[aria-label="결제 금액"]').should("have.text", "3,900원");
+    checkoutButton().should("have.text", "30일 패스 3,900원 결제하기");
     cy.get('button[name="membership-pass"][value="15"]').should(
       "have.attr",
       "aria-pressed",
@@ -117,9 +118,8 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.get('button[name="membership-pass"][value="30"]')
       .should("have.attr", "aria-pressed", "true")
       .and("have.css", "outline-width", "0px");
-    cy.get('button[aria-label="결제하기"]')
-      .should("not.be.disabled")
-      .and("have.text", "결제하기");
+    capture("membership-redesign-30");
+    checkoutButton().should("not.be.disabled").and("contain.text", "결제하기");
     cy.contains("legend", "이용 기간 선택")
       .should("be.visible")
       .and("contain.text", "자동 갱신 없음");
@@ -134,7 +134,7 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.get('button[aria-label="이용·결제 안내 닫기"]').click();
     cy.get('[role="dialog"]').should("not.exist");
     cy.contains("button", "이용·결제 안내 및 약관").should("be.focused");
-    cy.get('output[aria-label="결제 금액"]').should("have.text", "3,900원");
+    checkoutButton().should("have.text", "30일 패스 3,900원 결제하기");
     cy.contains("button", "이용·결제 안내 및 약관").click();
     cy.get("body").type("{esc}");
     cy.get('[role="dialog"]').should("not.exist");
@@ -142,25 +142,23 @@ describe("멤버십 UI와 구매 연결", () => {
     for (const width of [393, 320, 768]) {
       cy.viewport(width, 838);
       checkHorizontalBounds();
-      cy.get('button[aria-label="결제하기"]').should("be.visible");
+      checkoutButton().should("be.visible");
       capture(`membership-web-${width}`);
     }
     cy.viewport(320, 667);
     cy.get('button[name="membership-pass"][value="15"]')
       .scrollIntoView()
       .click();
-    cy.get('output[aria-label="결제 금액"]').should("have.text", "2,900원");
-    cy.get('button[aria-label="결제하기"]').should("be.visible");
+    checkoutButton().should("have.text", "15일 패스 2,900원 결제하기");
+    checkoutButton().should("be.visible");
     checkHorizontalBounds();
     capture("membership-web-short");
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.contains("이용권은 필챗 앱에서 구매할 수 있어요.").should("be.visible");
     assertNoCheckout();
     capture("membership-app-only-320");
     cy.contains("button", "이용권 선택으로").click();
-    cy.get('button[aria-label="결제하기"]')
-      .should("not.be.disabled")
-      .and("have.text", "결제하기");
+    checkoutButton().should("not.be.disabled").and("contain.text", "결제하기");
     cy.window().then((win) =>
       expect(
         win.localStorage.getItem("pillchat:pending-iap:v1:layout-user"),
@@ -201,22 +199,24 @@ describe("멤버십 UI와 구매 연결", () => {
       })
       .as("purchase");
     visit({ native: true, purchase });
+    cy.get('button[name="membership-pass"][value="15"]').should(
+      "have.attr",
+      "aria-pressed",
+      "true",
+    );
+    cy.get("@purchase").should("not.have.been.called");
     cy.get('button[name="membership-pass"][value="30"]')
       .should("not.be.disabled")
       .click();
     cy.get('button[name="membership-pass"][value="30"]')
       .click()
       .should("have.attr", "aria-pressed", "false");
-    cy.get('output[aria-label="결제 금액"]').should("not.exist");
-    cy.get("footer").should("not.contain.text", "결제 금액");
-    cy.get('button[aria-label="결제하기"]')
-      .should("be.disabled")
-      .and("have.text", "결제하기");
+    checkoutButton().should("be.disabled").and("contain.text", "결제하기");
     cy.get("@purchase").should("not.have.been.called");
     capture("membership-app-unselected-393");
     cy.get('button[name="membership-pass"][value="30"]').click();
     capture("membership-app-selected-393");
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.get('[data-membership-state="active"]').should("be.visible");
     cy.contains("필챗 패스 30일").should("be.visible");
     assertNoCheckout();
@@ -248,10 +248,7 @@ describe("멤버십 UI와 구매 연결", () => {
       )
       .as("purchase");
     visit({ native: true, purchase });
-    cy.get('button[name="membership-pass"][value="15"]')
-      .should("not.be.disabled")
-      .click();
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.contains("구매 확인이 지연되고 있어요.").should("be.visible");
     assertNoCheckout();
     capture("membership-confirmation-pending-393");
@@ -278,15 +275,12 @@ describe("멤버십 UI와 구매 연결", () => {
       )
       .as("purchase");
     visit({ native: true, purchase });
-    cy.get('button[name="membership-pass"][value="15"]')
-      .should("not.be.disabled")
-      .click();
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.get('[data-membership-state="cancelled"]').should("be.visible");
     assertNoCheckout();
     capture("membership-cancelled-393");
     cy.contains("button", "이용권 선택으로").click();
-    cy.get('button[aria-label="결제하기"]').should("not.be.disabled");
+    checkoutButton().should("not.be.disabled");
     cy.get("@purchase").should("have.been.calledOnce");
     visit({ native: true, pending: "unknown" });
     assertNoCheckout();
@@ -303,10 +297,7 @@ describe("멤버십 UI와 구매 연결", () => {
       ...account,
       purchaseUserId: "another-user",
     });
-    cy.get('button[name="membership-pass"][value="15"]')
-      .should("not.be.disabled")
-      .click();
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.contains("로그인 상태를 확인하고 다시 시도해주세요.").should(
       "be.visible",
     );
@@ -317,7 +308,7 @@ describe("멤버십 UI와 구매 연결", () => {
       purchaseEnvironment: "sandbox",
     });
     cy.contains("button", "다시 확인하기").click();
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.contains("선택한 이용권을 아직 구매할 수 없어요.").should("be.visible");
     cy.get("@purchase").should("not.have.been.called");
   });
@@ -329,14 +320,13 @@ describe("멤버십 UI와 구매 연결", () => {
     });
     visit({ native: true });
     cy.contains("이용권 정보를 불러오지 못했어요").should("be.visible");
-    cy.contains("이용 중인 패스가 없어요").should("not.exist");
+    cy.contains("legend", "이용 기간 선택").should("not.exist");
     assertNoCheckout();
     capture("membership-error-393");
     cy.intercept("GET", "**/api/subscription/my*", account);
     cy.contains("button", "다시 불러오기").click();
-    cy.contains("이용 중인 패스가 없어요").should("be.visible");
-    cy.get('button[name="membership-pass"][value="15"]').click();
-    cy.get('button[aria-label="결제하기"]').should("not.be.disabled");
+    cy.contains("legend", "이용 기간 선택").should("be.visible");
+    checkoutButton().should("not.be.disabled");
   });
   it("이용 중이면 별도 화면을 표시하고 만료된 패스만 다시 구매할 수 있다", () => {
     const purchase = cy.stub().as("purchase");
@@ -363,9 +353,9 @@ describe("멤버십 UI와 구매 연결", () => {
   it("결제 직전 이용권이 활성화되면 스토어를 열지 않는다", () => {
     const purchase = cy.stub().as("purchase");
     visit({ native: true, purchase });
-    cy.get('button[name="membership-pass"][value="15"]').click();
+    checkoutButton().should("have.text", "15일 패스 2,900원 결제하기");
     cy.intercept("GET", "**/api/subscription/my*", activeAccount);
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.get('[data-membership-state="active"]').should("be.visible");
     assertNoCheckout();
     cy.get("@purchase").should("not.have.been.called");
@@ -389,8 +379,7 @@ describe("멤버십 UI와 구매 연결", () => {
       )
       .as("purchase");
     visit({ native: true, purchase });
-    cy.get('button[name="membership-pass"][value="15"]').click();
-    cy.get('button[aria-label="결제하기"]').click();
+    checkoutButton().click();
     cy.get('[data-membership-state="complete"]').should("be.visible");
     assertNoCheckout();
     capture("membership-activation-pending-393");

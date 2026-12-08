@@ -85,3 +85,21 @@ test("the same registration can be retried after a reload", async () => {
   assert.equal(await registerSetKey(JSON.parse(JSON.stringify(payload))), key);
   assert.notEqual(await registerSetKey({ ...payload, publish: true }), key);
 });
+
+test("authored roles reach the server while imported legacy fields retain their original text", () => {
+  const legacy = registerSetPayload(draft, directory).sections[0].questions[0];
+  assert.equal(legacy.stem, draft.questions[0].prompt);
+  assert.equal("body" in legacy, false);
+
+  const input = structuredClone(draft);
+  input.questions[0].context = "환자가 검사 결과를 가져왔다.";
+  const authored = registerSetPayload(input, directory).sections[0]
+    .questions[0];
+  assert.equal(authored.body.context, input.questions[0].context);
+  assert.equal(authored.body.material, input.questions[0].referenceContent);
+  assert.equal(authored.body.question, input.questions[0].prompt);
+  assert.equal(
+    authored.stem,
+    `${input.questions[0].context}\n\n${input.questions[0].prompt}`,
+  );
+});

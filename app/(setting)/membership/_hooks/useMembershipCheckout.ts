@@ -10,7 +10,7 @@ import {
   nachocodeSandbox,
   NATIVE_READY,
 } from "@/lib/client/nativeApp";
-import type { MembershipPass } from "@/constants/membership";
+import { MEMBERSHIP_PASSES, type MembershipPass } from "@/constants/membership";
 
 type PendingPurchase = number | "unknown" | null;
 export type CheckoutOutcome = {
@@ -19,7 +19,9 @@ export type CheckoutOutcome = {
 };
 
 export function useMembershipCheckout(userId: string | null) {
-  const [selectedPass, setSelectedPass] = useState<MembershipPass>();
+  const [selectedPass, setSelectedPass] = useState<MembershipPass | undefined>(
+    MEMBERSHIP_PASSES[0],
+  );
   const [outcome, setOutcome] = useState<CheckoutOutcome | null>(null);
   const [buying, setBuying] = useState(false);
   const [checking, setChecking] = useState(false);

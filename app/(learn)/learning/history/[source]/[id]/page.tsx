@@ -142,23 +142,14 @@ function HistoryDetailContent({
             <p className="text-body-small text-primary">
               {[q.subject, q.topic].filter(Boolean).join(" · ")}
             </p>
-            {source === "HANDCRAFTED" ? (
-              <QuestionContent
-                stem={`${index + 1}. ${q.content}`}
-                referenceContent={q.referenceContent}
-                referencePosition="after"
-                heading="h2"
-              />
-            ) : (
-              <h2 className="whitespace-pre-wrap text-title-large">
-                {index + 1}. {q.content}
-              </h2>
-            )}
-            {source !== "HANDCRAFTED" && q.referenceContent && (
-              <p className="whitespace-pre-wrap rounded-xl bg-accent p-3 text-body-medium">
-                {q.referenceContent}
-              </p>
-            )}
+            <QuestionContent
+              prefix={`${index + 1}. `}
+              stem={q.content}
+              body={q.body}
+              referenceContent={q.referenceContent}
+              referencePosition="after"
+              heading="h2"
+            />
             {q.media?.map(
               (media, i) =>
                 media.url && (

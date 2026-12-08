@@ -11,6 +11,7 @@
       "subject": "약리학",
       "topic": "자율신경계",
       "subtopic": "무스카린 수용체",
+      "context": "",
       "prompt": "무스카린 수용체를 차단하여 산동을 유발하는 약물은?",
       "referenceContent": "",
       "choices": [

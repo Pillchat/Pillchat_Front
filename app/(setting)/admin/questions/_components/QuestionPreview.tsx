@@ -1,5 +1,7 @@
 "use client";
 
+import { QuestionContent } from "@/components/learning/QuestionContent";
+
 import ChoiceItem from "@/app/(questionbank)/questionbank/_components/ChoiceItem";
 import type { AdminQuestionSetDraft } from "@/types/adminQuestion";
 
@@ -47,17 +49,22 @@ export function QuestionPreview({ value }: { value: AdminQuestionSetDraft }) {
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-            <h3 className="mt-4 whitespace-pre-wrap break-words text-title-large [overflow-wrap:anywhere]">
-              {question.prompt}
-            </h3>
-            {question.referenceContent && (
-              <div className="mt-4 rounded-xl bg-gray-100 p-4">
-                <p className="text-title-small">자료 / 제시문</p>
-                <p className="mt-2 whitespace-pre-wrap break-words text-body-medium [overflow-wrap:anywhere]">
-                  {question.referenceContent}
-                </p>
-              </div>
-            )}
+            <div className="mt-4">
+              <QuestionContent
+                heading="h3"
+                stem={question.prompt}
+                referenceContent={question.referenceContent}
+                body={
+                  question.context === undefined
+                    ? null
+                    : {
+                        context: question.context,
+                        material: question.referenceContent,
+                        question: question.prompt,
+                      }
+                }
+              />
+            </div>
             <div className="mt-5 min-w-0 space-y-3 whitespace-pre-wrap break-words [&_button]:min-w-0 [&_span]:min-w-0 [&_span]:[overflow-wrap:anywhere]">
               {question.choices.map((choice, choiceIndex) => (
                 <ChoiceItem

@@ -1,4 +1,5 @@
 import { ApiError, fetchAPI } from "@/lib/client/fetch";
+import type { QuestionBody } from "./questionContent";
 export type Source = "HANDCRAFTED" | "CBT";
 export type Question = {
   attemptQuestionId: string;
@@ -6,6 +7,7 @@ export type Question = {
   ordinal: number;
   stem: string;
   referenceContent?: string;
+  body?: QuestionBody | null;
   subjectName: string;
   subjectId?: string;
   topicId?: string;

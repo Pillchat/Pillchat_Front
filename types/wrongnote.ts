@@ -75,6 +75,7 @@ export interface ExamQuestion {
   id: number;
   questionOrder: number;
   content: string;
+  body?: import("@/lib/learning/questionContent").QuestionBody | null;
   choices: string[] | null;
   answer: string;
   explanation: string;

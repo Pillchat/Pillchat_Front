@@ -1,4 +1,5 @@
 import previewQuestions from "./home-preview-questions.json";
+import type { QuestionBody } from "./questionContent";
 
 export const DEFAULT_PREVIEW_SUBJECT = "약물치료학";
 
@@ -8,6 +9,7 @@ export type PreviewQuestion = {
   chapter: string;
   context?: string | null;
   stem: string;
+  body?: QuestionBody | null;
   choices: { id: string; text: string }[];
   correctChoiceId: string;
   explanation: string;
@@ -19,6 +21,7 @@ export const bundledPreviewQuestions: PreviewQuestion[] = Object.entries(
 ).flatMap(([chapter, questions]) =>
   questions.map((question) => ({
     ...question,
+    body: { context: question.context, question: question.stem },
     subject: DEFAULT_PREVIEW_SUBJECT,
     chapter,
   })),

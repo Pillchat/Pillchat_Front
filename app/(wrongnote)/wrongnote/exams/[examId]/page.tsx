@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
+import { QuestionContent } from "@/components/learning/QuestionContent";
 
 import { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
@@ -137,9 +138,13 @@ const ExamDetailPage = () => {
                 <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
                   {i + 1}
                 </span>
-                <p className="flex-1 whitespace-pre-wrap text-base leading-relaxed text-foreground">
-                  {q.content}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <QuestionContent
+                    heading="h2"
+                    stem={q.content}
+                    body={q.body}
+                  />
+                </div>
               </div>
 
               {/* 보기 (객관식) */}

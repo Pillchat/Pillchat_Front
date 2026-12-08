@@ -13,6 +13,7 @@ export function createQuestion(): AdminQuestionDraft {
     subject: "",
     topic: "",
     subtopic: "",
+    context: "",
     prompt: "",
     referenceContent: "",
     choices: Array.from({ length: MAX_CHOICES }, () => ({
@@ -116,6 +117,9 @@ export function parseQuestionSet(value: unknown): AdminQuestionSetDraft {
       subject: text(question, "subject", 100),
       topic: text(question, "topic", 100),
       subtopic: text(question, "subtopic", 100),
+      ...(question.context === undefined
+        ? {}
+        : { context: text(question, "context", 10000) }),
       prompt: text(question, "prompt", 10000),
       referenceContent: text(question, "referenceContent", 10000),
       choices,
@@ -154,7 +158,7 @@ export function validateQuestionSet(
     if (!question.subject.trim() || !question.topic.trim()) {
       return prefix + "과목과 주제를 입력해주세요.";
     }
-    if (!question.prompt.trim()) return prefix + "문제 본문을 입력해주세요.";
+    if (!question.prompt.trim()) return prefix + "질문을 입력해주세요.";
     if (question.choices.some((choice) => !choice.text.trim())) {
       return prefix + "모든 보기의 내용을 입력해주세요.";
     }
@@ -186,6 +190,9 @@ export function normalizeQuestionSet(
       subject: question.subject.trim(),
       topic: question.topic.trim(),
       subtopic: question.subtopic.trim(),
+      ...(question.context === undefined
+        ? {}
+        : { context: question.context.trim() }),
       prompt: question.prompt.trim(),
       referenceContent: question.referenceContent.trim(),
       explanation: question.explanation.trim(),
