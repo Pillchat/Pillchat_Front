@@ -131,6 +131,11 @@ test("AI recovery selects the first unanswered question and renders server gradi
         type: "TRUE_FALSE",
         subject: "약리학",
         content: "둘째 문제",
+        body: {
+          context: "상황 설명",
+          material: "제시 자료",
+          question: "둘째 문제",
+        },
         choices: null,
       },
     ],
@@ -175,11 +180,9 @@ test("AI recovery selects the first unanswered question and renders server gradi
   effects[0]();
   await new Promise(setImmediate);
   let tree = render();
-  assert.ok(
-    nodes(tree).some(
-      (n) => n.type === "h1" && n.props.children === "둘째 문제",
-    ),
-  );
+  const prompt = nodes(tree).find((n) => n.type?.name === "QuestionContent");
+  assert.equal(prompt?.props.stem, "둘째 문제");
+  assert.deepEqual(prompt?.props.body, quiz.questions[1].body);
   const choice = nodes(tree).find((n) => n.props?.choice?.text === "X");
   assert.ok(choice);
   choice.props.onClick();

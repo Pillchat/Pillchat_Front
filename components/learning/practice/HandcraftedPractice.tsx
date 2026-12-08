@@ -150,6 +150,7 @@ export default function HandcraftedPractice({
             <div className="mt-4">
               <QuestionContent
                 stem={question.stem}
+                body={question.body}
                 referenceContent={question.referenceContent}
               />
             </div>

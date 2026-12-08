@@ -8,6 +8,11 @@ import {
 } from "@/store/quizSession";
 import { cn } from "@/lib/utils";
 import { FC } from "react";
+import {
+  QuestionContent,
+  QuestionDetails,
+} from "@/components/learning/QuestionContent";
+import { usableQuestionBody } from "@/lib/learning/questionContent";
 
 const FillInBlankInput: FC = () => {
   const session = useAtomValue(quizSessionAtom);
@@ -20,7 +25,8 @@ const FillInBlankInput: FC = () => {
   const result = session.results[currentQuestion.id];
 
   // content에서 ____를 기준으로 분할
-  const parts = currentQuestion.passage.split(/_{4,}/);
+  const body = usableQuestionBody(currentQuestion.body);
+  const parts = (body?.question ?? currentQuestion.passage).split(/_{3,}/);
   const blankCount = parts.length - 1;
 
   // 쉼표 구분으로 빈칸별 답안 파싱
@@ -39,9 +45,7 @@ const FillInBlankInput: FC = () => {
   if (blankCount < 1) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-base leading-relaxed text-foreground">
-          {currentQuestion.passage}
-        </p>
+        <QuestionContent stem={currentQuestion.passage} body={body} />
         <input
           type="text"
           value={answers[0] ?? ""}
@@ -64,10 +68,17 @@ const FillInBlankInput: FC = () => {
 
   return (
     <div className="flex flex-col gap-3">
+      {body && (
+        <QuestionDetails context={body.context} material={body.material} />
+      )}
       <div className="flex flex-wrap items-center gap-1 text-base leading-relaxed text-foreground">
         {parts.map((part, i) => (
           <span key={i} className="inline-flex items-center">
-            <span>{part}</span>
+            <span
+              className={`whitespace-pre-wrap break-words ${body ? "font-bold" : "font-normal"}`}
+            >
+              {part}
+            </span>
             {i < blankCount && (
               <input
                 type="text"

@@ -69,9 +69,19 @@ export function registerSetPayload(
         externalKey: question.id,
         subjectId: subject.subjectId,
         topicId: topics[0]?.topicId ?? null,
-        presentationType: question.referenceContent ? "CASE" : "SINGLE",
+        presentationType:
+          question.context || question.referenceContent ? "CASE" : "SINGLE",
         referenceContent: question.referenceContent || null,
-        stem: question.prompt,
+        stem: [question.context, question.prompt].filter(Boolean).join("\n\n"),
+        ...(question.context === undefined
+          ? {}
+          : {
+              body: {
+                context: question.context,
+                material: question.referenceContent,
+                question: question.prompt,
+              },
+            }),
         choices: question.choices.map(({ id, text, explanation }) => ({
           choiceId: id,
           text,

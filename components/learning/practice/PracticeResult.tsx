@@ -256,20 +256,15 @@ export function PracticeResult({
                   >
                     {item.question.subjectName}
                   </p>
-                  {cbt ? (
-                    <h3 className="mt-3 whitespace-pre-wrap font-bold">
-                      {item.question.stem}
-                    </h3>
-                  ) : (
-                    <div className="mt-3">
-                      <QuestionContent
-                        stem={item.question.stem}
-                        referenceContent={item.question.referenceContent}
-                        referencePosition="after"
-                        heading="h3"
-                      />
-                    </div>
-                  )}
+                  <div className="mt-3">
+                    <QuestionContent
+                      stem={item.question.stem}
+                      body={item.question.body}
+                      referenceContent={item.question.referenceContent}
+                      referencePosition="after"
+                      heading="h3"
+                    />
+                  </div>
                   {s.attempt?.mode === "REVIEW" ? (
                     <WeaknessReviewFeedback
                       source={s.source}
@@ -282,11 +277,6 @@ export function PracticeResult({
                       questionId={item.question.sourceQuestionVersionId}
                       disabled={s.disabled}
                     />
-                  )}
-                  {cbt && item.question.referenceContent && (
-                    <p className="mt-3 whitespace-pre-wrap rounded-xl bg-muted p-3">
-                      {item.question.referenceContent}
-                    </p>
                   )}
                   {item.question.media?.map(
                     (m, i) =>

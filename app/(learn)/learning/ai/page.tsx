@@ -1,4 +1,7 @@
 "use client";
+
+import { QuestionContent } from "@/components/learning/QuestionContent";
+import type { QuestionBody } from "@/lib/learning/questionContent";
 import { QuestionBookmark } from "@/components/learning/QuestionBookmark";
 import WeaknessReviewFeedback from "@/components/learning/WeaknessReviewFeedback";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +33,7 @@ type Quiz = {
     type: string;
     subject: string;
     content: string;
+    body?: QuestionBody | null;
     hint?: string;
     choices: string[] | null;
   }[];
@@ -201,9 +205,7 @@ export default function AiSessionPage() {
               </p>
             )}
             <main className="space-y-4 px-6 py-4">
-              <h1 className="whitespace-pre-wrap text-base font-medium leading-relaxed">
-                {q.content}
-              </h1>
+              <QuestionContent stem={q.content} body={q.body} />
               {quiz?.type !== "REVIEW" && (
                 <QuestionBookmark
                   key={`${q.questionId}:${!!answer}`}

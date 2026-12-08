@@ -1,4 +1,6 @@
 "use client";
+
+import { QuestionContent } from "@/components/learning/QuestionContent";
 import { useEffect, useRef, useState } from "react";
 import ResultActions from "./ResultActions";
 import { CustomHeader } from "@/components/molecules";
@@ -155,8 +157,15 @@ export default function AiPracticeResult({
                 className="overflow-hidden rounded-xl bg-gray-50"
               >
                 <summary className="cursor-pointer p-4 text-sm font-medium">
-                  {index + 1}. {answer.content}
+                  {index + 1}번 문제
                 </summary>
+                <div className="px-4 pb-3">
+                  <QuestionContent
+                    heading="h3"
+                    stem={answer.content}
+                    body={answer.body}
+                  />
+                </div>
                 <div className="px-4 pb-3 text-sm">
                   제출 답안: {answer.userAnswer || "미응답"}
                 </div>
