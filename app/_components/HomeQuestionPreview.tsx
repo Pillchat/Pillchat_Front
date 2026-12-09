@@ -336,7 +336,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     closeResult();
     if (MEMBERSHIP_CHECKOUT_ENABLED && remainingCount === 0) {
       const membership = await readMembership().catch(() => undefined);
-      if (!isMembershipActive(membership)) {
+      if (membership && !isMembershipActive(membership)) {
         router.push("/membership");
         return;
       }

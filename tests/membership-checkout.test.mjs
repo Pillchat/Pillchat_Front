@@ -306,12 +306,29 @@ test("enabled checkout still requires authentication and preserves the return pa
   );
 });
 
-test("enabled membership reads use the existing backend contract and reject invalid purchase IDs", async () => {
+test("only the authenticated approved account can look up a pass or confirm a purchase", async () => {
   const requests = [];
   const { GET } = loader(
-    {},
+    {
+      process: {
+        env: { MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: "approved@example.test" },
+      },
+    },
     {
       "@/constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: true },
+      "@/lib/server/fetch": {
+        serverFetch: async (path, { request }) => {
+          assert.equal(path, "/api/profile/me");
+          switch (request.headers.get("authorization")) {
+            case "Bearer approved-test-token":
+              return { email: "Approved@example.test" };
+            case "Bearer other-test-token":
+              return { email: "other@example.test" };
+            default:
+              throw new Error("No authenticated profile");
+          }
+        },
+      },
       "next/server": {
         NextResponse: { json: (body, options) => Response.json(body, options) },
       },
@@ -323,8 +340,9 @@ test("enabled membership reads use the existing backend contract and reject inva
       },
     },
   )("app/api/subscription/my/route.ts");
-  const request = (suffix) => ({
+  const request = (suffix, token = "approved-test-token") => ({
     nextUrl: new URL(`https://pillchat.example/api/subscription/my${suffix}`),
+    headers: new Headers({ authorization: `Bearer ${token}` }),
   });
   const read = request("");
   const confirm = request("?purchaseId=321");
@@ -336,7 +354,47 @@ test("enabled membership reads use the existing backend contract and reject inva
     const response = await GET(request(`?purchaseId=${id}`));
     assert.equal(response.status, 400);
   }
+  for (const token of ["other-test-token", "forged-test-token"]) {
+    const response = await GET(
+      request("?purchaseId=321&email=approved@example.test", token),
+    );
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal((await response.json()).code, "MEMBERSHIP_CHECKOUT_DISABLED");
+  }
   assert.equal(requests.length, 2);
+});
+
+test("the authenticated profile returns an account-bound checkout permission", async () => {
+  for (const [configuredEmail, accountEmail, allowed] of [
+    ["approved@example.test", "Approved@example.test", true],
+    ["approved@example.test", "other@example.test", false],
+    ["", "", false],
+  ]) {
+    const { GET } = loader(
+      {
+        process: {
+          env: { MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: configuredEmail },
+        },
+      },
+      {
+        "@/constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: true },
+        "@/lib/server/fetch": {
+          serverFetch: async () => ({ id: 42, email: accountEmail }),
+        },
+        "next/server": {
+          NextResponse: {
+            json: (body, options) => Response.json(body, options),
+          },
+        },
+      },
+    )("app/api/auth/inquiry-myprofile/route.ts");
+    const response = await GET(
+      new Request("https://pillchat.example/api/auth/inquiry-myprofile"),
+    );
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal((await response.json()).membershipCheckoutAllowed, allowed);
+  }
 });
 
 test("membership client preserves purchase confirmation query parameters", async () => {

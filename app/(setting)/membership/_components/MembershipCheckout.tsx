@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { useEffect, type ComponentProps } from "react";
 import { Check, ShieldCheck } from "lucide-react";
 import { BookOpen } from "@/components/home/icons";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
@@ -8,6 +8,8 @@ import { screenUI } from "@/components/ui/screen-styles";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
 import { MEMBERSHIP_PASSES } from "@/constants/membership";
+import { ApiError } from "@/lib/client/fetch";
+import { useRouter } from "@/lib/navigation";
 import { isMembershipActive, membershipEndTime } from "@/lib/client/membership";
 import { useMembershipCheckout } from "../_hooks/useMembershipCheckout";
 import MembershipPaymentGuide from "./MembershipPaymentGuide";
@@ -31,6 +33,7 @@ export default function MembershipCheckout() {
 
 function Checkout({ userId }: { userId: string | null }) {
   const { focusProps } = usePointerAwareFocus();
+  const router = useRouter();
   const {
     membership,
     selectedPass,
@@ -46,6 +49,14 @@ function Checkout({ userId }: { userId: string | null }) {
     returnToCheckout,
     retryCheckout,
   } = useMembershipCheckout(userId);
+  const accessDenied =
+    membership.error instanceof ApiError &&
+    membership.error.code === "MEMBERSHIP_CHECKOUT_DISABLED";
+  useEffect(() => {
+    if (accessDenied) router.replace("/mypage");
+  }, [accessDenied, router]);
+  if (accessDenied) return null;
+
   const current = membership.data;
   const endTime = membershipEndTime(current?.endDate);
   const active = membership.isSuccess && isMembershipActive(current);

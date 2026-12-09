@@ -120,7 +120,27 @@ describe("멤버십 UI와 구매 연결", () => {
     checkoutButton().should("have.text", "15일 패스 2,900원 결제하기");
   });
 
-  it("멤버십 메뉴를 복구하고 브라우저에서는 실제 구매 없이 이용권을 비교한다", () => {
+  it("권한이 없는 계정에서는 멤버십 메뉴와 직접 결제 주소를 열 수 없다", () => {
+    cy.setCookie("access_token", "layout-test-only");
+    cy.intercept("GET", "**/api/subscription/my*", {
+      statusCode: 404,
+      body: { code: "MEMBERSHIP_CHECKOUT_DISABLED" },
+    }).as("membershipDenied");
+    cy.visit("/mypage", { onBeforeLoad: prepareStorage });
+    cy.contains("전체 학습 기록").should("be.visible");
+    cy.contains("멤버십 관리").should("not.exist");
+    visit({ native: true });
+    cy.wait("@membershipDenied");
+    cy.location("pathname").should("eq", "/mypage");
+    assertNoCheckout();
+  });
+
+  it("허용된 계정에서 브라우저로 이용권을 비교할 수 있다", () => {
+    cy.intercept("GET", "**/api/auth/inquiry-myprofile", {
+      success: true,
+      membershipCheckoutAllowed: true,
+      data: { id: "layout-user", nickname: "화면 점검 계정" },
+    });
     cy.setCookie("access_token", "layout-test-only");
     cy.visit("/mypage", { onBeforeLoad: prepareStorage });
     cy.contains("button", "멤버십 관리").click();
