@@ -28,6 +28,7 @@ function assertNoCheckout() {
 function visit(
   options: {
     native?: boolean;
+    sandbox?: boolean;
     pending?: string;
     purchase?: (
       key: string,
@@ -48,7 +49,10 @@ function visit(
         );
       if (options.native)
         win.Nachocode = {
-          env: { isApp: () => true },
+          env: {
+            isApp: () => true,
+            isUsingSandbox: () => options.sandbox ?? false,
+          },
           initAsync: async () => {},
           iap: { purchase: options.purchase ?? (async () => {}) },
           permission: {
@@ -335,6 +339,36 @@ describe("멤버십 UI와 구매 연결", () => {
       .should("be.null");
     cy.contains("button", "다시 확인하기").click();
     checkoutButton().should("not.be.disabled");
+  });
+
+  it("앱 빌드가 샌드박스면 운영 상품 구매를 요청하지 않는다", () => {
+    const purchase = cy.stub().as("purchase");
+    visit({ native: true, sandbox: true, purchase });
+    checkoutButton().click();
+    cy.contains("설치된 앱의 결제 환경과 필챗 서버 설정이 달라").should(
+      "be.visible",
+    );
+    cy.get("@purchase").should("not.have.been.called");
+  });
+
+  it("앱에서 결제 결과가 전달되지 않으면 원인을 표시하고 확인 대기를 유지한다", () => {
+    visit({
+      native: true,
+      purchase: async (_key, _user, done) =>
+        done({
+          status: {
+            success: false,
+            error: {
+              message: "Failed to get the purchase result from native layer.",
+            },
+          },
+        }),
+    });
+    checkoutButton().click();
+    cy.contains("스토어 결제 결과가 앱에 전달되지 않았어요.").should(
+      "be.visible",
+    );
+    assertNoCheckout();
   });
 
   it("구매 번호가 없으면 주문 확인 뒤에만 선택 화면을 열고 서버 오류 시에는 대기를 유지한다", () => {

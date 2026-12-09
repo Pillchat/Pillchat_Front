@@ -21,6 +21,8 @@ const prePurchaseMessages = new Set([
   "Failed to get in app product information.",
   "Product not found with provided productKey.",
 ]);
+const missingNativePurchase =
+  "Failed to get the purchase result from native layer.";
 
 function failedBeforeCheckout(error: unknown) {
   const message = error instanceof Error ? error.message : error;
@@ -167,7 +169,7 @@ export function useMembershipCheckout(userId: string | null) {
         report("web", "이용권은 필챗 앱에서 구매할 수 있어요.");
         return;
       }
-      if (!sdk.iap) {
+      if (typeof sdk.iap?.purchase !== "function") {
         report("update", "필챗 앱을 업데이트한 뒤 다시 이용해주세요.");
         return;
       }
@@ -184,6 +186,14 @@ export function useMembershipCheckout(userId: string | null) {
       }
       const productKey = account.storeProducts?.[selectedPass.days];
       const environment = nachocodeSandbox ? "sandbox" : "production";
+      const sdkSandbox = sdk.env.isUsingSandbox?.();
+      if (typeof sdkSandbox === "boolean" && sdkSandbox !== nachocodeSandbox) {
+        report(
+          "error",
+          "설치된 앱의 결제 환경과 필챗 서버 설정이 달라 결제를 시작할 수 없어요.",
+        );
+        return;
+      }
       if (!productKey || account.purchaseEnvironment !== environment) {
         report(
           "error",
@@ -218,7 +228,7 @@ export function useMembershipCheckout(userId: string | null) {
       if (!result.status.success) {
         const { code: rawCode, message } = result.status.error ?? {};
         const code =
-          rawCode && /^ERR-[A-Z0-9-]{1,28}$/.test(rawCode)
+          rawCode && /^ERR-[A-Z0-9-]{1,28}$/i.test(rawCode)
             ? rawCode
             : undefined;
         if (code === "ERR-NNA-ILA-22" || code === "ERR-NNI-ILA-22") {
@@ -240,7 +250,9 @@ export function useMembershipCheckout(userId: string | null) {
         } else {
           report(
             "error",
-            "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
+            message?.trim() === missingNativePurchase
+              ? "스토어 결제 결과가 앱에 전달되지 않았어요. 스토어 구매 내역을 확인해주세요."
+              : "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
             code,
           );
         }
