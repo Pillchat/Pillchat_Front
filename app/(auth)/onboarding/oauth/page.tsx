@@ -2,7 +2,7 @@
 
 import { LoadingIndicator } from "@/components/atoms/LoadingIndicator";
 
-import { SolidButton } from "@/components/atoms";
+import { IconInput, SolidButton } from "@/components/atoms";
 import { StepHeader } from "@/components/molecules";
 import type { SignupGrade, SignupSource } from "@/constants/signup";
 import { useAuth } from "@/hooks";
@@ -25,6 +25,7 @@ import {
 
 type OAuthSignupStep = "info" | "consents";
 
+const NICKNAME_MAX_LENGTH = 50;
 const isValidNickname = (nickname: string) =>
   /^[가-힣A-Za-z0-9]{2,}$/.test(nickname.trim());
 
@@ -78,10 +79,12 @@ const OAuthOnboardingPage = () => {
   );
   const isReturningFromSignup = Boolean(pendingSignup?.signupDraft);
   const isKakaoSignup = pendingSignup?.provider === "kakao";
+  const isKakaoNicknameValid =
+    isValidNickname(nickname) && nickname.trim().length <= NICKNAME_MAX_LENGTH;
   const isSubmitValid = Boolean(
     !requiresNewLogin &&
       validSignupConsents(consents) &&
-      (isKakaoSignup || isInfoValid),
+      (isKakaoSignup ? isKakaoNicknameValid : isInfoValid),
   );
 
   const stopSubmission = () => {
@@ -137,10 +140,10 @@ const OAuthOnboardingPage = () => {
           provider: pendingSignup.provider,
           email: pendingSignup.email,
           documentType: "student",
+          nickname: nickname.trim(),
           ...(isKakaoSignup
             ? { simpleSignup: true }
             : {
-                nickname: nickname.trim(),
                 realName: realName.trim(),
                 university: university.trim(),
                 grade,
@@ -252,8 +255,40 @@ const OAuthOnboardingPage = () => {
                   카카오로 간편하게 시작하세요
                 </h1>
                 <p className="text-sm leading-6 text-muted-foreground">
-                  처음 한 번만 필수 동의를 확인하면 바로 이용할 수 있어요.
-                  닉네임은 자동으로 만들어지며, 마이페이지에서 변경할 수 있어요.
+                  필챗에서 사용할 닉네임을 입력하고 필수 약관에 동의해 주세요.
+                </p>
+              </div>
+            )}
+            {isKakaoSignup && (
+              <div className="space-y-1">
+                <label
+                  htmlFor="kakao-signup-nickname"
+                  className="text-title-small"
+                >
+                  닉네임
+                </label>
+                <IconInput
+                  id="kakao-signup-nickname"
+                  name="nickname"
+                  autoComplete="nickname"
+                  value={nickname}
+                  onChange={(event) => {
+                    setNickname(event.target.value);
+                    setError(null);
+                  }}
+                  placeholder="필챗러"
+                  maxLength={NICKNAME_MAX_LENGTH}
+                  required
+                  disabled={isSubmitting || requiresNewLogin}
+                  aria-describedby="kakao-signup-nickname-help"
+                  aria-invalid={nickname.length > 0 && !isKakaoNicknameValid}
+                />
+                <p
+                  id="kakao-signup-nickname-help"
+                  className="text-sm text-muted-foreground"
+                >
+                  한글, 영문, 숫자만 사용해 2~{NICKNAME_MAX_LENGTH}자로 입력해
+                  주세요.
                 </p>
               </div>
             )}
