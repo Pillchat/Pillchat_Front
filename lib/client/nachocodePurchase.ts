@@ -5,7 +5,7 @@ type NativeSdk = NonNullable<Window["Nachocode"]> & {
 const productCatalogUrl = "https://app.nachocode.io/api/iap/product";
 type CatalogStage = "unseen" | "requested" | "invalid" | "ready";
 
-type NativeFailure = { code?: string; message?: string };
+type NativeFailure = { code?: string; message?: string; empty: boolean };
 
 function catalogInteger(value: unknown) {
   if (typeof value === "string" && /^[1-9][0-9]*$/.test(value)) {
@@ -134,6 +134,8 @@ function observeNativeError(
         receive({
           code,
           message: typeof message === "string" ? message : undefined,
+          // Android v1 emits only the method when it skips a purchase already in progress.
+          empty: Object.keys(event).length === 1,
         });
       }
     } catch {

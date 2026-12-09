@@ -31,6 +31,8 @@ function visit(
     sandbox?: boolean;
     pending?: string;
     nativeFailureCode?: string;
+    emptyNativeCallback?: boolean;
+    openSetting?: () => void;
     purchase?: (
       key: string,
       user: string,
@@ -55,6 +57,7 @@ function visit(
             isUsingSandbox: () => options.sandbox ?? false,
           },
           initAsync: async () => {},
+          setting: { openSetting: options.openSetting },
           iap: { purchase: options.purchase ?? (async () => {}) },
           permission: {
             checkPermission: (_options, callback) => callback(false),
@@ -72,17 +75,21 @@ function visit(
             cancelLocalPush: () => {},
           },
         };
-      if (win.Nachocode?.iap && options.nativeFailureCode) {
+      if (
+        win.Nachocode?.iap &&
+        (options.nativeFailureCode || options.emptyNativeCallback)
+      ) {
         const bridge = { handleCallback: (_payload: string) => {} };
         Object.assign(win.Nachocode, { native: bridge });
-        win.Nachocode.iap.purchase = async (_key, _user, done) => {
+        win.Nachocode.iap.purchase = async (key, user, done) => {
           bridge.handleCallback(
             JSON.stringify({
               method: "iapPurchase",
               statusCode: options.nativeFailureCode,
             }),
           );
-          done({ purchaseId: 321, status: { success: false } });
+          if (options.purchase) await options.purchase(key, user, done);
+          else done({ purchaseId: 321, status: { success: false } });
         };
       }
     },
@@ -389,11 +396,58 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.get("@purchase").should("not.have.been.called");
   });
 
-  it("앱에서 결제 결과가 전달되지 않으면 원인을 표시하고 확인 대기를 유지한다", () => {
+  it("Android에서 빈 결제 응답을 받으면 앱 설정을 열고 이전 주문을 확인한 뒤에만 다시 선택할 수 있다", () => {
+    const openSetting = cy.stub().as("openSetting");
+    const purchase = cy
+      .stub()
+      .callsFake(async (_key, _user, done) => {
+        done({
+          os: "android",
+          status: {
+            success: false,
+            error: {
+              message: "Failed to get the purchase result from native layer.",
+            },
+          },
+        });
+      })
+      .as("purchase");
+    visit({ native: true, emptyNativeCallback: true, openSetting, purchase });
+    checkoutButton().click();
+    cy.contains("필챗 앱을 다시 열어주세요").should("be.visible");
+    cy.contains("강제 종료").should("be.visible");
+    cy.contains("button", "휴대폰 앱 설정 열기").click();
+    cy.get("@openSetting").should("have.been.calledOnce");
+    assertNoCheckout();
+    cy.window().then((win) => {
+      expect(
+        win.localStorage.getItem("pillchat:pending-iap:v1:layout-user"),
+      ).to.equal("android-billing-busy");
+      const sdk = win.Nachocode;
+      cy.once("window:before:load", (nextWindow) => {
+        nextWindow.Nachocode = sdk;
+      });
+    });
+    cy.reload();
+    const recover = () =>
+      cy.contains("button", "앱을 다시 열었고 주문이 없어요");
+    cy.contains("필챗 앱을 다시 열어주세요").should("be.visible");
+    cy.intercept("GET", "**/api/subscription/my*", { statusCode: 503 });
+    recover().click();
+    cy.contains("이용권 상태를 다시 확인하지 못했어요.").should("be.visible");
+    assertNoCheckout();
+    cy.intercept("GET", "**/api/subscription/my*", account);
+    recover().click();
+    checkoutButton().should("not.be.disabled");
+    cy.get("@purchase").should("have.been.calledOnce");
+  });
+
+  it("빈 Android 콜백을 관찰하지 못하면 기존 결제 확인 대기를 유지한다", () => {
     visit({
       native: true,
       purchase: async (_key, _user, done) =>
         done({
+          os: "android",
           status: {
             success: false,
             error: {

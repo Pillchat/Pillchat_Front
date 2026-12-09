@@ -47,7 +47,10 @@ declare global {
         isUsingSandbox?: () => boolean;
       };
       device?: { isIOS: () => boolean };
-      setting?: { setPullToRefresh?: (enabled: boolean) => void };
+      setting?: {
+        setPullToRefresh?: (enabled: boolean) => void;
+        openSetting?: () => void;
+      };
       apple?: {
         login: (
           permissions: Array<"email" | "fullName">,

@@ -11,6 +11,7 @@ import { MEMBERSHIP_PASSES } from "@/constants/membership";
 import { ApiError } from "@/lib/client/fetch";
 import { useRouter } from "@/lib/navigation";
 import { isMembershipActive, membershipEndTime } from "@/lib/client/membership";
+import { getNativeApp } from "@/lib/client/nativeApp";
 import { useMembershipCheckout } from "../_hooks/useMembershipCheckout";
 import MembershipPaymentGuide from "./MembershipPaymentGuide";
 import MembershipStateScreen from "./MembershipStateScreen";
@@ -106,6 +107,43 @@ function Checkout({ userId }: { userId: string | null }) {
         },
       },
       secondary: { label: "고객센터 문의", href: "/support" },
+      busy,
+    };
+  } else if (
+    pendingPurchase === "android-billing-busy" &&
+    !active &&
+    native === "ready"
+  ) {
+    const setting = getNativeApp()?.setting;
+    state = {
+      state: "pending",
+      title: "필챗 앱을 다시 열어주세요",
+      description:
+        outcome?.message ??
+        "이전 결제 요청이 남아 Google Play 결제창을 열지 못했어요.",
+      detail: (
+        <ol className="mx-auto grid max-w-[300px] list-decimal gap-2 pl-5 text-left text-sm leading-6">
+          <li>
+            휴대폰 설정 → 앱 → 필챗에서 <strong>강제 종료</strong>를 누른 뒤
+            필챗을 다시 열어주세요.
+          </li>
+          <li>
+            Google Play에 완료되거나 대기 중인 필챗 주문이 있으면 다시 결제하지
+            마세요.
+          </li>
+        </ol>
+      ),
+      primary: {
+        label: busy ? "확인 중" : "앱을 다시 열었고 주문이 없어요",
+        onClick: () => void recoverUnknownPurchase(),
+        disabled: busy,
+      },
+      secondary: setting?.openSetting
+        ? {
+            label: "휴대폰 앱 설정 열기",
+            onClick: () => setting.openSetting?.(),
+          }
+        : { label: "구매 내역 문의", href: "/support" },
       busy,
     };
   } else if (pending && (!active || typeof pendingPurchase === "number")) {
