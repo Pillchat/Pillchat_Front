@@ -10,6 +10,7 @@ declare global {
     purchaseEnv?: "sandbox" | "production";
     userId?: string;
     nachoProductId?: string;
+    os?: "android" | "ios" | null;
     status: {
       success: boolean;
       error?: { code?: string; message?: string };

@@ -204,7 +204,11 @@ export function useMembershipCheckout(userId: string | null) {
       }
       rememberPurchase("unknown");
       storeStarted = true;
-      const result = await purchaseWithNachocode(sdk, productKey, userId);
+      const { result, iosFailure } = await purchaseWithNachocode(
+        sdk,
+        productKey,
+        userId,
+      );
       if (getCurrentUserId() !== userId) return;
       if (
         (result.userId !== undefined && result.userId !== userId) ||
@@ -222,8 +226,8 @@ export function useMembershipCheckout(userId: string | null) {
       const id = result.purchaseId;
       const validPurchaseId =
         typeof id === "number" && id > 0 && Number.isSafeInteger(id);
-      if (!result.status.success) {
-        const { code: rawCode, message } = result.status.error ?? {};
+      if (!result.status?.success) {
+        const { code: rawCode, message } = result.status?.error ?? {};
         const code =
           rawCode && /^ERR-[A-Z0-9-]{1,28}$/i.test(rawCode)
             ? rawCode
@@ -239,18 +243,28 @@ export function useMembershipCheckout(userId: string | null) {
           report(
             "error",
             "스토어에서 상품을 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
-            code,
+            code ?? iosFailure,
           );
         } else if (validPurchaseId) {
           rememberPurchase(id);
           await confirmPurchase(id);
+        } else if (iosFailure === "IAP-IOS-NATIVE-REQUEST") {
+          rememberPurchase(null);
+          report(
+            "error",
+            "앱에서 결제 요청을 읽지 못했어요. 오류 코드와 함께 문의해주세요.",
+            iosFailure,
+          );
         } else {
           report(
             "error",
-            message?.trim() === missingNativePurchase
-              ? "스토어 결제 결과가 앱에 전달되지 않았어요. 스토어 구매 내역을 확인해주세요."
-              : "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
-            code,
+            iosFailure === "IAP-IOS-STORE-PRODUCT"
+              ? "App Store에서 선택한 이용권을 찾지 못했어요."
+              : typeof message === "string" &&
+                  message.trim() === missingNativePurchase
+                ? "스토어 결제 결과가 앱에 전달되지 않았어요. 스토어 구매 내역을 확인해주세요."
+                : "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
+            code ?? iosFailure,
           );
         }
         return;
