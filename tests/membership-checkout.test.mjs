@@ -13,7 +13,12 @@ test("the iOS 1.0.4 checkout adapts only its own production catalog response", a
     nachoProductId: product,
   };
   const account = {
-    data: { appId: "1234", iapLogId: 987, productId: "pillchat.pass15d" },
+    data: {
+      appId: "1234",
+      iapLogId: 987,
+      productId: "pillchat.pass15d",
+      productType: "consumable",
+    },
   };
 
   for (const [ios, version, sandbox, expected] of [
@@ -59,7 +64,15 @@ test("the iOS 1.0.4 checkout adapts only its own production catalog response", a
       },
     };
 
-    await purchaseWithNachocode(sdk, product, userId);
+    const { iosFailure } = await purchaseWithNachocode(sdk, product, userId);
+    assert.equal(
+      iosFailure,
+      expected === 1234
+        ? "IAP-IOS-NATIVE-RESULT"
+        : ios
+          ? "IAP-IOS-CATALOG-UNSEEN"
+          : undefined,
+    );
     sdk.iap.purchase = () => {
       throw new Error("SDK unavailable");
     };
@@ -68,6 +81,34 @@ test("the iOS 1.0.4 checkout adapts only its own production catalog response", a
       /SDK unavailable/,
     );
     assert.equal(window.fetch, originalFetch);
+  }
+});
+
+test("iOS checkout keeps native request and App Store product failures distinct", async () => {
+  const { purchaseWithNachocode } = loader({ window: { fetch } })(
+    "lib/client/nachocodePurchase.ts",
+  );
+  for (const [message, code] of [
+    ["Invalid purchase data", "IAP-IOS-NATIVE-REQUEST"],
+    ["Product not found.", "IAP-IOS-STORE-PRODUCT"],
+    ["Account-specific failure details", "IAP-IOS-CATALOG-UNSEEN"],
+  ]) {
+    const sdk = {
+      iap: {
+        async purchase(_key, _user, callback) {
+          callback({
+            os: "ios",
+            status: { success: false, error: { message } },
+          });
+        },
+      },
+    };
+    const { iosFailure } = await purchaseWithNachocode(
+      sdk,
+      "pass-15",
+      "test-user",
+    );
+    assert.equal(iosFailure, code);
   }
 });
 
