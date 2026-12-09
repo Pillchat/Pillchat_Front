@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUserId } from "@/lib/client/auth";
 import { isMembershipActive, readMembership } from "@/lib/client/membership";
-import { purchaseWithNachocode } from "@/lib/client/nachocodePurchase";
+import {
+  nachocodeErrorCode,
+  purchaseWithNachocode,
+} from "@/lib/client/nachocodePurchase";
 import {
   getNativeApp,
   initializeNativeApp,
@@ -21,9 +24,19 @@ const prePurchaseMessages = new Set([
   "Required parameters missing.",
   "Failed to get in app product information.",
   "Product not found with provided productKey.",
+  "Product not found. Check your product id and product type.",
+  "Billing Service is disconnected.",
 ]);
 const missingNativePurchase =
   "Failed to get the purchase result from native layer.";
+const storeUnavailableCodes = new Set([
+  "ERR-NNA-ILA-01",
+  "ERR-NNA-ILA-02",
+  "ERR-NNA-ILA-10",
+  "ERR-NNA-ILA-11",
+  "ERR-NNA-ILA-12",
+  "ERR-NNI-ILA-12",
+]);
 
 function failedBeforeCheckout(error: unknown) {
   const message = error instanceof Error ? error.message : error;
@@ -204,8 +217,11 @@ export function useMembershipCheckout(userId: string | null) {
       }
       rememberPurchase("unknown");
       storeStarted = true;
-      const { result, iosFailure, nativeErrorCode } =
-        await purchaseWithNachocode(sdk, productKey, userId);
+      const { result, iosFailure, nativeFailure } = await purchaseWithNachocode(
+        sdk,
+        productKey,
+        userId,
+      );
       if (getCurrentUserId() !== userId) return;
       if (
         (result.userId !== undefined && result.userId !== userId) ||
@@ -224,27 +240,18 @@ export function useMembershipCheckout(userId: string | null) {
       const validPurchaseId =
         typeof id === "number" && id > 0 && Number.isSafeInteger(id);
       if (!result.status?.success) {
-        const { code: rawCode, message } = result.status?.error ?? {};
-        const code =
-          typeof rawCode === "string" && /^ERR-[A-Z0-9-]{1,28}$/i.test(rawCode)
-            ? rawCode.toUpperCase()
-            : nativeErrorCode;
-        if (code === "ERR-NNA-ILA-22" || code === "ERR-NNI-ILA-22") {
-          rememberPurchase(null);
-          report("cancelled", "결제가 취소됐어요.");
-        } else if (
-          (code && /^(ERR-NNA-ILA-(01|11|12)|ERR-NNI-ILA-12)$/.test(code)) ||
-          (!validPurchaseId && failedBeforeCheckout(message))
+        const error = result.status?.error;
+        const message =
+          nativeFailure?.message ??
+          (typeof error?.message === "string" ? error.message : undefined);
+        const code = nachocodeErrorCode(error?.code) ?? nativeFailure?.code;
+        if (
+          code === "ERR-NNA-ILA-22" ||
+          code === "ERR-NNI-ILA-22" ||
+          /^User cancell?ed the purchase\.$/i.test(message?.trim() ?? "")
         ) {
           rememberPurchase(null);
-          report(
-            "error",
-            "스토어에서 상품을 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
-            code ?? iosFailure,
-          );
-        } else if (validPurchaseId) {
-          rememberPurchase(id);
-          await confirmPurchase(id);
+          report("cancelled", "결제가 취소됐어요.");
         } else if (
           iosFailure === "IAP-IOS-NATIVE-REQUEST" ||
           code === "ERR-NNI-MET-02"
@@ -255,6 +262,22 @@ export function useMembershipCheckout(userId: string | null) {
             "앱에서 결제 요청을 읽지 못했어요. 오류 코드와 함께 문의해주세요.",
             code ?? iosFailure,
           );
+        } else if (
+          (code && storeUnavailableCodes.has(code)) ||
+          iosFailure === "IAP-IOS-STORE-PRODUCT" ||
+          (!validPurchaseId && failedBeforeCheckout(message))
+        ) {
+          rememberPurchase(null);
+          report(
+            "error",
+            iosFailure === "IAP-IOS-STORE-PRODUCT"
+              ? "App Store에서 선택한 이용권을 찾지 못했어요. Apple 계정의 스토어 국가를 확인해주세요."
+              : "스토어에서 상품을 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
+            code ?? iosFailure,
+          );
+        } else if (validPurchaseId) {
+          rememberPurchase(id);
+          await confirmPurchase(id);
         } else if (iosFailure === "IAP-IOS-PREVIOUS-REQUEST") {
           report(
             "error",
@@ -264,12 +287,9 @@ export function useMembershipCheckout(userId: string | null) {
         } else {
           report(
             "error",
-            iosFailure === "IAP-IOS-STORE-PRODUCT"
-              ? "App Store에서 선택한 이용권을 찾지 못했어요."
-              : typeof message === "string" &&
-                  message.trim() === missingNativePurchase
-                ? "스토어 결제 결과가 앱에 전달되지 않았어요. 스토어 구매 내역을 확인해주세요."
-                : "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
+            message?.trim() === missingNativePurchase
+              ? "스토어 결제 결과가 앱에 전달되지 않았어요. 스토어 구매 내역을 확인해주세요."
+              : "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
             code ?? iosFailure,
           );
         }

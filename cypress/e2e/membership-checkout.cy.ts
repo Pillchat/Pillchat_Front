@@ -30,6 +30,7 @@ function visit(
     native?: boolean;
     sandbox?: boolean;
     pending?: string;
+    nativeFailureCode?: string;
     purchase?: (
       key: string,
       user: string,
@@ -71,6 +72,19 @@ function visit(
             cancelLocalPush: () => {},
           },
         };
+      if (win.Nachocode?.iap && options.nativeFailureCode) {
+        const bridge = { handleCallback: (_payload: string) => {} };
+        Object.assign(win.Nachocode, { native: bridge });
+        win.Nachocode.iap.purchase = async (_key, _user, done) => {
+          bridge.handleCallback(
+            JSON.stringify({
+              method: "iapPurchase",
+              statusCode: options.nativeFailureCode,
+            }),
+          );
+          done({ purchaseId: 321, status: { success: false } });
+        };
+      }
     },
   });
 }
@@ -306,19 +320,23 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.wrap(purchase).should("have.been.calledOnce");
   });
 
-  it("스토어 상품 조회가 실패하면 결제 의심 상태 없이 다시 시도할 수 있다", () => {
-    visit({
-      native: true,
-      purchase: async (_key, _user, done) => {
-        done({ status: { success: false, error: { code: "ERR-NNI-ILA-12" } } });
-      },
+  for (const [store, code] of [
+    ["Google Play", "ERR-NNA-ILA-12"],
+    ["App Store", "ERR-NNI-ILA-12"],
+  ]) {
+    it(`${store} 상품 조회가 결제 전에 실패하면 재시도할 수 있다`, () => {
+      visit({ native: true, nativeFailureCode: code });
+      checkoutButton().click();
+      cy.contains("스토어에서 상품을 불러오지 못했어요.").should("be.visible");
+      cy.contains(`오류 코드 ${code}`).should("be.visible");
+      cy.window()
+        .its("localStorage")
+        .invoke("getItem", "pillchat:pending-iap:v1:layout-user")
+        .should("be.null");
+      cy.contains("button", "다시 확인하기").click();
+      checkoutButton().should("not.be.disabled");
     });
-    checkoutButton().click();
-    cy.contains("스토어에서 상품을 불러오지 못했어요.").should("be.visible");
-    cy.contains("오류 코드 ERR-NNI-ILA-12").should("be.visible");
-    cy.contains("button", "다시 확인하기").click();
-    checkoutButton().should("not.be.disabled");
-  });
+  }
 
   it("오류 코드 없이 나쵸코드 상품 조회가 실패하면 새 구매를 차단하지 않는다", () => {
     const purchase = cy.stub().callsFake(async (_key, _user, done) => {
