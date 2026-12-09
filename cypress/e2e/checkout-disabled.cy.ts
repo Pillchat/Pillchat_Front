@@ -28,7 +28,6 @@ import { mockScreenApis } from "../support/screen-audit";
           win.Nachocode = {
             env: { isApp: () => true },
             initAsync: async () => {},
-            iap: { purchase },
             permission: {
               checkPermission: (_options, callback) => callback(false),
             },
@@ -39,6 +38,7 @@ import { mockScreenApis } from "../support/screen-audit";
               cancelLocalPush: () => {},
             },
           };
+          Object.assign(win.Nachocode, { iap: { purchase } });
         },
       });
       cy.location("pathname").should("eq", "/mypage");

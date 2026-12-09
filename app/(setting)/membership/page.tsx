@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
-import MembershipCheckout from "./_components/MembershipCheckout";
 
+// Checkout is not shipped in this release. Keep old links safe without loading
+// the native purchase SDK or a client-side checkout component.
 export default function MembershipPage() {
-  if (!MEMBERSHIP_CHECKOUT_ENABLED) redirect("/mypage");
-  return <MembershipCheckout />;
+  redirect("/mypage");
 }

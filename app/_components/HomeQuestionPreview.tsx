@@ -2,15 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "@/lib/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import HomeEventIcon from "@/components/home/HomeEventIcon";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
-import { ApiError, fetchAPI } from "@/lib/client/fetch";
-import { isMembershipActive, readMembership } from "@/lib/client/membership";
-import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
+import { fetchAPI } from "@/lib/client/fetch";
 import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
   getPreviewQuestion,
@@ -19,12 +17,10 @@ import {
   previewChapters,
   previewStudyDate,
   readPreviewProgress,
-  reconcileAccountPreview,
   startPreviewAttempt,
   submitPreviewAnswer,
   DAILY_PREVIEW_LIMIT,
   DEFAULT_PREVIEW_SUBJECT,
-  type AccountPreviewStatus,
   type PreviewProgress,
 } from "@/lib/learning/home-preview";
 import { cn } from "@/lib/utils";
@@ -46,51 +42,17 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const { focusProps, restoreFocus } = usePointerAwareFocus();
   const router = useRouter();
   const leavingForMore = useRef(false);
+  // shortcut: Today’s progress is local to this device until account sync is added.
   const storageKey = userId ? `pillchat:home-preview:v1:${userId}` : null;
   // A display preference survives daily question resets without changing answers.
   const expandedStorageKey = userId
     ? `pillchat:home-preview:expanded:v1:${userId}`
     : null;
-  const [savedProgress, setProgress] = useState<PreviewProgress | null>(null);
+  const [progress, setProgress] = useState<PreviewProgress | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [result, setResult] = useState<PreviewResult | null>(null);
   const [scope, setScope] = useState<PreviewScopeSelection | null>(null);
-  const [savingAnswer, setSavingAnswer] = useState(false);
-  const [answerError, setAnswerError] = useState("");
-  const savingAnswerRef = useRef(false);
-  const queryClient = useQueryClient();
-  const checkAccountLimit = MEMBERSHIP_CHECKOUT_ENABLED && !!userId;
-  const previewStateKey = [
-    "daily-preview-state",
-    userId,
-    savedProgress?.studyDate,
-  ] as const;
-  const accountState = useQuery<AccountPreviewStatus>({
-    queryKey: previewStateKey,
-    enabled: checkAccountLimit && !!savedProgress,
-    retry: false,
-    queryFn: async () => {
-      try {
-        return await fetchAPI(
-          "/api/learning/handcrafted/daily-preview/state",
-          "GET",
-        );
-      } catch (error) {
-        // Older deployments do not have the account-based preview API.
-        if (!(error instanceof ApiError) || error.status !== 404) throw error;
-        return { studyDate: previewStudyDate(), answers: [], accountLimit: false };
-      }
-    },
-  });
-  const status = accountState.data;
-  const accountLimit = checkAccountLimit && status?.accountLimit === true;
-  const progress =
-    checkAccountLimit && !accountState.data
-      ? null
-      : savedProgress && accountLimit && status
-        ? reconcileAccountPreview(savedProgress, status)
-        : savedProgress;
   const dailyPreview = useQuery({
     queryKey: ["handcrafted-daily-preview", userId],
     enabled: !!userId && scope !== null,
@@ -199,7 +161,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   }, [storageKey, expandedStorageKey]);
 
   function save(next: PreviewProgress) {
-    if (!accountLimit && next.studyDate !== previewStudyDate()) {
+    if (next.studyDate !== previewStudyDate()) {
       next = readPreviewProgress(JSON.stringify(next));
       setSelected(null);
     }
@@ -248,9 +210,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   const isComplete = !!progress && !question && !remainingCount;
   const title = isComplete ? "오늘의 문제를 전부 풀었습니다!" : "오늘의 문제";
   const action = !progress
-    ? accountState.isError
-      ? "다시 시도"
-      : "준비 중"
+    ? "준비 중"
     : isComplete
       ? "더 풀기"
       : choosingScope
@@ -294,7 +254,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   function start() {
     if (!progress || !scope) return;
     const current =
-      accountLimit || progress.studyDate === previewStudyDate()
+      progress.studyDate === previewStudyDate()
         ? progress
         : readPreviewProgress(JSON.stringify(progress));
     const next = startPreviewAttempt(
@@ -331,16 +291,9 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     requestAnimationFrame(() => restoreFocus(actionButton.current));
   }
 
-  async function openMoreQuestions() {
+  function openMoreQuestions() {
     leavingForMore.current = true;
     closeResult();
-    if (MEMBERSHIP_CHECKOUT_ENABLED && remainingCount === 0) {
-      const membership = await readMembership().catch(() => undefined);
-      if (!isMembershipActive(membership)) {
-        router.push("/membership");
-        return;
-      }
-    }
     router.push("/questionbank/handcrafted");
   }
 
@@ -363,63 +316,6 @@ function QuestionPreview({ userId }: { userId: string | null }) {
         attempt: { ...attempt, position: attempt.questionIds.length },
       });
       setSelected(null);
-    }
-  }
-
-  async function submitAnswer(answer: string) {
-    if (!progress || !question || savingAnswerRef.current) return;
-    if (!accountLimit) {
-      save(submitPreviewAnswer(progress, answer));
-      return;
-    }
-    savingAnswerRef.current = true;
-    setSavingAnswer(true);
-    setAnswerError("");
-    try {
-      const status: AccountPreviewStatus = await fetchAPI(
-        "/api/learning/handcrafted/daily-preview/answers",
-        "POST",
-        {
-          studyDate: progress.studyDate,
-          questionId: question.id,
-          choiceId: answer,
-        },
-      );
-      const recorded = status.answers.find(
-        (item) => item.questionId === question.id,
-      );
-      if (!status.accountLimit || !recorded) throw new Error();
-      if (status.studyDate !== previewStudyDate()) return;
-      save(
-        reconcileAccountPreview(
-          submitPreviewAnswer(progress, recorded.choiceId),
-          status,
-        ),
-      );
-      queryClient.setQueryData(previewStateKey, status);
-    } catch (error) {
-      setAnswerError(
-        error instanceof Error && error.message
-          ? error.message
-          : "오늘의 문제 답안을 저장하지 못했어요. 다시 시도해 주세요.",
-      );
-      const result = await accountState.refetch();
-      if (
-        result.data?.accountLimit &&
-        result.data.studyDate === previewStudyDate()
-      ) {
-        const recorded = result.data.answers.find(
-          (item) => item.questionId === question.id,
-        );
-        const updated = recorded
-          ? submitPreviewAnswer(progress, recorded.choiceId)
-          : progress;
-        if (recorded) setAnswerError("");
-        save(reconcileAccountPreview(updated, result.data));
-      }
-    } finally {
-      savingAnswerRef.current = false;
-      setSavingAnswer(false);
     }
   }
 
@@ -476,21 +372,19 @@ function QuestionPreview({ userId }: { userId: string | null }) {
             )}
             aria-label={`${title}, ${action}`}
             aria-describedby={descriptionId}
-            disabled={savingAnswer || (!progress && action !== "다시 시도")}
+            disabled={!progress}
             onClick={
-              !progress
-                ? () => void accountState.refetch()
-                : isComplete
-                  ? openMoreQuestions
-                  : choosingScope
-                    ? toggleScope
-                    : question
-                      ? expanded
-                        ? closeQuestion
-                        : openQuestion
-                      : remainingCount
-                        ? toggleScope
-                        : undefined
+              isComplete
+                ? openMoreQuestions
+                : choosingScope
+                  ? toggleScope
+                  : question
+                    ? expanded
+                      ? closeQuestion
+                      : openQuestion
+                    : remainingCount
+                      ? toggleScope
+                      : undefined
             }
             aria-controls={!isComplete ? quizId : undefined}
             aria-expanded={
@@ -500,11 +394,6 @@ function QuestionPreview({ userId }: { userId: string | null }) {
             {action}
           </button>
         </div>
-        {answerError && (
-          <p role="alert" className="mb-2 text-sm text-destructive">
-            {answerError}
-          </p>
-        )}
         <div id={quizId}>
           {scope && remainingCount > 0 && (
             <div className="space-y-5 pb-4 pt-2">
@@ -559,7 +448,6 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                       <button
                         ref={changeSubjectButton}
                         type="button"
-                        disabled={savingAnswer}
                         onClick={toggleScope}
                         className="hover:bg-brand-secondary min-h-11 shrink-0 rounded-md px-2 text-xs font-semibold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
                       >
@@ -592,7 +480,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                 </div>
                 <fieldset
                   aria-labelledby={promptId}
-                  disabled={!!submittedAnswer || savingAnswer}
+                  disabled={!!submittedAnswer}
                   className="mt-4 min-w-0 space-y-1.5"
                 >
                   {question.choices.map((choice) => {
@@ -683,7 +571,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                 <Button
                   type="button"
                   className="mt-3 h-12 w-full rounded-[10px] bg-brand text-[15px] font-semibold text-brand-foreground hover:bg-brand active:bg-brand active:brightness-95 disabled:bg-muted disabled:text-muted-foreground"
-                  disabled={!choiceId || savingAnswer}
+                  disabled={!choiceId}
                   onClick={() => {
                     if (submittedAnswer) {
                       if (attempt.position + 1 === attempt.questionIds.length) {
@@ -702,7 +590,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                       setSelected(null);
                       focusPrompt();
                     } else if (selected) {
-                      void submitAnswer(selected);
+                      save(submitPreviewAnswer(progress, selected));
                     }
                   }}
                 >

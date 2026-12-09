@@ -1,5 +1,3 @@
-import { iosReviewEntry } from "./iosReviewEntry";
-
 type NativeSdk = NonNullable<Window["Nachocode"]>;
 
 export const NATIVE_READY = "pillchat:native-ready";
@@ -16,11 +14,7 @@ const connected = new WeakSet<NativeSdk>();
 export async function loadNativeSdk() {
   if (typeof window === "undefined") return null;
   if (window.Nachocode) return window.Nachocode;
-  if (
-    process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED !== "true" &&
-    process.env.NEXT_PUBLIC_APPLE_SIGN_IN_ENABLED !== "true" &&
-    !iosReviewEntry()
-  ) {
+  if (process.env.NEXT_PUBLIC_APPLE_SIGN_IN_ENABLED !== "true") {
     return null;
   }
   sdkLoad ??= new Promise<NativeSdk | null>((resolve) => {
