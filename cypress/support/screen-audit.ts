@@ -13,6 +13,14 @@ export function mockScreenApis() {
     marketingPush: false,
     marketingEmail: false,
   });
+  cy.intercept("GET", "**/api/learning/handcrafted/access", {
+    requiresPass: false,
+    hasPass: false,
+  });
+  cy.intercept("GET", "**/api/learning/handcrafted/daily-preview/state", {
+    accountLimit: false,
+    answers: [],
+  });
   cy.intercept("https://developers.kakao.com/**", { body: "" });
   cy.intercept("GET", "**/api/learning/weakness/questions/*/*/confusion", {
     confused: false,
