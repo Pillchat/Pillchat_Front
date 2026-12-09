@@ -1,4 +1,6 @@
-type NativeSdk = NonNullable<Window["Nachocode"]>;
+type NativeSdk = NonNullable<Window["Nachocode"]> & {
+  native?: { handleCallback?: (payload: string) => void };
+};
 
 const productCatalogUrl = "https://app.nachocode.io/api/iap/product";
 type CatalogStage = "unseen" | "requested" | "invalid" | "ready";
@@ -88,6 +90,40 @@ function iosFailureCode(result: NachocodePurchaseResult, stage: CatalogStage) {
   }
 }
 
+function observeIosError(sdk: NativeSdk, receive: (errorCode: string) => void) {
+  const bridge = sdk.native;
+  const original = bridge?.handleCallback;
+  if (!bridge || !original) return;
+
+  const restore = () => {
+    clearTimeout(timeout);
+    if (bridge.handleCallback === handleCallback)
+      bridge.handleCallback = original;
+  };
+  const handleCallback = (payload: string) => {
+    try {
+      const event = JSON.parse(payload);
+      if (event?.method === "iapPurchase") {
+        // v1 can drop the native errorCode outside status.error.
+        const code = event.errorCode ?? event.data?.errorCode;
+        if (
+          typeof code === "string" &&
+          /^ERR-(NNI|AB)-[A-Z0-9-]{1,24}$/.test(code)
+        ) {
+          receive(code);
+        }
+        restore();
+      }
+    } catch {
+      // Let the SDK handle an unrecognized callback without changing its behavior.
+    }
+    original.call(bridge, payload);
+  };
+  const timeout = setTimeout(restore, 125_000);
+  bridge.handleCallback = handleCallback;
+  return restore;
+}
+
 export function purchaseWithNachocode(
   sdk: NativeSdk,
   productKey: string,
@@ -96,20 +132,32 @@ export function purchaseWithNachocode(
   return new Promise<{
     result: NachocodePurchaseResult;
     iosFailure?: string;
+    nativeErrorCode?: string;
   }>((resolve, reject) => {
     void Promise.resolve()
       .then(async () => {
         const ios = sdk.device?.isIOS();
         let stage: CatalogStage = "unseen";
+        let nativeErrorCode: string | undefined;
+        let stopObserving: (() => void) | undefined;
         // Use the SDK's actual platform and environment in the purchase request.
         const restore = adaptIosCatalog(productKey, userId, (value) => {
           stage = value;
+          if (value === "ready") {
+            stopObserving = observeIosError(sdk, (code) => {
+              nativeErrorCode = code;
+            });
+          }
         });
         try {
           await sdk.iap!.purchase(productKey, userId, (result) => {
             restore();
+            stopObserving?.();
             resolve({
               result,
+              nativeErrorCode: result.status?.success
+                ? undefined
+                : nativeErrorCode,
               iosFailure:
                 (ios || result.os === "ios" || stage !== "unseen") &&
                 !result.status?.success
@@ -117,6 +165,9 @@ export function purchaseWithNachocode(
                   : undefined,
             });
           });
+        } catch (error) {
+          stopObserving?.();
+          throw error;
         } finally {
           restore();
         }

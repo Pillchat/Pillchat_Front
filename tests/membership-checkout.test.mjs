@@ -115,6 +115,68 @@ test("iOS checkout keeps native request and App Store product failures distinct"
   }
 });
 
+test("iOS checkout recovers only a safe native error code before the SDK drops it", async () => {
+  const window = {
+    fetch: async () =>
+      Response.json({
+        data: {
+          appId: "1234",
+          iapLogId: 987,
+          productId: "pass15",
+          productType: "consumable",
+        },
+      }),
+  };
+  const { purchaseWithNachocode } = loader({ window })(
+    "lib/client/nachocodePurchase.ts",
+  );
+  for (const [nativeEvent, expected] of [
+    [{ errorCode: "ERR-NNI-MET-02" }, "ERR-NNI-MET-02"],
+    [{ data: { errorCode: "ERR-NNI-ILA-21" } }, "ERR-NNI-ILA-21"],
+    [{ data: { errorCode: "arbitrary user data" } }, undefined],
+  ]) {
+    const forwarded = [];
+    const originalCallback = (payload) => forwarded.push(payload);
+    const sdk = {
+      native: { handleCallback: originalCallback },
+      iap: {
+        async purchase(key, user, callback) {
+          const response = await window.fetch(
+            "https://app.nachocode.io/api/iap/product",
+            {
+              method: "POST",
+              body: JSON.stringify({
+                os: "ios",
+                environment: "production",
+                appUserId: user,
+                nachoProductId: key,
+              }),
+            },
+          );
+          await response.json();
+          const payload = JSON.stringify({
+            method: "iapPurchase",
+            ...nativeEvent,
+          });
+          sdk.native.handleCallback("malformed");
+          sdk.native.handleCallback('{"method":"init"}');
+          sdk.native.handleCallback(payload);
+          assert.deepEqual(forwarded, [
+            "malformed",
+            '{"method":"init"}',
+            payload,
+          ]);
+          callback({ status: { success: false } });
+        },
+      },
+    };
+    const attempt = await purchaseWithNachocode(sdk, "pass-15", "test-user");
+    assert.equal(attempt.nativeErrorCode, expected);
+    assert.equal(attempt.result.status.success, false);
+    assert.equal(sdk.native.handleCallback, originalCallback);
+  }
+});
+
 test("only a valid unexpired pass blocks a new checkout", () => {
   const { isMembershipActive, membershipEndTime } = loader(
     {},
