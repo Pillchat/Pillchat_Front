@@ -16,7 +16,7 @@ import {
 } from "@/lib/client/nativeApp";
 import { MEMBERSHIP_PASSES, type MembershipPass } from "@/constants/membership";
 
-type PendingPurchase = number | "unknown" | null;
+type PendingPurchase = number | "unknown" | "android-billing-busy" | null;
 const prePurchaseMessages = new Set([
   "Cannot initiate a purchase transaction before SDK initialization.",
   "Cannot detect device type.",
@@ -72,7 +72,9 @@ export function useMembershipCheckout(userId: string | null) {
       if (!pendingKey || typeof window === "undefined") return null;
       try {
         const stored = window.localStorage.getItem(pendingKey);
-        if (stored === "unknown") return "unknown";
+        if (stored === "unknown" || stored === "android-billing-busy") {
+          return stored;
+        }
         const id = Number(stored);
         return id > 0 && Number.isSafeInteger(id) ? id : null;
       } catch {
@@ -278,6 +280,12 @@ export function useMembershipCheckout(userId: string | null) {
         } else if (validPurchaseId) {
           rememberPurchase(id);
           await confirmPurchase(id);
+        } else if (
+          result.os === "android" &&
+          nativeFailure?.empty &&
+          message?.trim() === missingNativePurchase
+        ) {
+          rememberPurchase("android-billing-busy");
         } else if (iosFailure === "IAP-IOS-PREVIOUS-REQUEST") {
           report(
             "error",
@@ -328,7 +336,13 @@ export function useMembershipCheckout(userId: string | null) {
 
   // Recovery for a previous attempt with no purchase ID, after checking store history.
   async function recoverUnknownPurchase() {
-    if (pendingPurchase !== "unknown" || !userId || busy.current) return;
+    if (
+      (pendingPurchase !== "unknown" &&
+        pendingPurchase !== "android-billing-busy") ||
+      !userId ||
+      busy.current
+    )
+      return;
     busy.current = true;
     setChecking(true);
     try {
