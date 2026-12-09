@@ -43,6 +43,7 @@ declare global {
       ) => Promise<void>;
       env: {
         isApp: () => boolean;
+        isUsingSandbox?: () => boolean;
       };
       device?: { isIOS: () => boolean };
       setting?: { setPullToRefresh?: (enabled: boolean) => void };
