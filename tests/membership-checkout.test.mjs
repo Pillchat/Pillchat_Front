@@ -99,6 +99,7 @@ test("iOS checkout keeps native request and App Store product failures distinct"
       "IAP-IOS-PREVIOUS-REQUEST",
     ],
     ["Account-specific failure details", "IAP-IOS-CATALOG-UNSEEN"],
+    [123, "IAP-IOS-CATALOG-UNSEEN"],
   ]) {
     const sdk = {
       iap: {
@@ -218,6 +219,12 @@ test("a missing native response releases the screen, and a late callback cannot 
   await assert.rejects(purchase(), /still processing/);
   callbacks[1]({ status: { success: false } });
   assert.equal((await next).result.status.success, false);
+
+  const malformed = purchase();
+  await Promise.resolve();
+  callbacks[2](null);
+  await assert.rejects(malformed, /Invalid native purchase result/);
+  assert.equal(sdk.native.handleCallback, originalCallback);
 });
 
 test("only a valid unexpired pass blocks a new checkout", () => {

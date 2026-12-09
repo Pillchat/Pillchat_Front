@@ -80,8 +80,8 @@ function adaptIosCatalog(
   return restore;
 }
 
-function iosFailureCode(message: string | undefined, stage: CatalogStage) {
-  switch (message?.trim()) {
+function iosFailureCode(message: unknown, stage: CatalogStage) {
+  switch (typeof message === "string" ? message.trim() : undefined) {
     case "Invalid purchase data":
       return "IAP-IOS-NATIVE-REQUEST";
     case "Product not found.":
@@ -197,6 +197,10 @@ export function purchaseWithNachocode(
         });
         return sdk.iap!.purchase(productKey, userId, (result) => {
           if (settled) return;
+          if (!result || typeof result !== "object") {
+            fail(new Error("Invalid native purchase result."));
+            return;
+          }
           cleanup();
           resolve({
             result,

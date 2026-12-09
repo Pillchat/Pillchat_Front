@@ -241,7 +241,9 @@ export function useMembershipCheckout(userId: string | null) {
         typeof id === "number" && id > 0 && Number.isSafeInteger(id);
       if (!result.status?.success) {
         const error = result.status?.error;
-        const message = nativeFailure?.message ?? error?.message;
+        const message =
+          nativeFailure?.message ??
+          (typeof error?.message === "string" ? error.message : undefined);
         const code = nachocodeErrorCode(error?.code) ?? nativeFailure?.code;
         if (
           code === "ERR-NNA-ILA-22" ||
