@@ -1,4 +1,6 @@
-type NativeSdk = NonNullable<Window["Nachocode"]>;
+type NativeSdk = NonNullable<Window["Nachocode"]> & {
+  app?: { getCurrentAppVersion: () => string | void };
+};
 
 const productCatalogUrl = "https://app.nachocode.io/api/iap/product";
 
