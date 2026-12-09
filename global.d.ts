@@ -5,6 +5,18 @@ declare global {
     message?: string;
   };
 
+  type NachocodePurchaseResult = {
+    purchaseId?: number;
+    purchaseEnv?: "sandbox" | "production";
+    userId?: string;
+    nachoProductId?: string;
+    os?: "android" | "ios" | null;
+    status: {
+      success: boolean;
+      error?: { code?: string; message?: string };
+    };
+  };
+
   type NachocodeKakaoLoginData = {
     accessToken?: string;
     accessTokenExpiresAt?: Date;
@@ -32,9 +44,9 @@ declare global {
       ) => Promise<void>;
       env: {
         isApp: () => boolean;
+        isUsingSandbox?: () => boolean;
       };
       device?: { isIOS: () => boolean };
-      app?: { getCurrentAppVersion: () => string | void };
       setting?: { setPullToRefresh?: (enabled: boolean) => void };
       apple?: {
         login: (
@@ -44,6 +56,13 @@ declare global {
             data?: { token: string; authorizationCode: string },
           ) => void,
         ) => void;
+      };
+      iap?: {
+        purchase: (
+          productKey: string,
+          userId: string,
+          callback: (result: NachocodePurchaseResult) => void,
+        ) => Promise<void>;
       };
       browser?: {
         openLink: (
