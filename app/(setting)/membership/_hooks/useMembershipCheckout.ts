@@ -204,11 +204,8 @@ export function useMembershipCheckout(userId: string | null) {
       }
       rememberPurchase("unknown");
       storeStarted = true;
-      const { result, iosFailure } = await purchaseWithNachocode(
-        sdk,
-        productKey,
-        userId,
-      );
+      const { result, iosFailure, nativeErrorCode } =
+        await purchaseWithNachocode(sdk, productKey, userId);
       if (getCurrentUserId() !== userId) return;
       if (
         (result.userId !== undefined && result.userId !== userId) ||
@@ -229,9 +226,9 @@ export function useMembershipCheckout(userId: string | null) {
       if (!result.status?.success) {
         const { code: rawCode, message } = result.status?.error ?? {};
         const code =
-          rawCode && /^ERR-[A-Z0-9-]{1,28}$/i.test(rawCode)
-            ? rawCode
-            : undefined;
+          typeof rawCode === "string" && /^ERR-[A-Z0-9-]{1,28}$/i.test(rawCode)
+            ? rawCode.toUpperCase()
+            : nativeErrorCode;
         if (code === "ERR-NNA-ILA-22" || code === "ERR-NNI-ILA-22") {
           rememberPurchase(null);
           report("cancelled", "결제가 취소됐어요.");
@@ -248,12 +245,15 @@ export function useMembershipCheckout(userId: string | null) {
         } else if (validPurchaseId) {
           rememberPurchase(id);
           await confirmPurchase(id);
-        } else if (iosFailure === "IAP-IOS-NATIVE-REQUEST") {
+        } else if (
+          iosFailure === "IAP-IOS-NATIVE-REQUEST" ||
+          code === "ERR-NNI-MET-02"
+        ) {
           rememberPurchase(null);
           report(
             "error",
             "앱에서 결제 요청을 읽지 못했어요. 오류 코드와 함께 문의해주세요.",
-            iosFailure,
+            code ?? iosFailure,
           );
         } else if (iosFailure === "IAP-IOS-PREVIOUS-REQUEST") {
           report(
