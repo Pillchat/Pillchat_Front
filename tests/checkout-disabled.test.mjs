@@ -4,8 +4,9 @@ import { loader } from "./helpers/load-ts.mjs";
 
 test("disabled checkout URLs redirect before authentication, including stale deep links", () => {
   const { middleware } = loader(
-    { process: { env: { NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED: "true" } } },
+    {},
     {
+      "./constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: false },
       "next/server": {
         NextResponse: {
           redirect: (url) => ({ destination: String(url) }),
@@ -36,8 +37,12 @@ test("disabled checkout URLs redirect before authentication, including stale dee
 
 test("disabled checkout page redirects without rendering checkout", () => {
   const { default: Page } = loader(
-    { process: { env: { NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED: "true" } } },
+    {},
     {
+      "@/constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: false },
+      "./_components/MembershipCheckout": () => {
+        throw new Error("Disabled checkout must not render");
+      },
       "next/navigation": {
         redirect: (path) => {
           throw new Error(`REDIRECT:${path}`);
@@ -51,8 +56,9 @@ test("disabled checkout page redirects without rendering checkout", () => {
 test("subscription API never forwards a product lookup or purchase confirmation", async () => {
   let forwarded = 0;
   const { GET } = loader(
-    { process: { env: { NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED: "true" } } },
+    {},
     {
+      "@/constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: false },
       "next/server": {
         NextResponse: { json: (body, options) => Response.json(body, options) },
       },
