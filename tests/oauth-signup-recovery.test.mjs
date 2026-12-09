@@ -67,7 +67,7 @@ function setup(fetcher, extraGlobals = {}) {
           saveTokensAndSetupRefresh: (...args) => saved.push(args),
         }),
       },
-      "@/components/atoms": { SolidButton: () => null },
+      "@/components/atoms": { IconInput: () => null, SolidButton: () => null },
       "@/components/molecules": { StepHeader: () => null },
       "@/components/legal/SignupConsentForm": { SignupConsentForm: () => null },
       "../../signup/_components/SignupInfoFlow": { SignupInfoFlow: () => null },
@@ -86,7 +86,10 @@ function setup(fetcher, extraGlobals = {}) {
   };
   render();
   const unmount = effects[0]();
-  const consent = render().find((node) => node.props?.value?.version);
+  const view = render();
+  const nickname = view.find((node) => node.props?.name === "nickname");
+  nickname.props.onChange({ target: { value: "필챗러42" } });
+  const consent = view.find((node) => node.props?.value?.version);
   consent.props.onChange({
     ...consent.props.value,
     age14: true,
@@ -170,6 +173,7 @@ test("temporary signup failure preserves explicit consent and allows successful 
   await flush();
   assert.equal(env.calls.length, 2);
   const body = JSON.parse(env.calls[1].body);
+  assert.equal(body.nickname, "필챗러42");
   assert.equal(body.consents.terms, true);
   assert.equal(body.consents.marketingEmail, false);
   assert.deepEqual(env.saved, [["test-access", "test-refresh", true]]);

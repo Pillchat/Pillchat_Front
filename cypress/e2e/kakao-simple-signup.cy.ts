@@ -46,21 +46,16 @@ describe("카카오 간편가입", () => {
     cy.contains("h1", "기본 정보를 입력해 주세요").should("be.visible");
   });
 
-  it("requires explicit consent only, preserves failure retry, then enters the app without profile fields", () => {
+  it("requires a nickname with consent and lets the user retry a taken nickname", () => {
     let attempts = 0;
     const accessToken = `e30.${btoa(JSON.stringify({ sub: "layout-user", exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`;
     cy.intercept("POST", "/api/auth/oauth/complete-signup", (req) => {
       expect(req.body.simpleSignup).to.equal(true);
+      expect(req.body.nickname).to.equal(attempts === 0 ? "필챗러42" : "필챗러43");
       expect(req.body.oauthSignupToken).to.equal(
         signupSession.oauthSignupToken,
       );
-      for (const field of [
-        "realName",
-        "nickname",
-        "grade",
-        "university",
-        "signupSource",
-      ])
+      for (const field of ["realName", "grade", "university", "signupSource"])
         expect(req.body).not.to.have.property(field);
       expect(req.body.consents).to.include({
         age14: true,
@@ -74,8 +69,12 @@ describe("카카오 간편가입", () => {
       req.reply(
         attempts === 1
           ? {
-              statusCode: 503,
-              body: { success: false, message: "잠시 후 다시 시도해주세요." },
+              statusCode: 409,
+              body: {
+                success: false,
+                code: "NICKNAME_TAKEN",
+                message: "이미 사용 중인 닉네임입니다.",
+              },
             }
           : {
               statusCode: 200,
@@ -91,7 +90,8 @@ describe("카카오 간편가입", () => {
     }).as("completeSignup");
     visitConsent();
     cy.contains("h1", "카카오로 간편하게 시작하세요").should("be.visible");
-    cy.get('input:not([type="checkbox"])').should("not.exist");
+    cy.get('label[for="kakao-signup-nickname"]').should("have.text", "닉네임");
+    cy.get('input:not([type="checkbox"])').should("have.length", 1);
     cy.contains("button", "동의하고 가입하기").should("be.disabled");
     for (const label of [
       "만 14세 이상",
@@ -103,12 +103,17 @@ describe("카카오 간편가입", () => {
         .find('input[type="checkbox"]')
         .check();
     }
+    cy.contains("button", "동의하고 가입하기").should("be.disabled");
+    cy.get("#kakao-signup-nickname").type("필챗러42");
     cy.contains("button", "동의하고 가입하기").should("be.enabled").click();
     cy.wait("@completeSignup");
-    cy.contains('[role="alert"]', "잠시 후 다시 시도해주세요.").should(
+    cy.contains('[role="alert"]', "이미 사용 중인 닉네임입니다.").should(
       "be.visible",
     );
-    cy.screenshot("kakao-consent-mobile", { capture: "fullPage" });
+    cy.get("#kakao-signup-nickname")
+      .should("have.value", "필챗러42")
+      .clear()
+      .type("필챗러43");
     cy.contains("button", "동의하고 가입하기").click();
     cy.wait("@completeSignup");
     cy.location("pathname").should("eq", "/");
