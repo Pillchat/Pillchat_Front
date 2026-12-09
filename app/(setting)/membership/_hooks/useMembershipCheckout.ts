@@ -255,6 +255,12 @@ export function useMembershipCheckout(userId: string | null) {
             "앱에서 결제 요청을 읽지 못했어요. 오류 코드와 함께 문의해주세요.",
             iosFailure,
           );
+        } else if (iosFailure === "IAP-IOS-PREVIOUS-REQUEST") {
+          report(
+            "error",
+            "이전 결제 요청의 응답을 기다리고 있어요. App Store 구매 내역을 확인해주세요.",
+            iosFailure,
+          );
         } else {
           report(
             "error",

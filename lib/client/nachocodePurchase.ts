@@ -1,23 +1,13 @@
-type NativeSdk = NonNullable<Window["Nachocode"]> & {
-  app?: { getCurrentAppVersion: () => string | void };
-};
+type NativeSdk = NonNullable<Window["Nachocode"]>;
 
 const productCatalogUrl = "https://app.nachocode.io/api/iap/product";
 type CatalogStage = "unseen" | "requested" | "invalid" | "ready";
 
 function adaptIosCatalog(
-  sdk: NativeSdk,
   productKey: string,
   userId: string,
   setStage: (stage: CatalogStage) => void,
 ) {
-  if (
-    sdk.app?.getCurrentAppVersion() !== "1.0.4" ||
-    sdk.env.isUsingSandbox?.()
-  ) {
-    return;
-  }
-
   const originalFetch = window.fetch;
   const restore = () => {
     if (window.fetch === fetchCatalog) window.fetch = originalFetch;
@@ -55,7 +45,7 @@ function adaptIosCatalog(
         const catalog = await readJson();
         const data = catalog?.data;
         const id = data?.appId;
-        // iOS 1.0.4 decodes this field as Int. The catalog can return decimal text.
+        // StoreKit bridge expects an integer. The catalog can return decimal text.
         if (typeof id === "string" && /^[1-9][0-9]*$/.test(id)) {
           const integer = Number(id);
           if (Number.isSafeInteger(integer)) data.appId = integer;
@@ -86,6 +76,8 @@ function iosFailureCode(result: NachocodePurchaseResult, stage: CatalogStage) {
       return "IAP-IOS-NATIVE-REQUEST";
     case "Product not found.":
       return "IAP-IOS-STORE-PRODUCT";
+    case "In app purchase is still processing. Please try again later.":
+      return "IAP-IOS-PREVIOUS-REQUEST";
     default:
       return {
         unseen: "IAP-IOS-CATALOG-UNSEEN",
@@ -109,23 +101,24 @@ export function purchaseWithNachocode(
       .then(async () => {
         const ios = sdk.device?.isIOS();
         let stage: CatalogStage = "unseen";
-        const restore = ios
-          ? adaptIosCatalog(sdk, productKey, userId, (value) => {
-              stage = value;
-            })
-          : undefined;
+        // Use the SDK's actual platform and environment in the purchase request.
+        const restore = adaptIosCatalog(productKey, userId, (value) => {
+          stage = value;
+        });
         try {
           await sdk.iap!.purchase(productKey, userId, (result) => {
+            restore();
             resolve({
               result,
               iosFailure:
-                (ios || result.os === "ios") && !result.status?.success
+                (ios || result.os === "ios" || stage !== "unseen") &&
+                !result.status?.success
                   ? iosFailureCode(result, stage)
                   : undefined,
             });
           });
         } finally {
-          restore?.();
+          restore();
         }
       })
       .catch(reject);

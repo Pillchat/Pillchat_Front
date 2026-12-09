@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loader } from "./helpers/load-ts.mjs";
 
-test("the iOS 1.0.4 checkout adapts only its own production catalog response", async () => {
+test("the iOS checkout adapts its own production catalog response even without version or device metadata", async () => {
   const url = "https://app.nachocode.io/api/iap/product";
   const product = "pass-15";
   const userId = "test-user";
@@ -21,11 +21,11 @@ test("the iOS 1.0.4 checkout adapts only its own production catalog response", a
     },
   };
 
-  for (const [ios, version, sandbox, expected] of [
-    [true, "1.0.4", false, 1234],
-    [false, "1.0.4", false, "1234"],
-    [true, "1.0.5", false, "1234"],
-    [true, "1.0.4", true, "1234"],
+  for (const [detectedIos, os, environment, expected] of [
+    [true, "ios", "production", 1234],
+    [false, "ios", "production", 1234],
+    [false, "android", "production", "1234"],
+    [true, "ios", "sandbox", "1234"],
   ]) {
     const originalFetch = async () => Response.json(account);
     const window = { fetch: originalFetch };
@@ -33,9 +33,7 @@ test("the iOS 1.0.4 checkout adapts only its own production catalog response", a
       "lib/client/nachocodePurchase.ts",
     );
     const sdk = {
-      app: { getCurrentAppVersion: () => version },
-      device: { isIOS: () => ios },
-      env: { isUsingSandbox: () => sandbox },
+      device: detectedIos ? { isIOS: () => true } : undefined,
       iap: {
         async purchase(key, user, callback) {
           assert.equal(key, product);
@@ -53,13 +51,13 @@ test("the iOS 1.0.4 checkout adapts only its own production catalog response", a
           }
           const response = await window.fetch(url, {
             method: "POST",
-            body: JSON.stringify(checkoutBody),
+            body: JSON.stringify({ ...checkoutBody, os, environment }),
           });
-          assert.equal(window.fetch, originalFetch);
+          if (expected === 1234) assert.equal(window.fetch, originalFetch);
           assert.deepEqual(await response.json(), {
             data: { ...account.data, appId: expected },
           });
-          callback({ status: { success: false } });
+          callback({ os, status: { success: false } });
         },
       },
     };
@@ -69,10 +67,11 @@ test("the iOS 1.0.4 checkout adapts only its own production catalog response", a
       iosFailure,
       expected === 1234
         ? "IAP-IOS-NATIVE-RESULT"
-        : ios
+        : os === "ios"
           ? "IAP-IOS-CATALOG-UNSEEN"
           : undefined,
     );
+    assert.equal(window.fetch, originalFetch);
     sdk.iap.purchase = () => {
       throw new Error("SDK unavailable");
     };
@@ -91,6 +90,10 @@ test("iOS checkout keeps native request and App Store product failures distinct"
   for (const [message, code] of [
     ["Invalid purchase data", "IAP-IOS-NATIVE-REQUEST"],
     ["Product not found.", "IAP-IOS-STORE-PRODUCT"],
+    [
+      "In app purchase is still processing. Please try again later.",
+      "IAP-IOS-PREVIOUS-REQUEST",
+    ],
     ["Account-specific failure details", "IAP-IOS-CATALOG-UNSEEN"],
   ]) {
     const sdk = {
