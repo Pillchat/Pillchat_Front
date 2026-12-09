@@ -100,6 +100,38 @@ describe("홈 미리보기 문제", () => {
     press("문제 풀기 시작");
   }
 
+  it("서버에 저장된 무료 풀이 한도를 다른 기기에서도 적용한다", () => {
+    const studyDate = "2026-11-20";
+    const answers = [
+      { questionId: "gi-041", choiceId: "A" },
+      { questionId: "gi-006", choiceId: "A" },
+    ];
+    cy.intercept("GET", "**/api/learning/handcrafted/daily-preview/state", (req) => {
+      req.reply({ studyDate, accountLimit: true, answers });
+    });
+    cy.intercept("POST", "**/api/learning/handcrafted/daily-preview/answers", (req) => {
+      expect(req.body.studyDate).to.equal(studyDate);
+      expect(answers.map((answer) => answer.questionId)).not.to.include(req.body.questionId);
+      answers.push({ questionId: req.body.questionId, choiceId: req.body.choiceId });
+      req.reply({ studyDate, accountLimit: true, answers });
+    }).as("saveDailyAnswer");
+    cy.viewport(390, 844);
+    cy.reload();
+    press("1문제 풀기");
+    chooseUnit("내분비");
+    press("문제 풀기 시작");
+    preview().find('input[value="A"]').check();
+    press("정답 확인");
+    cy.wait("@saveDailyAnswer");
+    press("결과 보기");
+    confirmResult(undefined, 1);
+    cy.window().then((win) => {
+      win.localStorage.removeItem("pillchat:home-preview:v1:layout-user");
+    });
+    cy.reload();
+    preview().contains("오늘의 문제를 전부 풀었습니다!").should("be.visible");
+  });
+
   it("첫 풀이 전에 과목과 단원을 선택하고 새로고침해도 선택한 단원을 유지한다", () => {
     cy.viewport(390, 844);
     preview().find('input[type="radio"]').should("not.exist");

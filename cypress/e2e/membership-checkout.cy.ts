@@ -88,6 +88,20 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.intercept("GET", "**/api/subscription/my*", account).as("membership");
   });
 
+  it("이용권이 필요한 전문검수문제에서는 결제와 무료 문제로 안내한다", () => {
+    cy.intercept("GET", "**/api/learning/handcrafted/access", {
+      requiresPass: true,
+      hasPass: false,
+    });
+    cy.setCookie("access_token", "layout-test-only");
+    cy.visit("/questionbank/handcrafted", { onBeforeLoad: prepareStorage });
+    cy.contains("필챗 패스로 전문검수문제 풀기").should("be.visible");
+    cy.contains("a", "홈에서 무료 문제 풀기").should("have.attr", "href", "/");
+    cy.contains("a", "이용권 보기").click();
+    cy.location("pathname").should("eq", "/membership");
+    checkoutButton().should("have.text", "15일 패스 2,900원 결제하기");
+  });
+
   it("멤버십 메뉴를 복구하고 브라우저에서는 실제 구매 없이 이용권을 비교한다", () => {
     cy.setCookie("access_token", "layout-test-only");
     cy.visit("/mypage", { onBeforeLoad: prepareStorage });
