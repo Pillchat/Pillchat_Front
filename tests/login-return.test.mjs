@@ -168,6 +168,7 @@ test("OAuth round trips and retries preserve the target until a successful consu
 });
 
 const loginUi = {
+  "./_hooks/useAppleOAuth": { useAppleOAuth: () => ({}) },
   "@/components/atoms": { Logo: () => null },
   "@/components/ui/button": { Button: () => null },
   "@radix-ui/react-label": { Label: () => null },

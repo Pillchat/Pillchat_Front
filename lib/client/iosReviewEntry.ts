@@ -11,6 +11,8 @@ function httpsOrigin(value: string | undefined) {
 }
 
 export function iosReviewEntry() {
+  if (process.env.NEXT_PUBLIC_IOS_REVIEW_ROUTING_ENABLED === "false") return;
+
   const version = process.env.NEXT_PUBLIC_IOS_REVIEW_APP_VERSION;
   if (!version || !/^\d+\.\d+\.\d+$/.test(version)) return;
 

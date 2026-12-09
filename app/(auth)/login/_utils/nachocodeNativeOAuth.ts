@@ -1,9 +1,7 @@
 import type { OAuthProvider } from "./oauthSignup";
-import { nachocodeSandbox } from "@/lib/client/nativeApp";
+import { loadNativeSdk, nachocodeSandbox } from "@/lib/client/nativeApp";
 
 const NACHOCODE_API_KEY = process.env.NEXT_PUBLIC_NACHOCODE_API_KEY || "";
-
-const isBrowser = () => typeof window !== "undefined";
 
 type NativeOAuthOptions = { signal?: AbortSignal };
 
@@ -65,13 +63,15 @@ function waitForSdk<T>(
 
 export const isNachocodeApp = async ({ signal }: NativeOAuthOptions = {}) => {
   throwIfNativeOAuthAborted(signal);
-  if (!isBrowser() || !window.Nachocode) return false;
+  if (typeof window === "undefined") return false;
+  const sdk = window.Nachocode ?? (await loadNativeSdk());
+  throwIfNativeOAuthAborted(signal);
+  if (!sdk) return false;
 
   if (!NACHOCODE_API_KEY) {
     throw new Error("Nachocode API 키가 설정되지 않았습니다.");
   }
 
-  const sdk = window.Nachocode;
   await waitForSdk<void>(
     (resolve, reject) => {
       sdk
@@ -150,8 +150,40 @@ const getKakaoNativeToken = ({ signal }: NativeOAuthOptions = {}) =>
     signal,
   );
 
+export const getAppleNativeCredentials = ({
+  signal,
+}: NativeOAuthOptions = {}) =>
+  waitForSdk<{ token: string; authorizationCode: string }>(
+    (resolve, reject) => {
+      const sdk = window.Nachocode;
+      if (!sdk?.env.isApp() || !sdk.device?.isIOS() || !sdk.apple) {
+        reject(new Error("Apple 로그인은 필챗 iOS 앱에서 사용할 수 있어요."));
+        return;
+      }
+      sdk.apple.login(["email"], (result, data) => {
+        if (
+          result?.status !== "success" ||
+          !data?.token ||
+          !data.authorizationCode
+        ) {
+          reject(
+            new Error("Apple 로그인을 완료하지 못했어요. 다시 시도해주세요."),
+          );
+          return;
+        }
+        resolve({
+          token: data.token,
+          authorizationCode: data.authorizationCode,
+        });
+      });
+    },
+    120_000,
+    "Apple 로그인이 지연되고 있어요. 로그인 창을 닫고 다시 시도해주세요.",
+    signal,
+  );
+
 export const getNachocodeNativeOAuthToken = (
-  provider: OAuthProvider,
+  provider: Exclude<OAuthProvider, "apple">,
   options: NativeOAuthOptions = {},
 ) => {
   throwIfNativeOAuthAborted(options.signal);

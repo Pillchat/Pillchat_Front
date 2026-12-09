@@ -22,6 +22,8 @@ import { FcGoogle } from "react-icons/fc";
 import { RiKakaoTalkFill } from "react-icons/ri";
 import Image from "next/image";
 import { useGoogleOAuth, useKakaoOAuth } from "../login/_hooks";
+import { useAppleOAuth } from "../login/_hooks/useAppleOAuth";
+import { AppleSignInButton } from "../login/_utils/AppleSignInButton";
 import { VerifyInputField } from "./_components/VerifyInputField";
 import { SignupInfoFlow } from "./_components/SignupInfoFlow";
 
@@ -69,7 +71,10 @@ const SignupPage: FC = () => {
     useGoogleOAuth(true);
   const { startKakaoLogin, isKakaoLoginLoading, kakaoLoginError } =
     useKakaoOAuth(true);
-  const oauthError = googleLoginError || kakaoLoginError;
+  const apple = useAppleOAuth(true);
+  const oauthError = googleLoginError || kakaoLoginError || apple.error;
+  const socialLoginLoading =
+    isGoogleLoginLoading || isKakaoLoginLoading || apple.loading;
 
   const leaveSignup = () => {
     clearSignupDraft();
@@ -239,11 +244,20 @@ const SignupPage: FC = () => {
             )}
 
             <div className="mt-[1rem] flex flex-col gap-[15px]">
+              {apple.available && (
+                <AppleSignInButton
+                  disabled={socialLoginLoading}
+                  onClick={() => {
+                    clearSignupDraft();
+                    void apple.start();
+                  }}
+                />
+              )}
               <Button
                 type="button"
                 variant="outline"
                 className="h-[3.625rem] w-full rounded-xl border-border bg-white text-label-large text-foreground shadow-none active:bg-secondary"
-                disabled={isGoogleLoginLoading || isKakaoLoginLoading}
+                disabled={socialLoginLoading}
                 onClick={startGoogleSignup}
               >
                 <FcGoogle className="!size-5" />
@@ -254,7 +268,7 @@ const SignupPage: FC = () => {
                 type="button"
                 variant="outline"
                 className="h-[3.625rem] w-full rounded-xl border-[#FEE500] bg-[#FEE500] text-label-large text-[#191919] shadow-none active:bg-[#F7DC00]"
-                disabled={isGoogleLoginLoading || isKakaoLoginLoading}
+                disabled={socialLoginLoading}
                 onClick={startKakaoSignup}
               >
                 <RiKakaoTalkFill className="!size-5 text-[#191919]" />
@@ -271,7 +285,7 @@ const SignupPage: FC = () => {
 
               <SolidButton
                 content="이메일로 가입하기"
-                disabled={isGoogleLoginLoading || isKakaoLoginLoading}
+                disabled={socialLoginLoading}
                 onClick={() => {
                   clearSignupDraft();
                   setStep(isManualInfoValid ? Step.Email : Step.DepartMent);

@@ -9,13 +9,21 @@ export const APP_KEYBOARD = "pillchat:keyboard";
 export const nachocodeSandbox =
   process.env.NEXT_PUBLIC_NACHOCODE_SANDBOX === "true";
 
+let sdkLoad: Promise<NativeSdk | null> | undefined;
 const initialized = new WeakMap<NativeSdk, Promise<NativeSdk | null>>();
 const connected = new WeakSet<NativeSdk>();
-let reviewSdkLoad: Promise<NativeSdk | undefined> | undefined;
 
-function loadReviewSdk() {
-  if (!iosReviewEntry()) return;
-  reviewSdkLoad ??= new Promise<NativeSdk | undefined>((resolve) => {
+export async function loadNativeSdk() {
+  if (typeof window === "undefined") return null;
+  if (window.Nachocode) return window.Nachocode;
+  if (
+    process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED !== "true" &&
+    process.env.NEXT_PUBLIC_APPLE_SIGN_IN_ENABLED !== "true" &&
+    !iosReviewEntry()
+  ) {
+    return null;
+  }
+  sdkLoad ??= new Promise<NativeSdk | null>((resolve) => {
     const script = document.createElement("script");
     script.src =
       "https://cdn.nachocode.io/nachocode/client-sdk/@1.11.4/client-sdk.min.js";
@@ -24,18 +32,19 @@ function loadReviewSdk() {
       clearTimeout(timeout);
       script.onload = null;
       script.onerror = null;
-      if (!window.Nachocode) script.remove();
-      resolve(window.Nachocode);
+      const sdk = window.Nachocode ?? null;
+      if (!sdk) script.remove();
+      resolve(sdk);
     }
     const timeout = setTimeout(finish, 5_000);
     script.onload = finish;
     script.onerror = finish;
     document.head.appendChild(script);
   }).then((sdk) => {
-    if (!sdk) reviewSdkLoad = undefined;
+    if (!sdk) sdkLoad = undefined;
     return sdk;
   });
-  return reviewSdkLoad;
+  return sdkLoad;
 }
 
 export function getNativeApp() {
@@ -49,8 +58,7 @@ export function getNativeApp() {
 }
 
 export async function initializeNativeApp() {
-  if (typeof window === "undefined") return null;
-  const sdk = window.Nachocode ?? (await loadReviewSdk());
+  const sdk = await loadNativeSdk();
   if (!sdk) return null;
   let task = initialized.get(sdk);
   if (!task) {

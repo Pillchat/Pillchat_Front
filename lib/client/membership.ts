@@ -7,8 +7,18 @@ export type Membership = {
   purchaseUserId?: string;
   purchaseEnvironment?: "production" | "sandbox";
   storeProducts?: Record<string, string>;
-  purchaseStatus?: "PENDING" | "CONFIRMED" | "REFUNDED";
+  purchaseStatus?: "PENDING" | "CONFIRMED" | "REFUNDED" | "EXPIRED";
 };
+
+export function membershipEndTime(endDate: string | null | undefined) {
+  if (!endDate) return NaN;
+  // Legacy membership responses send the Korean local time without an offset.
+  return Date.parse(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(endDate)
+      ? `${endDate}+09:00`
+      : endDate,
+  );
+}
 
 export function isMembershipActive(
   membership: Pick<Membership, "passDays" | "endDate"> | undefined,
@@ -17,8 +27,7 @@ export function isMembershipActive(
   return (
     Number.isFinite(membership?.passDays) &&
     (membership?.passDays ?? 0) > 0 &&
-    !!membership?.endDate &&
-    Date.parse(membership.endDate) > now
+    membershipEndTime(membership?.endDate) > now
   );
 }
 

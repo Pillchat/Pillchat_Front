@@ -281,6 +281,40 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.contains("button", "구매 상태 다시 확인").should("be.visible");
   });
 
+  it("결제가 실패해도 구매 번호가 있으면 조회하고 만료 시 다시 구매할 수 있다", () => {
+    cy.intercept("GET", "**/api/subscription/my?purchaseId=321", {
+      ...account,
+      purchaseStatus: "EXPIRED",
+    }).as("expiredPurchase");
+    const purchase = cy.stub().callsFake(async (_key, _user, done) => {
+      done({
+        purchaseId: 321,
+        status: { success: false, error: { code: "ERR-NNI-ILA-21" } },
+      });
+    });
+    visit({ native: true, purchase });
+    checkoutButton().click();
+    cy.wait("@expiredPurchase");
+    cy.contains("이용권이 만료됐어요").should("be.visible");
+    cy.contains("button", "이용권 선택으로").click();
+    cy.get('button[name="membership-pass"][value="15"]').click();
+    checkoutButton().should("not.be.disabled");
+    cy.wrap(purchase).should("have.been.calledOnce");
+  });
+
+  it("스토어 상품 조회가 실패하면 결제 의심 상태 없이 다시 시도할 수 있다", () => {
+    visit({
+      native: true,
+      purchase: async (_key, _user, done) => {
+        done({ status: { success: false, error: { code: "ERR-NNI-ILA-12" } } });
+      },
+    });
+    checkoutButton().click();
+    cy.contains("스토어에서 상품을 불러오지 못했어요.").should("be.visible");
+    cy.contains("button", "다시 확인하기").click();
+    checkoutButton().should("not.be.disabled");
+  });
+
   it("취소는 재선택할 수 있고 결과 불명 구매는 새로고침 후에도 중복 결제하지 않는다", () => {
     const purchase = cy
       .stub()

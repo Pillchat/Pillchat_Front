@@ -24,6 +24,7 @@ export type MembershipState =
   | "error"
   | "cancelled"
   | "refunded"
+  | "expired"
   | "web"
   | "update"
   | "login";

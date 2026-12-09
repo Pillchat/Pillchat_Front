@@ -3,13 +3,15 @@ import test from "node:test";
 import { loader } from "./helpers/load-ts.mjs";
 
 test("only a valid unexpired pass blocks a new checkout", () => {
-  const { isMembershipActive } = loader(
+  const { isMembershipActive, membershipEndTime } = loader(
     {},
     {
       "@/lib/client/fetch": { fetchAPI() {} },
     },
   )("lib/client/membership.ts");
   const now = Date.parse("2026-12-04T00:00:00Z");
+  assert.equal(membershipEndTime("2026-12-04T09:00:00"), now);
+  assert.equal(membershipEndTime("2026-12-04T00:00:00Z"), now);
   assert.equal(
     isMembershipActive({ passDays: 30, endDate: "2026-12-05T00:00:00Z" }, now),
     true,
@@ -21,6 +23,7 @@ test("only a valid unexpired pass blocks a new checkout", () => {
     { passDays: -1, endDate: "2099-01-01" },
     { passDays: 15, endDate: "invalid" },
     { passDays: 15, endDate: "2026-12-04T00:00:00Z" },
+    { passDays: 15, endDate: "2026-12-04T09:00:00" },
   ]) {
     assert.equal(isMembershipActive(membership, now), false);
   }
