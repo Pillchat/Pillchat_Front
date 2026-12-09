@@ -43,6 +43,7 @@ const errorMessage = (error: unknown) =>
         [
           "NO_NEW_QUESTIONS",
           "INSUFFICIENT_NEW_QUESTIONS",
+          "HANDCRAFTED_PASS_REQUIRED",
           "CBT_RETRY_UNAVAILABLE",
           "EXAM_CONTENT_UNAVAILABLE",
         ].includes(error.code ?? "")
