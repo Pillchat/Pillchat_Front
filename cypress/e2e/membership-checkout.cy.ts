@@ -311,8 +311,50 @@ describe("멤버십 UI와 구매 연결", () => {
     });
     checkoutButton().click();
     cy.contains("스토어에서 상품을 불러오지 못했어요.").should("be.visible");
+    cy.contains("오류 코드 ERR-NNI-ILA-12").should("be.visible");
     cy.contains("button", "다시 확인하기").click();
     checkoutButton().should("not.be.disabled");
+  });
+
+  it("오류 코드 없이 나쵸코드 상품 조회가 실패하면 새 구매를 차단하지 않는다", () => {
+    const purchase = cy.stub().callsFake(async (_key, _user, done) => {
+      done({
+        os: "android",
+        status: {
+          success: false,
+          error: { message: "Product not found with provided productKey." },
+        },
+      });
+    });
+    visit({ native: true, purchase });
+    checkoutButton().click();
+    cy.contains("스토어에서 상품을 불러오지 못했어요.").should("be.visible");
+    cy.window()
+      .its("localStorage")
+      .invoke("getItem", "pillchat:pending-iap:v1:layout-user")
+      .should("be.null");
+    cy.contains("button", "다시 확인하기").click();
+    checkoutButton().should("not.be.disabled");
+  });
+
+  it("구매 번호가 없으면 주문 확인 뒤에만 선택 화면을 열고 서버 오류 시에는 대기를 유지한다", () => {
+    const purchase = cy.stub().as("purchase");
+    visit({ native: true, purchase, pending: "unknown" });
+    const recover = () =>
+      cy.contains("button", "주문 없음 확인 · 이용권 선택으로");
+    recover().should("be.visible");
+    cy.intercept("GET", "**/api/subscription/my*", { statusCode: 503 });
+    recover().click();
+    cy.contains("이용권 상태를 다시 확인하지 못했어요.").should("be.visible");
+    assertNoCheckout();
+    cy.intercept("GET", "**/api/subscription/my*", account);
+    recover().click();
+    checkoutButton().should("not.be.disabled");
+    cy.get("@purchase").should("not.have.been.called");
+    cy.window()
+      .its("localStorage")
+      .invoke("getItem", "pillchat:pending-iap:v1:layout-user")
+      .should("be.null");
   });
 
   it("취소는 재선택할 수 있고 결과 불명 구매는 새로고침 후에도 중복 결제하지 않는다", () => {

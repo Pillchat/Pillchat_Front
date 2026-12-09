@@ -41,6 +41,7 @@ function Checkout({ userId }: { userId: string | null }) {
     native,
     pendingPurchase,
     purchase,
+    recoverUnknownPurchase,
     confirmPending,
     returnToCheckout,
     retryCheckout,
@@ -96,7 +97,7 @@ function Checkout({ userId }: { userId: string | null }) {
       secondary: { label: "고객센터 문의", href: "/support" },
       busy,
     };
-  } else if (pending) {
+  } else if (pending && (!active || typeof pendingPurchase === "number")) {
     const canConfirm = typeof pendingPurchase === "number";
     state = {
       state: "pending",
@@ -104,16 +105,35 @@ function Checkout({ userId }: { userId: string | null }) {
       description:
         outcome?.message ||
         "확인이 필요한 구매 내역이 있어요. 다시 결제하지 않고 상태를 확인할 수 있어요.",
+      detail: (
+        <>
+          {!canConfirm && native === "ready" && (
+            <p>
+              결제에 사용한 스토어 계정에 완료 또는 대기 중인 주문이 없을 때만
+              이용권 선택으로 돌아가세요.
+            </p>
+          )}
+          {outcome?.code && <p>오류 코드 {outcome.code}</p>}
+        </>
+      ),
       primary: canConfirm
         ? {
             label: busy ? "확인 중" : "구매 상태 다시 확인",
             onClick: () => void confirmPending(),
             disabled: busy,
           }
-        : { label: "구매 내역 문의", href: "/support" },
+        : native === "ready"
+          ? {
+              label: busy ? "확인 중" : "주문 없음 확인 · 이용권 선택으로",
+              onClick: () => void recoverUnknownPurchase(),
+              disabled: busy,
+            }
+          : { label: "구매 내역 문의", href: "/support" },
       secondary: canConfirm
         ? { label: "고객센터 문의", href: "/support" }
-        : { label: "마이페이지로", href: "/mypage" },
+        : native === "ready"
+          ? { label: "구매 내역 문의", href: "/support" }
+          : { label: "마이페이지로", href: "/mypage" },
       busy,
     };
   } else if (membership.isPending) {
@@ -178,6 +198,7 @@ function Checkout({ userId }: { userId: string | null }) {
         outcome.kind === "cancelled"
           ? "원하는 이용권을 다시 선택할 수 있어요."
           : outcome.message,
+      detail: outcome.code && <p>오류 코드 {outcome.code}</p>,
       primary:
         outcome.kind === "error"
           ? {
