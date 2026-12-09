@@ -48,7 +48,10 @@ declare global {
       };
       device?: { isIOS: () => boolean };
       app?: { getCurrentAppVersion: () => string | void };
-      setting?: { setPullToRefresh?: (enabled: boolean) => void };
+      setting?: {
+        setPullToRefresh?: (enabled: boolean) => void;
+        openSetting?: () => void;
+      };
       apple?: {
         login: (
           permissions: Array<"email" | "fullName">,
