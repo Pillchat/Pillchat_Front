@@ -47,6 +47,7 @@ declare global {
         isUsingSandbox?: () => boolean;
       };
       device?: { isIOS: () => boolean };
+      app?: { getCurrentAppVersion: () => string | void };
       setting?: { setPullToRefresh?: (enabled: boolean) => void };
       apple?: {
         login: (
