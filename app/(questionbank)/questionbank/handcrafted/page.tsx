@@ -1,14 +1,12 @@
 import TutorialGate from "@/components/learning/TutorialGate";
 import LearningWorkspace from "@/components/learning/LearningWorkspace";
 import LegacyPractice from "./_components/LegacyPractice";
-import HandcraftedPassGate from "./_components/HandcraftedPassGate";
-import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; attempt?: string }>;
+  searchParams: Promise<{ mode?: string }>;
 }) {
-  const { mode, attempt } = await searchParams;
+  const { mode } = await searchParams;
   if (mode === "sample")
     return (
       <>
@@ -20,10 +18,5 @@ export default async function Page({
         </TutorialGate>
       </>
     );
-  const workspace = <LearningWorkspace source="HANDCRAFTED" />;
-  return MEMBERSHIP_CHECKOUT_ENABLED && !attempt ? (
-    <HandcraftedPassGate>{workspace}</HandcraftedPassGate>
-  ) : (
-    workspace
-  );
+  return <LearningWorkspace source="HANDCRAFTED" />;
 }

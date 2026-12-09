@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { MEMBERSHIP_CHECKOUT_ENABLED } from "./constants/membership";
 import {
   accountLinkCallback,
   isPublicPage,
@@ -18,10 +17,7 @@ const isLoginPath = (pathname: string) =>
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (
-    !MEMBERSHIP_CHECKOUT_ENABLED &&
-    (pathname === "/membership" || pathname.startsWith("/membership/"))
-  ) {
+  if (pathname === "/membership" || pathname.startsWith("/membership/")) {
     return NextResponse.redirect(new URL("/mypage", request.url));
   }
 

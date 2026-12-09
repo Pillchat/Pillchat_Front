@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { onlineManager, useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { getValidAccessToken } from "@/lib/client/fetch";
-import { iosReviewEntry, openIosReview } from "@/lib/client/iosReviewEntry";
 import { isPublicPage, loginHrefForPage } from "@/lib/shared/pageAccess";
 import {
   APP_KEYBOARD,
@@ -55,20 +54,16 @@ export function AppRuntime() {
     let disposed = false;
     let attempts = 0;
     let connecting = false;
-    let openingReview = false;
-    const review = iosReviewEntry();
     let retry: ReturnType<typeof setTimeout>;
     const connect = async () => {
-      if (connecting || disposed || openingReview) return;
+      if (connecting || disposed) return;
       connecting = true;
       clearTimeout(retry);
       const sdk = await initializeNativeApp();
       connecting = false;
       if (disposed) return;
-      if (sdk) {
-        openingReview = openIosReview(sdk, review);
-        if (!openingReview) connectNativeEvents(sdk);
-      } else if (++attempts < 40) retry = setTimeout(connect, 250);
+      if (sdk) connectNativeEvents(sdk);
+      else if (++attempts < 40) retry = setTimeout(connect, 250);
     };
     void connect();
     const resume = () => {
