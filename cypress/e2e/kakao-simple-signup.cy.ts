@@ -90,7 +90,7 @@ describe("카카오 간편가입", () => {
     }).as("completeSignup");
     visitConsent();
     cy.contains("h1", "카카오로 간편하게 시작하세요").should("be.visible");
-    cy.get('label[for="kakao-signup-nickname"]').should("have.text", "닉네임");
+    cy.get('label[for="oauth-signup-nickname"]').should("have.text", "닉네임");
     cy.get('input:not([type="checkbox"])').should("have.length", 1);
     cy.contains("button", "동의하고 가입하기").should("be.disabled");
     for (const label of [
@@ -104,13 +104,13 @@ describe("카카오 간편가입", () => {
         .check();
     }
     cy.contains("button", "동의하고 가입하기").should("be.disabled");
-    cy.get("#kakao-signup-nickname").type("필챗러42");
+    cy.get("#oauth-signup-nickname").type("필챗러42");
     cy.contains("button", "동의하고 가입하기").should("be.enabled").click();
     cy.wait("@completeSignup");
     cy.contains('[role="alert"]', "이미 사용 중인 닉네임입니다.").should(
       "be.visible",
     );
-    cy.get("#kakao-signup-nickname")
+    cy.get("#oauth-signup-nickname")
       .should("have.value", "필챗러42")
       .clear()
       .type("필챗러43");

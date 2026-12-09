@@ -67,3 +67,11 @@ test("missing configuration, preview hosts and unsafe destinations cannot redire
     );
   }
 });
+
+test("production can keep the released iOS build on the production origin", () => {
+  const { iosReviewEntry } = load(sourceOrigin, {
+    ...environment,
+    NEXT_PUBLIC_IOS_REVIEW_ROUTING_ENABLED: "false",
+  });
+  assert.equal(iosReviewEntry(), undefined);
+});

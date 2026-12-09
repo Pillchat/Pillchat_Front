@@ -14,7 +14,14 @@ import { MEMBERSHIP_PASSES, type MembershipPass } from "@/constants/membership";
 
 type PendingPurchase = number | "unknown" | null;
 export type CheckoutOutcome = {
-  kind: "complete" | "refunded" | "cancelled" | "error" | "web" | "update";
+  kind:
+    | "complete"
+    | "refunded"
+    | "expired"
+    | "cancelled"
+    | "error"
+    | "web"
+    | "update";
   message: string;
 };
 
@@ -93,10 +100,17 @@ export function useMembershipCheckout(userId: string | null) {
         }
         return;
       }
-      if (result.purchaseStatus === "REFUNDED") {
+      if (
+        result.purchaseStatus === "REFUNDED" ||
+        result.purchaseStatus === "EXPIRED"
+      ) {
         rememberPurchase(null);
         setSelectedPass(undefined);
-        report("refunded", "환불 처리된 구매예요.");
+        if (result.purchaseStatus === "REFUNDED") {
+          report("refunded", "환불 처리된 구매예요.");
+        } else {
+          report("expired", "이용권을 다시 구매해 학습을 이어갈 수 있어요.");
+        }
         await membership.refetch();
         return;
       }
@@ -167,11 +181,37 @@ export function useMembershipCheckout(userId: string | null) {
         },
       );
       if (getCurrentUserId() !== userId) return;
+      if (
+        (result.userId !== undefined && result.userId !== userId) ||
+        (result.purchaseEnv !== undefined && result.purchaseEnv !== environment) ||
+        (result.nachoProductId !== undefined && result.nachoProductId !== productKey)
+      ) {
+        report(
+          "error",
+          "결제 요청과 결과가 일치하지 않아요. 스토어 구매 내역을 확인해주세요.",
+        );
+        return;
+      }
+      const id = result.purchaseId;
+      const validPurchaseId =
+        typeof id === "number" && id > 0 && Number.isSafeInteger(id);
       if (!result.status.success) {
         const code = result.status.error?.code;
         if (code === "ERR-NNA-ILA-22" || code === "ERR-NNI-ILA-22") {
           rememberPurchase(null);
           report("cancelled", "결제가 취소됐어요.");
+        } else if (
+          code &&
+          /^(ERR-NNA-ILA-(01|11|12)|ERR-NNI-ILA-12)$/.test(code)
+        ) {
+          rememberPurchase(null);
+          report(
+            "error",
+            "스토어에서 상품을 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
+          );
+        } else if (validPurchaseId) {
+          rememberPurchase(id);
+          await confirmPurchase(id);
         } else {
           report(
             "error",
@@ -180,8 +220,7 @@ export function useMembershipCheckout(userId: string | null) {
         }
         return;
       }
-      const id = result.purchaseId;
-      if (!id || id < 0 || !Number.isSafeInteger(id)) {
+      if (!validPurchaseId) {
         void membership.refetch();
         report(
           "error",

@@ -8,7 +8,7 @@ import { screenUI } from "@/components/ui/screen-styles";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
 import { MEMBERSHIP_PASSES } from "@/constants/membership";
-import { isMembershipActive } from "@/lib/client/membership";
+import { isMembershipActive, membershipEndTime } from "@/lib/client/membership";
 import { useMembershipCheckout } from "../_hooks/useMembershipCheckout";
 import MembershipPaymentGuide from "./MembershipPaymentGuide";
 import MembershipStateScreen from "./MembershipStateScreen";
@@ -46,7 +46,7 @@ function Checkout({ userId }: { userId: string | null }) {
     retryCheckout,
   } = useMembershipCheckout(userId);
   const current = membership.data;
-  const endTime = current?.endDate ? Date.parse(current.endDate) : NaN;
+  const endTime = membershipEndTime(current?.endDate);
   const active = membership.isSuccess && isMembershipActive(current);
   const planName = current?.planName?.trim() || "필챗 패스";
   const activePlanLabel = /\d+\s*일/.test(planName)
@@ -165,6 +165,7 @@ function Checkout({ userId }: { userId: string | null }) {
     const titles = {
       cancelled: "결제가 취소됐어요",
       refunded: "환불 처리된 구매예요",
+      expired: "이용권이 만료됐어요",
       error: "결제를 진행하지 못했어요",
       web: "앱에서 결제할 수 있어요",
       update: "앱 업데이트가 필요해요",

@@ -58,7 +58,8 @@ const OAuthOnboardingPage = () => {
       const draft = session.signupDraft;
 
       setPendingSignup(session);
-      if (session.provider === "kakao") setStep("consents");
+      if (session.provider === "kakao" || session.provider === "apple")
+        setStep("consents");
       setRealName(draft?.realName ?? session.name ?? "");
       setNickname(draft?.nickname ?? "");
       setUniversity(draft?.university ?? "");
@@ -78,13 +79,14 @@ const OAuthOnboardingPage = () => {
     realName.trim() && isValidNickname(nickname) && grade && signupSource,
   );
   const isReturningFromSignup = Boolean(pendingSignup?.signupDraft);
-  const isKakaoSignup = pendingSignup?.provider === "kakao";
-  const isKakaoNicknameValid =
+  const simpleSignup =
+    pendingSignup?.provider === "kakao" || pendingSignup?.provider === "apple";
+  const isSimpleNicknameValid =
     isValidNickname(nickname) && nickname.trim().length <= NICKNAME_MAX_LENGTH;
   const isSubmitValid = Boolean(
     !requiresNewLogin &&
       validSignupConsents(consents) &&
-      (isKakaoSignup ? isKakaoNicknameValid : isInfoValid),
+      (simpleSignup ? isSimpleNicknameValid : isInfoValid),
   );
 
   const stopSubmission = () => {
@@ -108,7 +110,7 @@ const OAuthOnboardingPage = () => {
     stopSubmission();
     setError(null);
 
-    if (step === "consents" && !isKakaoSignup) {
+    if (step === "consents" && !simpleSignup) {
       setStep("info");
       return;
     }
@@ -141,7 +143,7 @@ const OAuthOnboardingPage = () => {
           email: pendingSignup.email,
           documentType: "student",
           nickname: nickname.trim(),
-          ...(isKakaoSignup
+          ...(simpleSignup
             ? { simpleSignup: true }
             : {
                 realName: realName.trim(),
@@ -249,26 +251,27 @@ const OAuthOnboardingPage = () => {
         <div className="w-full">
           <StepHeader content="회원가입 동의" onIconClick={goBack} />
           <div className="space-y-6 px-6 py-6">
-            {isKakaoSignup && (
+            {simpleSignup && (
               <div className="space-y-2">
                 <h1 className="text-xl font-semibold">
-                  카카오로 간편하게 시작하세요
+                  {pendingSignup?.provider === "apple" ? "Apple" : "카카오"}로
+                  간편하게 시작하세요
                 </h1>
                 <p className="text-sm leading-6 text-muted-foreground">
                   필챗에서 사용할 닉네임을 입력하고 필수 약관에 동의해 주세요.
                 </p>
               </div>
             )}
-            {isKakaoSignup && (
+            {simpleSignup && (
               <div className="space-y-1">
                 <label
-                  htmlFor="kakao-signup-nickname"
+                  htmlFor="oauth-signup-nickname"
                   className="text-title-small"
                 >
                   닉네임
                 </label>
                 <IconInput
-                  id="kakao-signup-nickname"
+                  id="oauth-signup-nickname"
                   name="nickname"
                   autoComplete="nickname"
                   value={nickname}
@@ -280,11 +283,11 @@ const OAuthOnboardingPage = () => {
                   maxLength={NICKNAME_MAX_LENGTH}
                   required
                   disabled={isSubmitting || requiresNewLogin}
-                  aria-describedby="kakao-signup-nickname-help"
-                  aria-invalid={nickname.length > 0 && !isKakaoNicknameValid}
+                  aria-describedby="oauth-signup-nickname-help"
+                  aria-invalid={nickname.length > 0 && !isSimpleNicknameValid}
                 />
                 <p
-                  id="kakao-signup-nickname-help"
+                  id="oauth-signup-nickname-help"
                   className="text-sm text-muted-foreground"
                 >
                   한글, 영문, 숫자만 사용해 2~{NICKNAME_MAX_LENGTH}자로 입력해
