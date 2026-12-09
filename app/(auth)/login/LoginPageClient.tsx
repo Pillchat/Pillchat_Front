@@ -9,6 +9,8 @@ import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "@/lib/navigation";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useGoogleOAuth, useKakaoOAuth, useSubmit } from "./_hooks";
+import { useAppleOAuth } from "./_hooks/useAppleOAuth";
+import { AppleSignInButton } from "./_utils/AppleSignInButton";
 import { IconInputField } from "@/components/molecules";
 import { emailRules, passwordRules } from "@/validations";
 import { getValidAccessToken } from "@/lib/client/fetch";
@@ -45,7 +47,9 @@ export const LoginPageClient: FC = () => {
     useGoogleOAuth(rememberMe);
   const { startKakaoLogin, isKakaoLoginLoading, kakaoLoginError } =
     useKakaoOAuth(rememberMe);
-  const authError = loginError || googleLoginError || kakaoLoginError;
+  const apple = useAppleOAuth(rememberMe);
+  const authError =
+    loginError || googleLoginError || kakaoLoginError || apple.error;
 
   const startGoogleLoginFromLoginPage = () => {
     clearSignupDraft();
@@ -157,7 +161,9 @@ export const LoginPageClient: FC = () => {
               type="submit"
               variant="brand"
               className="w-full"
-              disabled={!isValid || isLoading || isCheckingAuth}
+              disabled={
+                !isValid || isLoading || isCheckingAuth || apple.loading
+              }
             >
               로그인
             </Button>
@@ -170,6 +176,22 @@ export const LoginPageClient: FC = () => {
               <div className="h-px flex-1 bg-muted" />
             </div>
 
+            {apple.available && (
+              <AppleSignInButton
+                disabled={
+                  isLoading ||
+                  isCheckingAuth ||
+                  isGoogleLoginLoading ||
+                  isKakaoLoginLoading ||
+                  apple.loading
+                }
+                onClick={() => {
+                  clearSignupDraft();
+                  void apple.start();
+                }}
+              />
+            )}
+
             <Button
               type="button"
               variant="outline"
@@ -178,6 +200,7 @@ export const LoginPageClient: FC = () => {
                 isLoading ||
                 isGoogleLoginLoading ||
                 isKakaoLoginLoading ||
+                apple.loading ||
                 isCheckingAuth
               }
               onClick={startGoogleLoginFromLoginPage}
@@ -194,6 +217,7 @@ export const LoginPageClient: FC = () => {
                 isLoading ||
                 isGoogleLoginLoading ||
                 isKakaoLoginLoading ||
+                apple.loading ||
                 isCheckingAuth
               }
               onClick={startKakaoLoginFromLoginPage}

@@ -7,6 +7,9 @@ declare global {
 
   type NachocodePurchaseResult = {
     purchaseId?: number;
+    purchaseEnv?: "sandbox" | "production";
+    userId?: string;
+    nachoProductId?: string;
     status: {
       success: boolean;
       error?: { code?: string; message?: string };
@@ -43,6 +46,15 @@ declare global {
       };
       device?: { isIOS: () => boolean };
       setting?: { setPullToRefresh?: (enabled: boolean) => void };
+      apple?: {
+        login: (
+          permissions: Array<"email" | "fullName">,
+          callback: (
+            result: NachocodeResult,
+            data?: { token: string; authorizationCode: string },
+          ) => void,
+        ) => void;
+      };
       iap?: {
         purchase: (
           productKey: string,

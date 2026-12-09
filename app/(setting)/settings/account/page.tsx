@@ -111,7 +111,9 @@ export default function AccountSettingsPage() {
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               {status.provider === "google"
                 ? "이미 구글 계정이 연결되어 있습니다. 현재는 소셜 계정을 하나만 연결할 수 있습니다."
-                : "현재 계정에는 카카오를 연결할 수 없습니다. 도움이 필요하면 고객 센터로 문의해주세요."}
+                : status.provider === "apple"
+                  ? "Apple 계정으로 로그인한 상태예요. 현재는 소셜 계정을 하나만 연결할 수 있어요."
+                  : "현재 계정에는 카카오를 연결할 수 없습니다. 도움이 필요하면 고객 센터로 문의해주세요."}
             </p>
           )}
           {status?.canLink && !status.linked && !needsLogin && (
