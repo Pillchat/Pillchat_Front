@@ -13,6 +13,20 @@ import {
 import { MEMBERSHIP_PASSES, type MembershipPass } from "@/constants/membership";
 
 type PendingPurchase = number | "unknown" | null;
+const prePurchaseMessages = new Set([
+  "Cannot initiate a purchase transaction before SDK initialization.",
+  "Cannot detect device type.",
+  "In app purchase is only available in native app environment.",
+  "Required parameters missing.",
+  "Failed to get in app product information.",
+  "Product not found with provided productKey.",
+]);
+
+function failedBeforeCheckout(error: unknown) {
+  const message = error instanceof Error ? error.message : error;
+  return typeof message === "string" && prePurchaseMessages.has(message.trim());
+}
+
 export type CheckoutOutcome = {
   kind:
     | "complete"
@@ -23,6 +37,7 @@ export type CheckoutOutcome = {
     | "web"
     | "update";
   message: string;
+  code?: string;
 };
 
 export function useMembershipCheckout(userId: string | null) {
@@ -68,8 +83,11 @@ export function useMembershipCheckout(userId: string | null) {
     return () => window.removeEventListener(NATIVE_READY, sync);
   }, []);
 
-  const report = (kind: CheckoutOutcome["kind"], message: string) =>
-    setOutcome({ kind, message });
+  const report = (
+    kind: CheckoutOutcome["kind"],
+    message: string,
+    code?: string,
+  ) => setOutcome({ kind, message, code });
 
   const rememberPurchase = (value: PendingPurchase) => {
     setPendingPurchase(value);
@@ -183,8 +201,10 @@ export function useMembershipCheckout(userId: string | null) {
       if (getCurrentUserId() !== userId) return;
       if (
         (result.userId !== undefined && result.userId !== userId) ||
-        (result.purchaseEnv !== undefined && result.purchaseEnv !== environment) ||
-        (result.nachoProductId !== undefined && result.nachoProductId !== productKey)
+        (result.purchaseEnv !== undefined &&
+          result.purchaseEnv !== environment) ||
+        (result.nachoProductId !== undefined &&
+          result.nachoProductId !== productKey)
       ) {
         report(
           "error",
@@ -196,18 +216,23 @@ export function useMembershipCheckout(userId: string | null) {
       const validPurchaseId =
         typeof id === "number" && id > 0 && Number.isSafeInteger(id);
       if (!result.status.success) {
-        const code = result.status.error?.code;
+        const { code: rawCode, message } = result.status.error ?? {};
+        const code =
+          rawCode && /^ERR-[A-Z0-9-]{1,28}$/.test(rawCode)
+            ? rawCode
+            : undefined;
         if (code === "ERR-NNA-ILA-22" || code === "ERR-NNI-ILA-22") {
           rememberPurchase(null);
           report("cancelled", "결제가 취소됐어요.");
         } else if (
-          code &&
-          /^(ERR-NNA-ILA-(01|11|12)|ERR-NNI-ILA-12)$/.test(code)
+          (code && /^(ERR-NNA-ILA-(01|11|12)|ERR-NNI-ILA-12)$/.test(code)) ||
+          (!validPurchaseId && failedBeforeCheckout(message))
         ) {
           rememberPurchase(null);
           report(
             "error",
             "스토어에서 상품을 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
+            code,
           );
         } else if (validPurchaseId) {
           rememberPurchase(id);
@@ -216,6 +241,7 @@ export function useMembershipCheckout(userId: string | null) {
           report(
             "error",
             "결제 상태를 확인하지 못했어요. 스토어 구매 내역을 확인해주세요.",
+            code,
           );
         }
         return;
@@ -230,16 +256,50 @@ export function useMembershipCheckout(userId: string | null) {
       }
       rememberPurchase(id);
       await confirmPurchase(id);
-    } catch {
-      report(
-        "error",
-        storeStarted
-          ? "결제 결과를 확인하지 못했어요. 스토어 구매 내역을 먼저 확인해주세요."
-          : "이용권 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
-      );
+    } catch (error) {
+      if (storeStarted && failedBeforeCheckout(error)) {
+        rememberPurchase(null);
+        report(
+          "error",
+          "스토어에서 상품을 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
+        );
+      } else {
+        report(
+          "error",
+          storeStarted
+            ? "결제 결과를 확인하지 못했어요. 스토어 구매 내역을 먼저 확인해주세요."
+            : "이용권 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.",
+        );
+      }
     } finally {
       busy.current = false;
       setBuying(false);
+    }
+  }
+
+  // Recovery for a previous attempt with no purchase ID, after checking store history.
+  async function recoverUnknownPurchase() {
+    if (pendingPurchase !== "unknown" || !userId || busy.current) return;
+    busy.current = true;
+    setChecking(true);
+    try {
+      const refreshed = await membership.refetch();
+      if (
+        refreshed.isError ||
+        refreshed.data?.purchaseUserId !== userId ||
+        getCurrentUserId() !== userId
+      ) {
+        report(
+          "error",
+          "이용권 상태를 다시 확인하지 못했어요. 잠시 후 다시 시도해주세요.",
+        );
+        return;
+      }
+      if (!isMembershipActive(refreshed.data)) rememberPurchase(null);
+      setOutcome(null);
+    } finally {
+      busy.current = false;
+      setChecking(false);
     }
   }
 
@@ -253,6 +313,7 @@ export function useMembershipCheckout(userId: string | null) {
     native,
     pendingPurchase,
     purchase,
+    recoverUnknownPurchase,
     returnToCheckout: () => setOutcome(null),
     retryCheckout: async () => {
       await membership.refetch();
