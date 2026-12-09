@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loader } from "./helpers/load-ts.mjs";
 
-test("the iOS checkout adapts its own production catalog response even without version or device metadata", async () => {
+test("the iOS checkout normalizes catalog IDs in both store environments", async () => {
   const url = "https://app.nachocode.io/api/iap/product";
   const product = "pass-15";
   const userId = "test-user";
@@ -15,7 +15,7 @@ test("the iOS checkout adapts its own production catalog response even without v
   const account = {
     data: {
       appId: "1234",
-      iapLogId: 987,
+      iapLogId: "987",
       productId: "pillchat.pass15d",
       productType: "consumable",
     },
@@ -25,7 +25,7 @@ test("the iOS checkout adapts its own production catalog response even without v
     [true, "ios", "production", 1234],
     [false, "ios", "production", 1234],
     [false, "android", "production", "1234"],
-    [true, "ios", "sandbox", "1234"],
+    [true, "ios", "sandbox", 1234],
   ]) {
     const originalFetch = async () => Response.json(account);
     const window = { fetch: originalFetch };
@@ -55,7 +55,11 @@ test("the iOS checkout adapts its own production catalog response even without v
           });
           if (expected === 1234) assert.equal(window.fetch, originalFetch);
           assert.deepEqual(await response.json(), {
-            data: { ...account.data, appId: expected },
+            data: {
+              ...account.data,
+              appId: expected,
+              iapLogId: expected === 1234 ? 987 : "987",
+            },
           });
           callback({ os, status: { success: false } });
         },
@@ -115,7 +119,7 @@ test("iOS checkout keeps native request and App Store product failures distinct"
   }
 });
 
-test("iOS checkout recovers only a safe native error code before the SDK drops it", async () => {
+test("checkout preserves structured errors before either native bridge loses them", async () => {
   const window = {
     fetch: async () =>
       Response.json({
@@ -130,10 +134,11 @@ test("iOS checkout recovers only a safe native error code before the SDK drops i
   const { purchaseWithNachocode } = loader({ window })(
     "lib/client/nachocodePurchase.ts",
   );
-  for (const [nativeEvent, expected] of [
-    [{ errorCode: "ERR-NNI-MET-02" }, "ERR-NNI-MET-02"],
-    [{ data: { errorCode: "ERR-NNI-ILA-21" } }, "ERR-NNI-ILA-21"],
-    [{ data: { errorCode: "arbitrary user data" } }, undefined],
+  for (const [os, nativeEvent, expected] of [
+    ["ios", { errorCode: "ERR-NNI-MET-02" }, "ERR-NNI-MET-02"],
+    ["ios", { data: { errorCode: "ERR-NNI-ILA-21" } }, "ERR-NNI-ILA-21"],
+    ["android", { statusCode: "ERR-NNA-ILA-12" }, "ERR-NNA-ILA-12"],
+    ["android", { data: { errorCode: "arbitrary user data" } }, undefined],
   ]) {
     const forwarded = [];
     const originalCallback = (payload) => forwarded.push(payload);
@@ -146,7 +151,7 @@ test("iOS checkout recovers only a safe native error code before the SDK drops i
             {
               method: "POST",
               body: JSON.stringify({
-                os: "ios",
+                os,
                 environment: "production",
                 appUserId: user,
                 nachoProductId: key,
@@ -171,10 +176,48 @@ test("iOS checkout recovers only a safe native error code before the SDK drops i
       },
     };
     const attempt = await purchaseWithNachocode(sdk, "pass-15", "test-user");
-    assert.equal(attempt.nativeErrorCode, expected);
+    assert.equal(attempt.nativeFailure?.code, expected);
+    assert.equal(sdk.native.handleCallback, originalCallback);
     assert.equal(attempt.result.status.success, false);
     assert.equal(sdk.native.handleCallback, originalCallback);
   }
+});
+
+test("a missing native response releases the screen, and a late callback cannot unlock a newer attempt", async () => {
+  let timeout;
+  const callbacks = [];
+  const window = { fetch };
+  const { purchaseWithNachocode } = loader({
+    window,
+    setTimeout(fn) {
+      timeout = fn;
+      return 1;
+    },
+    clearTimeout() {},
+  })("lib/client/nachocodePurchase.ts");
+  const originalCallback = () => {};
+  const sdk = {
+    native: { handleCallback: originalCallback },
+    iap: {
+      async purchase(_key, _user, callback) {
+        callbacks.push(callback);
+      },
+    },
+  };
+  const purchase = () => purchaseWithNachocode(sdk, "pass-15", "user-1");
+  const first = purchase();
+  await assert.rejects(purchase(), /still processing/);
+  timeout();
+  await assert.rejects(first, /No response/);
+  assert.equal(window.fetch, fetch);
+  assert.equal(sdk.native.handleCallback, originalCallback);
+
+  const next = purchase();
+  await Promise.resolve();
+  callbacks[0]({ status: { success: true }, purchaseId: 100 });
+  await assert.rejects(purchase(), /still processing/);
+  callbacks[1]({ status: { success: false } });
+  assert.equal((await next).result.status.success, false);
 });
 
 test("only a valid unexpired pass blocks a new checkout", () => {
