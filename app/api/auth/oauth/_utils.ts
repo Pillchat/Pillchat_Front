@@ -6,7 +6,7 @@ import {
 } from "@/lib/server/oauthRequest";
 import { NextRequest, NextResponse } from "next/server";
 
-type OAuthProvider = "google" | "kakao";
+type OAuthProvider = "google" | "kakao" | "apple";
 
 type NativeOAuthProxyParams = {
   request: NextRequest;
@@ -178,9 +178,18 @@ export const handleNativeOAuthProxy = async ({
   backendPath,
 }: NativeOAuthProxyParams) => {
   try {
-    const { token } = (await request.json().catch(() => null)) ?? {};
+    const { token, authorizationCode } =
+      (await request.json().catch(() => null)) ?? {};
 
-    if (!token || typeof token !== "string") {
+    if (
+      !token ||
+      typeof token !== "string" ||
+      (provider === "apple" &&
+        (token.length > 8192 ||
+          typeof authorizationCode !== "string" ||
+          !authorizationCode.trim() ||
+          authorizationCode.length > 2048))
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -204,7 +213,7 @@ export const handleNativeOAuthProxy = async ({
 
     const { response, data } = await postOAuthBackend(
       `${apiHost}${backendPath}`,
-      { token },
+      provider === "apple" ? { token, authorizationCode } : { token },
     );
 
     if (!response.ok || data?.success === false) {
