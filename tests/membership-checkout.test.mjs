@@ -2,6 +2,75 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loader } from "./helpers/load-ts.mjs";
 
+test("the iOS 1.0.4 checkout adapts only its own production catalog response", async () => {
+  const url = "https://app.nachocode.io/api/iap/product";
+  const product = "pass-15";
+  const userId = "test-user";
+  const checkoutBody = {
+    os: "ios",
+    environment: "production",
+    appUserId: userId,
+    nachoProductId: product,
+  };
+  const account = {
+    data: { appId: "1234", iapLogId: 987, productId: "pillchat.pass15d" },
+  };
+
+  for (const [ios, version, sandbox, expected] of [
+    [true, "1.0.4", false, 1234],
+    [false, "1.0.4", false, "1234"],
+    [true, "1.0.5", false, "1234"],
+    [true, "1.0.4", true, "1234"],
+  ]) {
+    const originalFetch = async () => Response.json(account);
+    const window = { fetch: originalFetch };
+    const { purchaseWithNachocode } = loader({ window })(
+      "lib/client/nachocodePurchase.ts",
+    );
+    const sdk = {
+      app: { getCurrentAppVersion: () => version },
+      device: { isIOS: () => ios },
+      env: { isUsingSandbox: () => sandbox },
+      iap: {
+        async purchase(key, user, callback) {
+          assert.equal(key, product);
+          assert.equal(user, userId);
+          for (const [destination, body] of [
+            ["/api/subscription/my", checkoutBody],
+            [url, { ...checkoutBody, appUserId: "different-user" }],
+            [url, "{"],
+          ]) {
+            const response = await window.fetch(destination, {
+              method: "POST",
+              body: typeof body === "string" ? body : JSON.stringify(body),
+            });
+            assert.deepEqual(await response.json(), account);
+          }
+          const response = await window.fetch(url, {
+            method: "POST",
+            body: JSON.stringify(checkoutBody),
+          });
+          assert.equal(window.fetch, originalFetch);
+          assert.deepEqual(await response.json(), {
+            data: { ...account.data, appId: expected },
+          });
+          callback({ status: { success: false } });
+        },
+      },
+    };
+
+    await purchaseWithNachocode(sdk, product, userId);
+    sdk.iap.purchase = () => {
+      throw new Error("SDK unavailable");
+    };
+    await assert.rejects(
+      purchaseWithNachocode(sdk, product, userId),
+      /SDK unavailable/,
+    );
+    assert.equal(window.fetch, originalFetch);
+  }
+});
+
 test("only a valid unexpired pass blocks a new checkout", () => {
   const { isMembershipActive, membershipEndTime } = loader(
     {},

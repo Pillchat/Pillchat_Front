@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUserId } from "@/lib/client/auth";
 import { isMembershipActive, readMembership } from "@/lib/client/membership";
+import { purchaseWithNachocode } from "@/lib/client/nachocodePurchase";
 import {
   getNativeApp,
   initializeNativeApp,
@@ -203,11 +204,7 @@ export function useMembershipCheckout(userId: string | null) {
       }
       rememberPurchase("unknown");
       storeStarted = true;
-      const result = await new Promise<NachocodePurchaseResult>(
-        (resolve, reject) => {
-          void sdk.iap!.purchase(productKey, userId, resolve).catch(reject);
-        },
-      );
+      const result = await purchaseWithNachocode(sdk, productKey, userId);
       if (getCurrentUserId() !== userId) return;
       if (
         (result.userId !== undefined && result.userId !== userId) ||
