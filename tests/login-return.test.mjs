@@ -489,13 +489,13 @@ for (const [provider, title] of [
 
 const onboardingUi = {
   "@/components/legal/SignupConsentForm": { SignupConsentForm: () => null },
-  "@/components/atoms": { SolidButton: () => null },
+  "@/components/atoms": { IconInput: () => null, SolidButton: () => null },
   "@/components/molecules": { StepHeader: () => null },
   "../../signup/_components/SignupInfoFlow": { SignupInfoFlow: () => null },
   "../../signup/_hooks": { TERMS_TEXT: "terms", PRIVACY_TEXT: "privacy" },
 };
 
-test("new Kakao signup needs only explicit consent, sends no invented profile, and retains its return target on failure", async () => {
+test("new Kakao signup sends the chosen nickname with consent and retains its return target on failure", async () => {
   const env = browser();
   env.window.location.search = "";
   env.load("app/(auth)/login/_utils/oauthSignup.ts").savePendingOAuthSignup({
@@ -552,19 +552,19 @@ test("new Kakao signup needs only explicit consent, sends no invented profile, a
     terms: true,
     privacy: true,
   });
+  assert.equal(submit().props.disabled, true);
+  const nicknameInput = tree.find((node) => node.props?.name === "nickname");
+  nicknameInput.props.onChange({ target: { value: "필챗!" } });
+  assert.equal(submit().props.disabled, true);
+  nicknameInput.props.onChange({ target: { value: "  필챗러42  " } });
   assert.equal(submit().props.disabled, false);
   submit().props.onClick();
   await flush();
   assert.deepEqual(env.routes, []);
   assert.equal(env.flow.loginReturnHref(), loginHref);
   assert.equal(calls[0].body.simpleSignup, true);
-  for (const field of [
-    "realName",
-    "nickname",
-    "university",
-    "grade",
-    "signupSource",
-  ])
+  assert.equal(calls[0].body.nickname, "필챗러42");
+  for (const field of ["realName", "university", "grade", "signupSource"])
     assert.equal(field in calls[0].body, false, field);
   assert.equal(calls[0].body.consents.marketingEmail, false);
   assert.equal(calls[0].url, "/api/auth/oauth/complete-signup");
