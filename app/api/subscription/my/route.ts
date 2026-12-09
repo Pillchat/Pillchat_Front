@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
+import { hasMembershipCheckoutAccess } from "@/lib/server/membershipAccess";
 import { backendProxy } from "@/lib/server/backendProxy";
 
-export function GET(request: NextRequest) {
-  if (MEMBERSHIP_CHECKOUT_ENABLED) {
+export async function GET(request: NextRequest) {
+  if (await hasMembershipCheckoutAccess(request)) {
     const purchaseId = request.nextUrl.searchParams.get("purchaseId");
     if (
       purchaseId !== null &&

@@ -103,6 +103,8 @@ test("full history keeps loading and error states without inventing study totals
 });
 test("mypage keeps full-history and account navigation after the menu redesign", () => {
   const navigation = [];
+  let permittedUserId = null;
+  let currentUserId = "profile-user";
   const MyPage = loader(
     {},
     {
@@ -123,6 +125,7 @@ test("mypage keeps full-history and account navigation after the menu redesign",
         UserInfoField: () => null,
       },
       "@/lib/client/auth": { isCurrentUserAdmin: () => false },
+      "@/hooks/useAuthIdentity": { useAuthIdentity: () => currentUserId },
       "@/lib/navigation": {
         useRouter: () => ({ push: (path) => navigation.push(path) }),
       },
@@ -131,6 +134,7 @@ test("mypage keeps full-history and account navigation after the menu redesign",
         useLogout: () => ({ onLogout() {} }),
         useMyProfile: () => ({
           onMyProfile() {},
+          membershipCheckoutUserId: permittedUserId,
           isLoading: false,
           error: null,
           profile: {},
@@ -158,4 +162,8 @@ test("mypage keeps full-history and account navigation after the menu redesign",
   assert.equal(navigation.at(-1), "/settings/account");
   assert.match(account.props.description, /소셜 계정/);
   assert.doesNotMatch(account.props.description, /카카오/);
+  permittedUserId = "profile-user";
+  assert.ok(nodes(MyPage()).some((n) => n.props?.title === "멤버십 관리"));
+  currentUserId = "switched-user";
+  assert.ok(!nodes(MyPage()).some((n) => n.props?.title === "멤버십 관리"));
 });

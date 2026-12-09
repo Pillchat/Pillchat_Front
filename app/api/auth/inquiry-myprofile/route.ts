@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { serverFetch } from "@/lib/server/fetch";
+import { canManageMembership } from "@/lib/server/membershipAccess";
 
 export const GET = async (request: NextRequest) => {
   try {
@@ -8,7 +9,14 @@ export const GET = async (request: NextRequest) => {
       request,
     });
 
-    return NextResponse.json({ success: true, data }, { status: 200 });
+    return NextResponse.json(
+      {
+        success: true,
+        data,
+        membershipCheckoutAllowed: canManageMembership(data),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error: any) {
     console.error("inquiry-myprofile API 라우트 에러:", error);
 

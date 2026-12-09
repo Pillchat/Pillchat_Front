@@ -137,6 +137,9 @@ export const useMyProfile = () => {
   const [profileDetails, setProfileDetails] = useState<ProfileDetails>(
     initialProfileDetails,
   );
+  const [membershipCheckoutUserId, setMembershipCheckoutUserId] = useState<
+    string | null
+  >(null);
   const [isLoading, setIsLoading] = useAtom(profileLoadingAtom);
   const [error, setError] = useAtom(profileErrorAtom);
 
@@ -154,6 +157,7 @@ export const useMyProfile = () => {
   const onMyProfile = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setMembershipCheckoutUserId(null);
 
     try {
       const result = await fetchAPI("/api/auth/inquiry-myprofile", "GET");
@@ -162,6 +166,9 @@ export const useMyProfile = () => {
       }
 
       const payload = result.data ?? {};
+      if (result.membershipCheckoutAllowed === true && payload.id != null) {
+        setMembershipCheckoutUserId(String(payload.id));
+      }
       const attendance = await readAttendance();
       const followSummary = await fetchAPI(
         `/api/users/${payload.id}/follow-summary`,
@@ -234,12 +241,14 @@ export const useMyProfile = () => {
   const resetProfile = useCallback(() => {
     clearProfile();
     setProfileDetails(initialProfileDetails);
+    setMembershipCheckoutUserId(null);
     setError(null);
   }, [clearProfile, setError]);
 
   return {
     onMyProfile,
     resetProfile,
+    membershipCheckoutUserId,
     isLoading,
     error,
     profile: {
