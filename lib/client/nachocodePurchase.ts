@@ -3,10 +3,15 @@ type NativeSdk = NonNullable<Window["Nachocode"]> & {
 };
 
 const productCatalogUrl = "https://app.nachocode.io/api/iap/product";
+type CatalogStage = "unseen" | "requested" | "invalid" | "ready";
 
-function adaptIosCatalog(sdk: NativeSdk, productKey: string, userId: string) {
+function adaptIosCatalog(
+  sdk: NativeSdk,
+  productKey: string,
+  userId: string,
+  setStage: (stage: CatalogStage) => void,
+) {
   if (
-    !sdk.device?.isIOS() ||
     sdk.app?.getCurrentAppVersion() !== "1.0.4" ||
     sdk.env.isUsingSandbox?.()
   ) {
@@ -42,17 +47,29 @@ function adaptIosCatalog(sdk: NativeSdk, productKey: string, userId: string) {
     }
 
     restore();
+    setStage("requested");
     const catalogResponse = await response;
     if (catalogResponse.ok) {
       const readJson = catalogResponse.json.bind(catalogResponse);
       catalogResponse.json = async () => {
         const catalog = await readJson();
-        const id = catalog?.data?.appId;
+        const data = catalog?.data;
+        const id = data?.appId;
         // iOS 1.0.4 decodes this field as Int. The catalog can return decimal text.
         if (typeof id === "string" && /^[1-9][0-9]*$/.test(id)) {
           const integer = Number(id);
-          if (Number.isSafeInteger(integer)) catalog.data.appId = integer;
+          if (Number.isSafeInteger(integer)) data.appId = integer;
         }
+        setStage(
+          Number.isSafeInteger(data?.appId) &&
+            data.appId > 0 &&
+            Number.isSafeInteger(data.iapLogId) &&
+            data.iapLogId > 0 &&
+            typeof data.productId === "string" &&
+            typeof data.productType === "string"
+            ? "ready"
+            : "invalid",
+        );
         return catalog;
       };
     }
@@ -62,17 +79,51 @@ function adaptIosCatalog(sdk: NativeSdk, productKey: string, userId: string) {
   return restore;
 }
 
+function iosFailureCode(result: NachocodePurchaseResult, stage: CatalogStage) {
+  const message = result.status?.error?.message;
+  switch (typeof message === "string" ? message.trim() : undefined) {
+    case "Invalid purchase data":
+      return "IAP-IOS-NATIVE-REQUEST";
+    case "Product not found.":
+      return "IAP-IOS-STORE-PRODUCT";
+    default:
+      return {
+        unseen: "IAP-IOS-CATALOG-UNSEEN",
+        requested: "IAP-IOS-CATALOG-RESPONSE",
+        invalid: "IAP-IOS-CATALOG-FORMAT",
+        ready: "IAP-IOS-NATIVE-RESULT",
+      }[stage];
+  }
+}
+
 export function purchaseWithNachocode(
   sdk: NativeSdk,
   productKey: string,
   userId: string,
 ) {
-  return new Promise<NachocodePurchaseResult>((resolve, reject) => {
+  return new Promise<{
+    result: NachocodePurchaseResult;
+    iosFailure?: string;
+  }>((resolve, reject) => {
     void Promise.resolve()
       .then(async () => {
-        const restore = adaptIosCatalog(sdk, productKey, userId);
+        const ios = sdk.device?.isIOS();
+        let stage: CatalogStage = "unseen";
+        const restore = ios
+          ? adaptIosCatalog(sdk, productKey, userId, (value) => {
+              stage = value;
+            })
+          : undefined;
         try {
-          await sdk.iap!.purchase(productKey, userId, resolve);
+          await sdk.iap!.purchase(productKey, userId, (result) => {
+            resolve({
+              result,
+              iosFailure:
+                (ios || result.os === "ios") && !result.status?.success
+                  ? iosFailureCode(result, stage)
+                  : undefined,
+            });
+          });
         } finally {
           restore?.();
         }
