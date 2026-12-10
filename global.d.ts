@@ -46,7 +46,7 @@ declare global {
         isApp: () => boolean;
         isUsingSandbox?: () => boolean;
       };
-      device?: { isIOS: () => boolean };
+      device?: { isIOS: () => boolean; isAndroid?: () => boolean };
       setting?: {
         setPullToRefresh?: (enabled: boolean) => void;
         openSetting?: () => void;

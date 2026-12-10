@@ -17,6 +17,10 @@ import {
 import { MEMBERSHIP_PASSES, type MembershipPass } from "@/constants/membership";
 
 type PendingPurchase = number | "unknown" | "android-billing-busy" | null;
+// The designated account's 15-day purchase is awaiting resolution in Google Play.
+const playTestUserId = "44";
+const unresolved15DayPurchaseId = 486;
+const testPass = MEMBERSHIP_PASSES[1];
 const confirmationDelays = [0, 1_000, 2_000, 3_000];
 const prePurchaseMessages = new Set([
   "Cannot initiate a purchase transaction before SDK initialization.",
@@ -44,6 +48,19 @@ function failedBeforeCheckout(error: unknown) {
   return typeof message === "string" && prePurchaseMessages.has(message.trim());
 }
 
+function readPendingPurchase(key: string | null): PendingPurchase {
+  if (!key || typeof window === "undefined") return null;
+  try {
+    const stored = window.localStorage.getItem(key);
+    if (stored === "unknown" || stored === "android-billing-busy")
+      return stored;
+    const id = Number(stored);
+    return id > 0 && Number.isSafeInteger(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export type CheckoutOutcome = {
   kind:
     | "complete"
@@ -57,9 +74,12 @@ export type CheckoutOutcome = {
   code?: string;
 };
 
-export function useMembershipCheckout(userId: string | null) {
+export function useMembershipCheckout(
+  userId: string | null,
+  playTest: boolean,
+) {
   const [selectedPass, setSelectedPass] = useState<MembershipPass | undefined>(
-    MEMBERSHIP_PASSES[0],
+    playTest ? testPass : MEMBERSHIP_PASSES[0],
   );
   const [outcome, setOutcome] = useState<CheckoutOutcome | null>(null);
   const [buying, setBuying] = useState(false);
@@ -67,22 +87,27 @@ export function useMembershipCheckout(userId: string | null) {
   const [native, setNative] = useState<"checking" | "web" | "ready" | "update">(
     "checking",
   );
-  const pendingKey = userId ? `pillchat:pending-iap:v1:${userId}` : null;
-  const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase>(
-    () => {
-      if (!pendingKey || typeof window === "undefined") return null;
-      try {
-        const stored = window.localStorage.getItem(pendingKey);
-        if (stored === "unknown" || stored === "android-billing-busy") {
-          return stored;
-        }
-        const id = Number(stored);
-        return id > 0 && Number.isSafeInteger(id) ? id : null;
-      } catch {
-        return null;
-      }
-    },
+  const regularPendingKey = userId ? `pillchat:pending-iap:v1:${userId}` : null;
+  const playTestPendingKey =
+    userId === playTestUserId
+      ? `pillchat:pending-play-iap-test:v1:${userId}`
+      : null;
+  const pendingKey = playTest ? playTestPendingKey : regularPendingKey;
+  const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase>(() =>
+    readPendingPurchase(pendingKey),
   );
+  const [hasPendingPlayTest] = useState(
+    () => !playTest && readPendingPurchase(playTestPendingKey) !== null,
+  );
+  const [canResumePlayTest] = useState(() => {
+    const original = readPendingPurchase(regularPendingKey);
+    return (
+      !!playTestPendingKey &&
+      (hasPendingPlayTest ||
+        original === unresolved15DayPurchaseId ||
+        original === "unknown")
+    );
+  });
   const busy = useRef(false);
   const confirming = useRef(false);
   const restoredPurchase = useRef(pendingPurchase);
@@ -214,8 +239,9 @@ export function useMembershipCheckout(userId: string | null) {
   }, [confirmPurchase, membership.isSuccess]);
 
   async function purchase() {
+    const pass = playTest ? testPass : selectedPass;
     if (
-      !selectedPass ||
+      !pass ||
       !userId ||
       busy.current ||
       pendingPurchase !== null ||
@@ -238,6 +264,11 @@ export function useMembershipCheckout(userId: string | null) {
         report("update", "필챗 앱을 업데이트한 뒤 다시 이용해주세요.");
         return;
       }
+      if (playTest) {
+        if (!canResumePlayTest || !sdk.device?.isAndroid?.()) return;
+      } else if (readPendingPurchase(playTestPendingKey) !== null) {
+        return;
+      }
       const account = await readMembership();
       if (account.purchaseUserId !== userId || getCurrentUserId() !== userId) {
         report("error", "로그인 상태를 확인하고 다시 시도해주세요.");
@@ -249,7 +280,7 @@ export function useMembershipCheckout(userId: string | null) {
         setSelectedPass(undefined);
         return;
       }
-      const productKey = account.storeProducts?.[selectedPass.days];
+      const productKey = account.storeProducts?.[pass.days];
       const environment = nachocodeSandbox ? "sandbox" : "production";
       const sdkSandbox = sdk.env.isUsingSandbox?.();
       if (typeof sdkSandbox === "boolean" && sdkSandbox !== nachocodeSandbox) {
@@ -424,6 +455,8 @@ export function useMembershipCheckout(userId: string | null) {
     checking,
     native,
     pendingPurchase,
+    hasPendingPlayTest,
+    canResumePlayTest,
     purchase,
     recoverUnknownPurchase,
     returnToCheckout: () => setOutcome(null),
