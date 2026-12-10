@@ -512,6 +512,48 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.get("@purchase").should("have.been.calledOnce");
   });
 
+  it("iOS 결제 응답이 비어 있으면 이전 주문 확인 후에만 재시도할 수 있다", () => {
+    const purchase = cy
+      .stub()
+      .callsFake(async (_key, _user, done) =>
+        done({
+          os: "ios",
+          status: {
+            success: false,
+            error: {
+              message: "Failed to get the purchase result from native layer.",
+            },
+          },
+        }),
+      )
+      .as("purchase");
+    visit({ native: true, android: false, emptyNativeCallback: true, purchase });
+    checkoutButton().click();
+    cy.contains("필챗 앱을 다시 열어주세요").should("be.visible");
+    cy.contains("앱 전환 화면에서 필챗을 위로 밀어 종료").should("be.visible");
+    cy.contains("App Store에 완료되거나 대기 중인").should("be.visible");
+    assertNoCheckout();
+    cy.window().then((win) => {
+      expect(
+        win.localStorage.getItem("pillchat:pending-iap:v1:layout-user"),
+      ).to.equal("ios-billing-busy");
+      const sdk = win.Nachocode;
+      cy.once("window:before:load", (nextWindow) => {
+        nextWindow.Nachocode = sdk;
+      });
+    });
+    cy.reload();
+    cy.contains("필챗 앱을 다시 열어주세요").should("be.visible");
+    cy.intercept("GET", "**/api/subscription/my*", { statusCode: 503 });
+    cy.contains("button", "앱을 다시 열었고 주문이 없어요").click();
+    cy.contains("이용권 상태를 다시 확인하지 못했어요.").should("be.visible");
+    assertNoCheckout();
+    cy.intercept("GET", "**/api/subscription/my*", account);
+    cy.contains("button", "앱을 다시 열었고 주문이 없어요").click();
+    checkoutButton().should("not.be.disabled");
+    cy.get("@purchase").should("have.been.calledOnce");
+  });
+
   it("빈 Android 콜백을 관찰하지 못하면 기존 결제 확인 대기를 유지한다", () => {
     visit({
       native: true,
