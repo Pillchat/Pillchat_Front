@@ -227,24 +227,17 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.location("pathname").should("eq", "/mypage");
   });
 
-  it("앱에서 선택한 상품만 한 번 구매하고 서버 확인 이후 이용권을 갱신한다", () => {
-    let purchased = false;
+  it("결제 웹훅이 늦게 도착해도 한 번만 결제하고 이용권을 자동 반영한다", () => {
+    let confirmations = 0;
     cy.intercept("GET", "**/api/subscription/my*", (req) => {
-      if (req.query.purchaseId) {
-        expect(req.query.purchaseId).to.equal("321");
-        purchased = true;
-        req.reply({ ...account, purchaseStatus: "CONFIRMED" });
-      } else
-        req.reply(
-          purchased
-            ? {
-                ...account,
-                planName: "필챗 패스 30일",
-                passDays: 30,
-                endDate: "2099-12-31T14:59:59Z",
-              }
-            : account,
-        );
+      if (!req.query.purchaseId) return req.reply(account);
+      expect(req.query.purchaseId).to.equal("321");
+      confirmations++;
+      req.reply(
+        confirmations === 1
+          ? { ...account, purchaseStatus: "PENDING" }
+          : { ...activeAccount, purchaseStatus: "CONFIRMED" },
+      );
     });
     const purchase = cy
       .stub()
@@ -277,8 +270,10 @@ describe("멤버십 UI와 구매 연결", () => {
     capture("membership-app-selected-393");
     checkoutButton().click();
     cy.get('[data-membership-state="active"]').should("be.visible");
+    cy.contains("결제가 정상적으로 완료됐어요").should("be.visible");
     cy.contains("필챗 패스 30일").should("be.visible");
     assertNoCheckout();
+    cy.then(() => expect(confirmations).to.equal(2));
     cy.get("@purchase").should("have.been.calledOnce");
     cy.window().then((win) =>
       expect(
@@ -604,14 +599,13 @@ describe("멤버십 UI와 구매 연결", () => {
         win.localStorage.getItem("pillchat:pending-iap:v1:layout-user"),
       ).to.equal("321"),
     );
-    cy.reload();
-    cy.get('[data-membership-state="pending"]').should("be.visible");
-    assertNoCheckout();
     cy.then(() => {
       activated = true;
     });
-    cy.contains("button", "구매 상태 다시 확인").click();
+    cy.reload();
     cy.get('[data-membership-state="active"]').should("be.visible");
+    cy.contains("결제가 정상적으로 완료됐어요").should("be.visible");
+    assertNoCheckout();
     cy.window().then((win) =>
       expect(
         win.localStorage.getItem("pillchat:pending-iap:v1:layout-user"),
@@ -630,7 +624,6 @@ describe("멤버십 UI와 구매 연결", () => {
     );
     const purchase = cy.stub().as("purchase");
     visit({ native: true, purchase, pending: "321" });
-    cy.contains("button", "구매 상태 다시 확인").click();
     cy.get('[data-membership-state="refunded"]').should("be.visible");
     assertNoCheckout();
     cy.contains("button", "이용권 선택으로").click();

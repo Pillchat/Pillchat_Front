@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUserId } from "@/lib/client/auth";
 import { isMembershipActive, readMembership } from "@/lib/client/membership";
@@ -17,6 +17,7 @@ import {
 import { MEMBERSHIP_PASSES, type MembershipPass } from "@/constants/membership";
 
 type PendingPurchase = number | "unknown" | "android-billing-busy" | null;
+const confirmationDelays = [0, 1_000, 2_000, 3_000];
 const prePurchaseMessages = new Set([
   "Cannot initiate a purchase transaction before SDK initialization.",
   "Cannot detect device type.",
@@ -83,6 +84,8 @@ export function useMembershipCheckout(userId: string | null) {
     },
   );
   const busy = useRef(false);
+  const confirming = useRef(false);
+  const restoredPurchase = useRef(pendingPurchase);
   const client = useQueryClient();
   const membership = useQuery({
     queryKey: ["my-membership", userId],
@@ -90,6 +93,7 @@ export function useMembershipCheckout(userId: string | null) {
     enabled: Boolean(userId),
     retry: false,
   });
+  const { refetch: refreshMembership } = membership;
 
   useEffect(() => {
     const sync = () => {
@@ -101,68 +105,113 @@ export function useMembershipCheckout(userId: string | null) {
     return () => window.removeEventListener(NATIVE_READY, sync);
   }, []);
 
-  const report = (
-    kind: CheckoutOutcome["kind"],
-    message: string,
-    code?: string,
-  ) => setOutcome({ kind, message, code });
+  const report = useCallback(
+    (kind: CheckoutOutcome["kind"], message: string, code?: string) =>
+      setOutcome({ kind, message, code }),
+    [],
+  );
 
-  const rememberPurchase = (value: PendingPurchase) => {
-    setPendingPurchase(value);
-    try {
-      if (!pendingKey) return;
-      if (value === null) window.localStorage.removeItem(pendingKey);
-      else window.localStorage.setItem(pendingKey, String(value));
-    } catch {
-      // In-memory duplicate-purchase protection still applies.
-    }
-  };
+  const rememberPurchase = useCallback(
+    (value: PendingPurchase) => {
+      setPendingPurchase(value);
+      try {
+        if (!pendingKey) return;
+        if (value === null) window.localStorage.removeItem(pendingKey);
+        else window.localStorage.setItem(pendingKey, String(value));
+      } catch {
+        // In-memory duplicate-purchase protection still applies.
+      }
+    },
+    [pendingKey],
+  );
 
-  async function confirmPurchase(id: number) {
-    setChecking(true);
-    try {
-      const result = await readMembership(id);
-      if (result.purchaseUserId !== userId || getCurrentUserId() !== userId) {
-        report("error", "구매한 계정으로 로그인한 뒤 다시 확인해주세요.");
-        return;
-      }
-      if (result.purchaseStatus === "CONFIRMED") {
-        setSelectedPass(undefined);
-        report("complete", "결제는 완료됐어요. 이용권 정보를 반영하고 있어요.");
-        const refreshed = await membership.refetch();
-        // Keep the purchase ID across reloads until entitlement is actually visible.
-        if (!refreshed.isError && isMembershipActive(refreshed.data)) {
-          rememberPurchase(null);
+  const confirmPurchase = useCallback(
+    async (id: number) => {
+      if (confirming.current) return;
+      confirming.current = true;
+      setChecking(true);
+      try {
+        for (const delay of confirmationDelays) {
+          if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+          if (getCurrentUserId() !== userId) return;
+
+          const result = await readMembership(id);
+          if (
+            result.purchaseUserId !== userId ||
+            getCurrentUserId() !== userId
+          ) {
+            report("error", "구매한 계정으로 로그인한 뒤 다시 확인해주세요.");
+            return;
+          }
+          if (result.purchaseStatus === "PENDING") continue;
+
+          if (result.purchaseStatus === "CONFIRMED") {
+            setSelectedPass(undefined);
+            report(
+              "complete",
+              "결제는 완료됐어요. 이용권 정보를 반영하고 있어요.",
+            );
+            const queryKey = ["my-membership", userId];
+            if (isMembershipActive(result)) {
+              await client.cancelQueries({ queryKey, exact: true });
+              client.setQueryData(queryKey, result);
+              rememberPurchase(null);
+            } else {
+              const refreshed = await refreshMembership();
+              if (!refreshed.isError && isMembershipActive(refreshed.data)) {
+                rememberPurchase(null);
+              }
+            }
+            void client.invalidateQueries({
+              queryKey: ["handcrafted-pass-access", userId],
+            });
+            return;
+          }
+          if (
+            result.purchaseStatus === "REFUNDED" ||
+            result.purchaseStatus === "EXPIRED"
+          ) {
+            rememberPurchase(null);
+            setSelectedPass(undefined);
+            if (result.purchaseStatus === "REFUNDED") {
+              report("refunded", "환불 처리된 구매예요.");
+            } else {
+              report(
+                "expired",
+                "이용권을 다시 구매해 학습을 이어갈 수 있어요.",
+              );
+            }
+            void client.invalidateQueries({
+              queryKey: ["handcrafted-pass-access", userId],
+            });
+            await refreshMembership();
+            return;
+          }
+          break;
         }
-        return;
+        report(
+          "error",
+          "구매를 확인 중이에요. 잠시 후 상태를 다시 확인해주세요.",
+        );
+      } catch {
+        report(
+          "error",
+          "구매 확인이 지연되고 있어요. 다시 결제하지 않고 상태를 확인할 수 있어요.",
+        );
+      } finally {
+        confirming.current = false;
+        setChecking(false);
       }
-      if (
-        result.purchaseStatus === "REFUNDED" ||
-        result.purchaseStatus === "EXPIRED"
-      ) {
-        rememberPurchase(null);
-        setSelectedPass(undefined);
-        if (result.purchaseStatus === "REFUNDED") {
-          report("refunded", "환불 처리된 구매예요.");
-        } else {
-          report("expired", "이용권을 다시 구매해 학습을 이어갈 수 있어요.");
-        }
-        await membership.refetch();
-        return;
-      }
-      report(
-        "error",
-        "구매를 확인 중이에요. 잠시 후 상태를 다시 확인해주세요.",
-      );
-    } catch {
-      report(
-        "error",
-        "구매 확인이 지연되고 있어요. 다시 결제하지 않고 상태를 확인할 수 있어요.",
-      );
-    } finally {
-      setChecking(false);
-    }
-  }
+    },
+    [client, refreshMembership, rememberPurchase, report, userId],
+  );
+
+  useEffect(() => {
+    const id = restoredPurchase.current;
+    if (typeof id !== "number" || !membership.isSuccess) return;
+    restoredPurchase.current = null;
+    void confirmPurchase(id);
+  }, [confirmPurchase, membership.isSuccess]);
 
   async function purchase() {
     if (
