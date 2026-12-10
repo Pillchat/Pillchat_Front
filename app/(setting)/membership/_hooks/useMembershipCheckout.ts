@@ -16,7 +16,12 @@ import {
 } from "@/lib/client/nativeApp";
 import { MEMBERSHIP_PASSES, type MembershipPass } from "@/constants/membership";
 
-type PendingPurchase = number | "unknown" | "android-billing-busy" | null;
+type PendingPurchase =
+  | number
+  | "unknown"
+  | "android-billing-busy"
+  | "ios-billing-busy"
+  | null;
 // The designated account's 15-day purchase is awaiting resolution in Google Play.
 const playTestUserId = "44";
 const unresolved15DayPurchaseId = 486;
@@ -52,7 +57,11 @@ function readPendingPurchase(key: string | null): PendingPurchase {
   if (!key || typeof window === "undefined") return null;
   try {
     const stored = window.localStorage.getItem(key);
-    if (stored === "unknown" || stored === "android-billing-busy")
+    if (
+      stored === "unknown" ||
+      stored === "android-billing-busy" ||
+      stored === "ios-billing-busy"
+    )
       return stored;
     const id = Number(stored);
     return id > 0 && Number.isSafeInteger(id) ? id : null;
@@ -366,11 +375,17 @@ export function useMembershipCheckout(
           message?.trim() === missingNativePurchase
         ) {
           rememberPurchase("android-billing-busy");
-        } else if (iosFailure === "IAP-IOS-PREVIOUS-REQUEST") {
+        } else if (
+          iosFailure === "IAP-IOS-PREVIOUS-REQUEST" ||
+          ((result.os === "ios" || sdk.device?.isIOS()) &&
+            nativeFailure?.empty &&
+            message?.trim() === missingNativePurchase)
+        ) {
+          rememberPurchase("ios-billing-busy");
           report(
             "error",
-            "이전 결제 요청의 응답을 기다리고 있어요. App Store 구매 내역을 확인해주세요.",
-            iosFailure,
+            "App Store 결제 응답을 확인하지 못했어요. 앱을 다시 열고 이전 주문을 확인해주세요.",
+            code ?? iosFailure,
           );
         } else {
           report(
@@ -418,7 +433,8 @@ export function useMembershipCheckout(
   async function recoverUnknownPurchase() {
     if (
       (pendingPurchase !== "unknown" &&
-        pendingPurchase !== "android-billing-busy") ||
+        pendingPurchase !== "android-billing-busy" &&
+        pendingPurchase !== "ios-billing-busy") ||
       !userId ||
       busy.current
     )

@@ -397,6 +397,30 @@ test("the authenticated profile returns an account-bound checkout permission", a
   }
 });
 
+test("the additional tester can access checkout only in the sandbox", () => {
+  for (const sandbox of ["true", "false", undefined]) {
+    const { canManageMembership } = loader(
+      {
+        process: {
+          env: {
+            MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: "approved@example.test",
+            MEMBERSHIP_SANDBOX_TESTER_EMAIL: " Tester@example.test ",
+            NEXT_PUBLIC_NACHOCODE_SANDBOX: sandbox,
+          },
+        },
+      },
+      {
+        "@/constants/membership": { MEMBERSHIP_CHECKOUT_ENABLED: true },
+        "@/lib/server/fetch": {},
+      },
+    )("lib/server/membershipAccess.ts");
+    assert.equal(canManageMembership({ email: "tester@example.test" }), sandbox === "true");
+    assert.equal(canManageMembership({ email: "approved@example.test" }), true);
+    assert.equal(canManageMembership({ email: "other@example.test" }), false);
+    assert.equal(canManageMembership(null), false);
+  }
+});
+
 test("membership client preserves purchase confirmation query parameters", async () => {
   const calls = [];
   const { readMembership } = loader(
