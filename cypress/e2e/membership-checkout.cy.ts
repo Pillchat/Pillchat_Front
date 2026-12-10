@@ -28,8 +28,10 @@ function assertNoCheckout() {
 function visit(
   options: {
     native?: boolean;
+    android?: boolean;
     sandbox?: boolean;
     pending?: string;
+    userId?: string;
     nativeFailureCode?: string;
     emptyNativeCallback?: boolean;
     openSetting?: () => void;
@@ -40,16 +42,24 @@ function visit(
     ) => Promise<void>;
   } = {},
 ) {
+  const userId = options.userId ?? "layout-user";
+  const pendingKey = `pillchat:pending-iap:v1:${userId}`;
   cy.setCookie("access_token", "layout-test-only");
   cy.visit("/membership", {
     onBeforeLoad(win) {
       prepareStorage(win);
-      win.localStorage.removeItem("pillchat:pending-iap:v1:layout-user");
-      if (options.pending)
-        win.localStorage.setItem(
-          "pillchat:pending-iap:v1:layout-user",
-          options.pending,
+      if (options.userId) {
+        const payload = win.btoa(
+          JSON.stringify({
+            sub: userId,
+            exp: Math.floor(Date.now() / 1000) + 3600,
+          }),
         );
+        win.localStorage.setItem("access_token", `e30.${payload}.test`);
+      }
+      win.localStorage.removeItem(pendingKey);
+      if (options.pending)
+        win.localStorage.setItem(pendingKey, options.pending);
       if (options.native)
         win.Nachocode = {
           env: {
@@ -57,6 +67,10 @@ function visit(
             isUsingSandbox: () => options.sandbox ?? false,
           },
           initAsync: async () => {},
+          device: {
+            isIOS: () => options.android === false,
+            isAndroid: () => options.android === true,
+          },
           setting: { openSetting: options.openSetting },
           iap: { purchase: options.purchase ?? (async () => {}) },
           permission: {
@@ -319,6 +333,67 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.get("@purchase").should("not.have.been.called");
     cy.reload();
     cy.contains("button", "구매 상태 다시 확인").should("be.visible");
+  });
+
+  it("지정된 Android 계정은 기존 15일권 주문을 유지하며 30일권 테스트 주문을 별도로 확인한다", () => {
+    const owner = { ...account, purchaseUserId: "44" };
+    cy.intercept("GET", "**/api/subscription/my*", (req) => {
+      if (req.query.purchaseId === "487")
+        return req.reply({ statusCode: 503, body: { message: "unavailable" } });
+      req.reply(
+        req.query.purchaseId === "486"
+          ? { ...owner, purchaseStatus: "PENDING" }
+          : owner,
+      );
+    });
+    const purchase = cy
+      .stub()
+      .callsFake(async (key, user, done) => {
+        expect(key).to.equal("pass-30");
+        expect(user).to.equal("44");
+        done({ status: { success: true }, purchaseId: 487 });
+      })
+      .as("testPurchase");
+    visit({
+      native: true,
+      android: true,
+      userId: "44",
+      pending: "486",
+      purchase,
+    });
+    cy.contains("button", "30일권 테스트 결제", { timeout: 10_000 })
+      .should("not.be.disabled")
+      .click();
+    cy.contains("‘테스트 카드’가 표시될 때만").should("be.visible");
+    assertNoCheckout();
+    cy.get("@testPurchase").should("not.have.been.called");
+    cy.contains("button", "테스트 결제창 열기").click();
+    cy.contains("테스트 결제 내역을 확인해주세요").should("be.visible");
+    cy.window().then(({ localStorage }) => {
+      expect(localStorage.getItem("pillchat:pending-iap:v1:44")).to.equal(
+        "486",
+      );
+      expect(
+        localStorage.getItem("pillchat:pending-play-iap-test:v1:44"),
+      ).to.equal("487");
+    });
+    cy.contains("button", "기존 15일권 주문으로 돌아가기").click();
+    cy.contains("button", "30일권 테스트 결제 확인", { timeout: 10_000 })
+      .should("not.be.disabled")
+      .click();
+    cy.contains("테스트 결제 내역을 확인해주세요").should("be.visible");
+    cy.contains("button", "테스트 결제창 열기").should("not.exist");
+    cy.get("@testPurchase").should("have.been.calledOnce");
+  });
+
+  it("테스트 계정의 iOS 앱에는 30일권 테스트 경로를 표시하지 않는다", () => {
+    cy.intercept("GET", "**/api/subscription/my*", {
+      ...account,
+      purchaseUserId: "44",
+    });
+    visit({ native: true, android: false, userId: "44", pending: "486" });
+    cy.contains("button", "구매 상태 다시 확인").should("be.visible");
+    cy.contains("button", "30일권 테스트 결제").should("not.exist");
   });
 
   it("결제가 실패해도 구매 번호가 있으면 조회하고 만료 시 다시 구매할 수 있다", () => {
