@@ -78,7 +78,7 @@ function Checkout({ userId }: { userId: string | null }) {
 
   const busy = buying || checking || membership.isFetching;
   let state: ComponentProps<typeof MembershipStateScreen> | null = null;
-  if (buying) {
+  if (buying && !checking) {
     state = {
       state: "processing",
       title: "결제를 확인하고 있어요",
@@ -208,7 +208,10 @@ function Checkout({ userId }: { userId: string | null }) {
   } else if (active) {
     state = {
       state: "active",
-      title: "필챗 패스를 이용 중이에요",
+      title:
+        outcome?.kind === "complete"
+          ? "결제가 정상적으로 완료됐어요"
+          : "필챗 패스를 이용 중이에요",
       description: "추가 결제 없이 학습을 이어가세요.",
       detail: (
         <>
