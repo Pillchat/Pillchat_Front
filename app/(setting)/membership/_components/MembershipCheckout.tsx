@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { Check, ShieldCheck } from "lucide-react";
 import { BookOpen } from "@/components/home/icons";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
@@ -29,10 +29,30 @@ const focus =
 
 export default function MembershipCheckout() {
   const userId = useAuthIdentity();
-  return <Checkout key={userId} userId={userId} />;
+  const [playTestUserId, setPlayTestUserId] = useState<string | null>(null);
+  const playTest = userId !== null && playTestUserId === userId;
+  return (
+    <Checkout
+      key={`${userId}:${playTest}`}
+      userId={userId}
+      playTest={playTest}
+      openPlayTest={() => setPlayTestUserId(userId)}
+      exitPlayTest={() => setPlayTestUserId(null)}
+    />
+  );
 }
 
-function Checkout({ userId }: { userId: string | null }) {
+function Checkout({
+  userId,
+  playTest,
+  openPlayTest,
+  exitPlayTest,
+}: {
+  userId: string | null;
+  playTest: boolean;
+  openPlayTest: () => void;
+  exitPlayTest: () => void;
+}) {
   const { focusProps } = usePointerAwareFocus();
   const router = useRouter();
   const {
@@ -44,12 +64,14 @@ function Checkout({ userId }: { userId: string | null }) {
     checking,
     native,
     pendingPurchase,
+    canResumePlayTest,
+    hasPendingPlayTest,
     purchase,
     recoverUnknownPurchase,
     confirmPending,
     returnToCheckout,
     retryCheckout,
-  } = useMembershipCheckout(userId);
+  } = useMembershipCheckout(userId, playTest);
   const accessDenied =
     membership.error instanceof ApiError &&
     membership.error.code === "MEMBERSHIP_CHECKOUT_DISABLED";
@@ -77,6 +99,20 @@ function Checkout({ userId }: { userId: string | null }) {
   const unavailable = !userId || membership.isFetching || membership.isError;
 
   const busy = buying || checking || membership.isFetching;
+  const playTestAction = {
+    label: hasPendingPlayTest
+      ? "30일권 테스트 결제 확인"
+      : "30일권 테스트 결제",
+    onClick: openPlayTest,
+    disabled: busy,
+  };
+  const canOpenPlayTest =
+    !playTest &&
+    canResumePlayTest &&
+    membership.isSuccess &&
+    !active &&
+    native === "ready" &&
+    getNativeApp()?.device?.isAndroid?.();
   let state: ComponentProps<typeof MembershipStateScreen> | null = null;
   if (buying && !checking) {
     state = {
@@ -150,7 +186,9 @@ function Checkout({ userId }: { userId: string | null }) {
     const canConfirm = typeof pendingPurchase === "number";
     state = {
       state: "pending",
-      title: "결제 내역을 확인해주세요",
+      title: playTest
+        ? "테스트 결제 내역을 확인해주세요"
+        : "결제 내역을 확인해주세요",
       description:
         outcome?.message ||
         "확인이 필요한 구매 내역이 있어요. 다시 결제하지 않고 상태를 확인할 수 있어요.",
@@ -158,8 +196,9 @@ function Checkout({ userId }: { userId: string | null }) {
         <>
           {!canConfirm && native === "ready" && (
             <p>
-              결제에 사용한 스토어 계정에 완료 또는 대기 중인 주문이 없을 때만
-              이용권 선택으로 돌아가세요.
+              결제에 사용한 스토어 계정에 완료 또는 대기 중인
+              {playTest ? " 30일권" : ""} 주문이 없을 때만 이용권 선택으로
+              돌아가세요.
             </p>
           )}
           {outcome?.code && <p>오류 코드 {outcome.code}</p>}
@@ -178,11 +217,13 @@ function Checkout({ userId }: { userId: string | null }) {
               disabled: busy,
             }
           : { label: "구매 내역 문의", href: "/support" },
-      secondary: canConfirm
-        ? { label: "고객센터 문의", href: "/support" }
-        : native === "ready"
-          ? { label: "구매 내역 문의", href: "/support" }
-          : { label: "마이페이지로", href: "/mypage" },
+      secondary: canOpenPlayTest
+        ? playTestAction
+        : canConfirm
+          ? { label: "고객센터 문의", href: "/support" }
+          : native === "ready"
+            ? { label: "구매 내역 문의", href: "/support" }
+            : { label: "마이페이지로", href: "/mypage" },
       busy,
     };
   } else if (membership.isPending) {
@@ -202,6 +243,15 @@ function Checkout({ userId }: { userId: string | null }) {
         onClick: () => void membership.refetch(),
         disabled: busy,
       },
+      secondary: { label: "고객센터 문의", href: "/support" },
+      busy,
+    };
+  } else if (hasPendingPlayTest && !active) {
+    state = {
+      state: "pending",
+      title: "테스트 결제 상태를 확인해주세요",
+      description: "먼저 저장된 30일권 테스트 주문의 상태를 확인해주세요.",
+      primary: canOpenPlayTest ? playTestAction : undefined,
       secondary: { label: "고객센터 문의", href: "/support" },
       busy,
     };
@@ -262,6 +312,29 @@ function Checkout({ userId }: { userId: string | null }) {
       secondary: { label: "홈으로", href: "/" },
       busy,
     };
+  }
+  if (playTest) {
+    return (
+      <MembershipStateScreen
+        {...(state ?? {
+          state: "play-test",
+          title: "30일권 테스트 결제",
+          description:
+            "Google Play에서 ‘테스트 카드’가 표시될 때만 승인해주세요.",
+          primary: {
+            label: "테스트 결제창 열기",
+            onClick: () => void purchase(),
+            disabled: unavailable || native !== "ready",
+          },
+          busy,
+        })}
+        secondary={{
+          label: "기존 15일권 주문으로 돌아가기",
+          onClick: exitPlayTest,
+          disabled: busy,
+        }}
+      />
+    );
   }
   if (state) return <MembershipStateScreen {...state} />;
 

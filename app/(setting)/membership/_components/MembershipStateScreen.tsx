@@ -16,6 +16,7 @@ import MembershipPaymentGuide from "./MembershipPaymentGuide";
 
 export type MembershipState =
   | "active"
+  | "play-test"
   | "pending"
   | "complete"
   | "loading"
@@ -58,7 +59,7 @@ export default function MembershipStateScreen({
     state,
   );
   const Icon =
-    state === "active"
+    state === "active" || state === "play-test"
       ? HiCreditCard
       : waiting
         ? Clock
