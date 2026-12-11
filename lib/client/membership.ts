@@ -31,10 +31,17 @@ export function isMembershipActive(
   );
 }
 
-export function readMembership(purchaseId?: number): Promise<Membership> {
+export function readMembership(
+  purchaseId?: number,
+  playTest = false,
+): Promise<Membership> {
+  const query = {
+    ...(purchaseId !== undefined && { purchaseId }),
+    ...(playTest && { playTest: true }),
+  };
   return fetchAPI(
     "/api/subscription/my",
     "GET",
-    purchaseId === undefined ? undefined : { purchaseId },
+    purchaseId !== undefined || playTest ? query : undefined,
   );
 }
