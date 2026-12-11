@@ -323,9 +323,25 @@ describe("멤버십 UI와 구매 연결", () => {
 
   it("지정된 Android 계정은 기존 15일권 주문을 유지하며 30일권 테스트 주문을 별도로 확인한다", () => {
     const owner = { ...account, purchaseUserId: "44" };
+    let webhookConfirmed = false;
     cy.intercept("GET", "**/api/subscription/my*", (req) => {
-      if (req.query.purchaseId === "487")
-        return req.reply({ statusCode: 503, body: { message: "unavailable" } });
+      if (req.query.purchaseId === "487") {
+        expect(req.query.playTest).to.equal("true");
+        if (!webhookConfirmed)
+          return req.reply({
+            statusCode: 503,
+            body: { message: "unavailable" },
+          });
+        return req.reply({
+          ...activeAccount,
+          purchaseUserId: "44",
+          purchaseStatus: "CONFIRMED",
+        });
+      }
+      if (req.query.playTest === "true" && webhookConfirmed)
+        return req.reply({ ...activeAccount, purchaseUserId: "44" });
+      if (req.query.purchaseId === "486")
+        expect(req.query.playTest).to.be.undefined;
       req.reply(
         req.query.purchaseId === "486"
           ? { ...owner, purchaseStatus: "PENDING" }
@@ -337,7 +353,11 @@ describe("멤버십 UI와 구매 연결", () => {
       .callsFake(async (key, user, done) => {
         expect(key).to.equal("pass-30");
         expect(user).to.equal("44");
-        done({ status: { success: true }, purchaseId: 487 });
+        done({
+          status: { success: true },
+          purchaseId: 487,
+          purchaseEnv: "sandbox",
+        });
       })
       .as("testPurchase");
     visit({
@@ -370,6 +390,18 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.contains("테스트 결제 내역을 확인해주세요").should("be.visible");
     cy.contains("button", "테스트 결제창 열기").should("not.exist");
     cy.get("@testPurchase").should("have.been.calledOnce");
+    cy.then(() => {
+      webhookConfirmed = true;
+    });
+    cy.contains("button", "구매 상태 다시 확인").click();
+    cy.contains("결제가 정상적으로 완료됐어요").should("be.visible");
+    cy.window().then(({ localStorage }) => {
+      expect(localStorage.getItem("pillchat:pending-iap:v1:44")).to.equal(
+        "486",
+      );
+      expect(localStorage.getItem("pillchat:pending-play-iap-test:v1:44")).to.be
+        .null;
+    });
   });
 
   it("테스트 계정의 iOS 앱에는 30일권 테스트 경로를 표시하지 않는다", () => {

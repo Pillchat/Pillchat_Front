@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUserId } from "@/lib/client/auth";
 import { isMembershipActive, readMembership } from "@/lib/client/membership";
@@ -112,9 +112,16 @@ export function useMembershipCheckout(
   const confirming = useRef(false);
   const restoredPurchase = useRef(pendingPurchase);
   const client = useQueryClient();
+  const membershipKey = useMemo(
+    () =>
+      playTest
+        ? ["my-membership", userId, "play-test"]
+        : ["my-membership", userId],
+    [playTest, userId],
+  );
   const membership = useQuery({
-    queryKey: ["my-membership", userId],
-    queryFn: () => readMembership(),
+    queryKey: membershipKey,
+    queryFn: () => readMembership(undefined, playTest),
     enabled: Boolean(userId),
     retry: false,
   });
@@ -160,7 +167,7 @@ export function useMembershipCheckout(
           if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
           if (getCurrentUserId() !== userId) return;
 
-          const result = await readMembership(id);
+          const result = await readMembership(id, playTest);
           if (
             result.purchaseUserId !== userId ||
             getCurrentUserId() !== userId
@@ -176,10 +183,12 @@ export function useMembershipCheckout(
               "complete",
               "결제는 완료됐어요. 이용권 정보를 반영하고 있어요.",
             );
-            const queryKey = ["my-membership", userId];
             if (isMembershipActive(result)) {
-              await client.cancelQueries({ queryKey, exact: true });
-              client.setQueryData(queryKey, result);
+              await client.cancelQueries({
+                queryKey: membershipKey,
+                exact: true,
+              });
+              client.setQueryData(membershipKey, result);
               rememberPurchase(null);
             } else {
               const refreshed = await refreshMembership();
@@ -228,15 +237,42 @@ export function useMembershipCheckout(
         setChecking(false);
       }
     },
-    [client, refreshMembership, rememberPurchase, report, userId],
+    [
+      client,
+      membershipKey,
+      playTest,
+      refreshMembership,
+      rememberPurchase,
+      report,
+      userId,
+    ],
   );
 
   useEffect(() => {
-    const id = restoredPurchase.current;
-    if (typeof id !== "number" || !membership.isSuccess) return;
-    restoredPurchase.current = null;
-    void confirmPurchase(id);
-  }, [confirmPurchase, membership.isSuccess]);
+    if (!membership.isSuccess) return;
+
+    const restored = restoredPurchase.current;
+    if (typeof restored === "number") {
+      restoredPurchase.current = null;
+      void confirmPurchase(restored);
+    } else if (
+      playTest &&
+      restored === "unknown" &&
+      isMembershipActive(membership.data)
+    ) {
+      // Older clients could lose the ID when Google Play returned a sandbox result.
+      restoredPurchase.current = null;
+      rememberPurchase(null);
+      report("complete", "결제가 정상적으로 완료됐어요");
+    }
+  }, [
+    confirmPurchase,
+    membership.data,
+    membership.isSuccess,
+    playTest,
+    rememberPurchase,
+    report,
+  ]);
 
   async function purchase() {
     const pass = playTest ? testPass : selectedPass;
@@ -269,12 +305,12 @@ export function useMembershipCheckout(
       } else if (readPendingPurchase(playTestPendingKey) !== null) {
         return;
       }
-      const account = await readMembership();
+      const account = await readMembership(undefined, playTest);
       if (account.purchaseUserId !== userId || getCurrentUserId() !== userId) {
         report("error", "로그인 상태를 확인하고 다시 시도해주세요.");
         return;
       }
-      client.setQueryData(["my-membership", userId], account);
+      client.setQueryData(membershipKey, account);
       // Recheck immediately before opening the store, including changes on other devices.
       if (isMembershipActive(account)) {
         setSelectedPass(undefined);
@@ -308,7 +344,8 @@ export function useMembershipCheckout(
       if (
         (result.userId !== undefined && result.userId !== userId) ||
         (result.purchaseEnv !== undefined &&
-          result.purchaseEnv !== environment) ||
+          result.purchaseEnv !== environment &&
+          !(playTest && result.purchaseEnv === "sandbox")) ||
         (result.nachoProductId !== undefined &&
           result.nachoProductId !== productKey)
       ) {
