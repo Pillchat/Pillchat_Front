@@ -412,8 +412,12 @@ test("membership client preserves purchase confirmation query parameters", async
   )("lib/client/membership.ts");
   await readMembership();
   await readMembership(321);
+  await readMembership(undefined, true);
+  await readMembership(487, true);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
     ["/api/subscription/my", "GET", null],
     ["/api/subscription/my", "GET", { purchaseId: 321 }],
+    ["/api/subscription/my", "GET", { playTest: true }],
+    ["/api/subscription/my", "GET", { purchaseId: 487, playTest: true }],
   ]);
 });
