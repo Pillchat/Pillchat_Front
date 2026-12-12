@@ -1,6 +1,85 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loader } from "./helpers/load-ts.mjs";
+import { loader, storage } from "./helpers/load-ts.mjs";
+
+test("checkout uses the sandbox purchase ID and verifies the signed-in account", async () => {
+  const userId = "7";
+  for (const [sandbox, purchaseUserId, canPurchase] of [
+    [true, "ios-review-7", true],
+    [true, "ios-review-8", false],
+    [true, "7", false],
+    [false, "7", true],
+    [false, "ios-review-7", false],
+  ]) {
+    const sdk = {
+      env: { isUsingSandbox: () => sandbox },
+      iap: { purchase() {} },
+    };
+    const localStorage = storage();
+    const environment = sandbox ? "sandbox" : "production";
+    const account = {
+      purchaseUserId,
+      purchaseEnvironment: environment,
+      storeProducts: { 15: "pass-15" },
+    };
+    const attempts = [];
+    const confirmed = [];
+    const { useMembershipCheckout } = loader({ window: { localStorage } }, {
+      react: {
+        useState: (initial) => [
+          typeof initial === "function" ? initial() : initial,
+          () => {},
+        ],
+        useCallback: (callback) => callback,
+        useEffect: () => {},
+        useRef: (current) => ({ current }),
+      },
+      "@tanstack/react-query": {
+        useQuery: () => ({ isSuccess: true }),
+        useQueryClient: () => ({
+          cancelQueries: async () => {},
+          setQueryData: () => {},
+          invalidateQueries: () => {},
+        }),
+      },
+      "@/lib/client/auth": { getCurrentUserId: () => userId },
+      "@/lib/client/membership": {
+        isMembershipActive: (membership) =>
+          membership?.purchaseStatus === "CONFIRMED",
+        async readMembership(purchaseId) {
+          if (purchaseId === undefined) return account;
+          confirmed.push(purchaseId);
+          return { ...account, purchaseStatus: "CONFIRMED" };
+        },
+      },
+      "@/lib/client/nativeApp": {
+        initializeNativeApp: async () => sdk,
+        nachocodeSandbox: sandbox,
+      },
+      "@/lib/client/nachocodePurchase": {
+        async purchaseWithNachocode(clientSdk, product, accountId) {
+          assert.equal(clientSdk, sdk);
+          attempts.push([product, accountId]);
+          return {
+            result: {
+              status: { success: true },
+              purchaseId: 23,
+              userId: accountId,
+              purchaseEnv: environment,
+              nachoProductId: product,
+            },
+          };
+        },
+      },
+    })("app/(setting)/membership/_hooks/useMembershipCheckout.ts");
+
+    await useMembershipCheckout(userId, false).purchase();
+
+    assert.deepEqual(attempts, canPurchase ? [["pass-15", purchaseUserId]] : []);
+    assert.deepEqual(confirmed, canPurchase ? [23] : []);
+    assert.equal(localStorage.getItem(`pillchat:pending-iap:v1:${userId}`), null);
+  }
+});
 
 test("the iOS checkout normalizes catalog IDs in both store environments", async () => {
   const url = "https://app.nachocode.io/api/iap/product";

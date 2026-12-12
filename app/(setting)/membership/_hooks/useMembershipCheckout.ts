@@ -96,6 +96,8 @@ export function useMembershipCheckout(
   const [native, setNative] = useState<"checking" | "web" | "ready" | "update">(
     "checking",
   );
+  const expectedPurchaseUserId =
+    userId && (nachocodeSandbox ? `ios-review-${userId}` : userId);
   const regularPendingKey = userId ? `pillchat:pending-iap:v1:${userId}` : null;
   const playTestPendingKey =
     userId === playTestUserId
@@ -171,7 +173,7 @@ export function useMembershipCheckout(
 
           const result = await readMembership(id);
           if (
-            result.purchaseUserId !== userId ||
+            result.purchaseUserId !== expectedPurchaseUserId ||
             getCurrentUserId() !== userId
           ) {
             report("error", "구매한 계정으로 로그인한 뒤 다시 확인해주세요.");
@@ -237,7 +239,14 @@ export function useMembershipCheckout(
         setChecking(false);
       }
     },
-    [client, refreshMembership, rememberPurchase, report, userId],
+    [
+      client,
+      expectedPurchaseUserId,
+      refreshMembership,
+      rememberPurchase,
+      report,
+      userId,
+    ],
   );
 
   useEffect(() => {
@@ -279,7 +288,12 @@ export function useMembershipCheckout(
         return;
       }
       const account = await readMembership();
-      if (account.purchaseUserId !== userId || getCurrentUserId() !== userId) {
+      const purchaseUserId = account.purchaseUserId;
+      if (
+        !purchaseUserId ||
+        purchaseUserId !== expectedPurchaseUserId ||
+        getCurrentUserId() !== userId
+      ) {
         report("error", "로그인 상태를 확인하고 다시 시도해주세요.");
         return;
       }
@@ -311,11 +325,11 @@ export function useMembershipCheckout(
       const { result, iosFailure, nativeFailure } = await purchaseWithNachocode(
         sdk,
         productKey,
-        userId,
+        purchaseUserId,
       );
       if (getCurrentUserId() !== userId) return;
       if (
-        (result.userId !== undefined && result.userId !== userId) ||
+        (result.userId !== undefined && result.userId !== purchaseUserId) ||
         (result.purchaseEnv !== undefined &&
           result.purchaseEnv !== environment) ||
         (result.nachoProductId !== undefined &&
@@ -445,7 +459,7 @@ export function useMembershipCheckout(
       const refreshed = await membership.refetch();
       if (
         refreshed.isError ||
-        refreshed.data?.purchaseUserId !== userId ||
+        refreshed.data?.purchaseUserId !== expectedPurchaseUserId ||
         getCurrentUserId() !== userId
       ) {
         report(
