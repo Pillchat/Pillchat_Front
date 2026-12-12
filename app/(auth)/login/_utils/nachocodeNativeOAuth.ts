@@ -94,29 +94,34 @@ const getSdkErrorMessage = (
     ? result.message
     : `${providerLabel} 네이티브 로그인에 실패했습니다.`;
 
-const getGoogleNativeToken = () =>
-  new Promise<string>((resolve, reject) => {
-    const google = window.Nachocode?.google;
+const getGoogleNativeToken = ({ signal }: NativeOAuthOptions = {}) =>
+  waitForSdk<string>(
+    (resolve, reject) => {
+      const google = window.Nachocode?.google;
 
-    if (!google) {
-      reject(new Error("Nachocode Google 로그인이 지원되지 않습니다."));
-      return;
-    }
-
-    google.login((result, idToken) => {
-      if (result?.status !== "success") {
-        reject(new Error(getSdkErrorMessage(result, "Google")));
+      if (!google) {
+        reject(new Error("Nachocode Google 로그인이 지원되지 않습니다."));
         return;
       }
 
-      if (!idToken) {
-        reject(new Error("Google 네이티브 ID 토큰이 없습니다."));
-        return;
-      }
+      google.login((result, idToken) => {
+        if (result?.status !== "success") {
+          reject(new Error(getSdkErrorMessage(result, "Google")));
+          return;
+        }
 
-      resolve(idToken);
-    });
-  });
+        if (typeof idToken !== "string" || !idToken.trim()) {
+          reject(new Error("Google 네이티브 ID 토큰이 없습니다."));
+          return;
+        }
+
+        resolve(idToken);
+      });
+    },
+    60_000,
+    "Google 로그인 응답이 지연되고 있습니다. 로그인 창을 닫고 다시 시도해주세요.",
+    signal,
+  );
 
 const getKakaoNativeToken = ({ signal }: NativeOAuthOptions = {}) =>
   waitForSdk<string>(
@@ -187,6 +192,6 @@ export const getNachocodeNativeOAuthToken = (
   options: NativeOAuthOptions = {},
 ) => {
   throwIfNativeOAuthAborted(options.signal);
-  if (provider === "google") return getGoogleNativeToken();
+  if (provider === "google") return getGoogleNativeToken(options);
   return getKakaoNativeToken(options);
 };
