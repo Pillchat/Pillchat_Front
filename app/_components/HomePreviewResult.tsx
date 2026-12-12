@@ -48,11 +48,11 @@ export default function HomePreviewResult({
       }}
     >
       <DialogPortal>
-        <DialogOverlay key="result-overlay" className="bg-black/35" />
+        <DialogOverlay key="result-overlay" className="z-[60] bg-black/35" />
         <DialogPrimitive.Content
           key="result-content"
           data-app-dialog
-          className="learning-brand-palette fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[340px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl bg-background px-6 pb-6 pt-8 outline-none"
+          className="learning-brand-palette fixed left-1/2 top-1/2 z-[61] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[340px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl bg-background px-6 pb-6 pt-8 outline-none"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             titleRef.current?.focus({ preventScroll: true });
