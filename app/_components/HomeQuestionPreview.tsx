@@ -217,6 +217,10 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     getPreviewQuestion(attempt.questionIds[attempt.position], attempt);
   const submittedAnswer = attempt?.answers[attempt.position];
   const choiceId = submittedAnswer ?? selected;
+  const isFinalAnswer =
+    !!attempt &&
+    !!submittedAnswer &&
+    attempt.position + 1 === attempt.questionIds.length;
   const correctCount =
     attempt?.answers.filter(
       (answer, index) =>
@@ -682,11 +686,15 @@ function QuestionPreview({ userId }: { userId: string | null }) {
 
                 <Button
                   type="button"
-                  className="mt-3 h-12 w-full rounded-[10px] bg-brand text-[15px] font-semibold text-brand-foreground hover:bg-brand active:bg-brand active:brightness-95 disabled:bg-muted disabled:text-muted-foreground"
+                  className={cn(
+                    "mt-3 h-12 w-full rounded-[10px] bg-brand text-[15px] font-semibold text-brand-foreground hover:bg-brand active:bg-brand active:brightness-95 disabled:bg-muted disabled:text-muted-foreground",
+                    isFinalAnswer &&
+                      "sticky bottom-[calc(var(--bottom-nav-height)+max(0px,var(--app-viewport-bottom,0px))+.75rem)] z-10",
+                  )}
                   disabled={!choiceId || savingAnswer}
                   onClick={() => {
                     if (submittedAnswer) {
-                      if (attempt.position + 1 === attempt.questionIds.length) {
+                      if (isFinalAnswer) {
                         setResult({
                           correct: correctCount,
                           total: attempt.questionIds.length,
@@ -707,9 +715,9 @@ function QuestionPreview({ userId }: { userId: string | null }) {
                   }}
                 >
                   {submittedAnswer
-                    ? attempt.position + 1 < attempt.questionIds.length
-                      ? "다음 문제"
-                      : "결과 보기"
+                    ? isFinalAnswer
+                      ? "결과 보기"
+                      : "다음 문제"
                     : "정답 확인"}
                 </Button>
               </div>

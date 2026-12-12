@@ -594,6 +594,52 @@ describe("홈 미리보기 문제", () => {
     preview().contains("1/3 문제 정답").should("be.visible");
   });
 
+  it("아이패드 가로 화면에서 긴 해설을 읽는 중에도 결과를 바로 열 수 있다", () => {
+    cy.viewport("ipad-2", "landscape");
+    cy.intercept(
+      "GET",
+      "**/api/learning/handcrafted/daily-preview",
+      Array.from({ length: 3 }, (_, index) => ({
+        id: `bank:${index + 500}`,
+        subject: "예방약학",
+        chapter: "역학",
+        stem: `태블릿 결과 확인 문제 ${index + 1}`,
+        choices: [
+          { id: "A", text: "정답 보기" },
+          { id: "B", text: "오답 보기" },
+        ],
+        correctChoiceId: "A",
+        explanation: Array(55).fill("학습 결과를 확인하기 위한 긴 해설이에요.").join("\n"),
+      })),
+    ).as("tabletQuestions");
+    press("3문제 풀기");
+    cy.wait("@tabletQuestions");
+    chooseSubject("예방약학");
+    chooseUnit("전체 단원");
+    press("문제 풀기 시작");
+    for (let index = 0; index < 3; index++) {
+      preview().find('input[value="A"]').check();
+      press("정답 확인");
+      if (index < 2) press("다음 문제");
+    }
+    preview().contains("정답이에요").scrollIntoView();
+    preview()
+      .contains("button", "결과 보기")
+      .should(($button) => {
+        const button = $button[0];
+        const doc = button.ownerDocument;
+        const rect = button.getBoundingClientRect();
+        const nav = doc.querySelector("[data-bottom-navigation]");
+        expect(rect.bottom).to.be.lessThan(nav!.getBoundingClientRect().top);
+        expect(button.contains(doc.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        ))).to.equal(true);
+      })
+      .click({ scrollBehavior: false });
+    confirmResult(3);
+  });
+
   it("이용권이 없으면 결과 모달의 더 풀기로 결제 페이지에 이동하고 완료 기록을 유지한다", () => {
     cy.viewport(320, 568);
     cy.intercept("GET", "**/api/subscription/my*", {
