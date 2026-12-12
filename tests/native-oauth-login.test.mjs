@@ -7,11 +7,53 @@ const flush = () => new Promise(setImmediate);
 const nativeFile = "app/(auth)/login/_utils/nachocodeNativeOAuth.ts";
 const completeFile = "app/(auth)/login/_utils/completeNachocodeOAuthLogin.ts";
 const hookFile = "app/(auth)/login/_hooks/useKakaoOAuth.ts";
+const googleHookFile = "app/(auth)/login/_hooks/useGoogleOAuth.ts";
 const target = "/learning/weakness?range=wrong";
 const success = {
   success: true,
   data: { access_token: "service-access", refresh_token: "service-refresh" },
 };
+
+test("Google login times out without a native callback and allows a fresh attempt", async () => {
+  const env = environment({ provider: "google" });
+  const first = env.render().startGoogleLogin();
+  await flush();
+  assert.equal(env.render().isGoogleLoginLoading, true);
+  await env.render().startGoogleLogin();
+  assert.equal(env.callbacks.length, 1);
+
+  env.timer.fire(60_000);
+  await first;
+  assert.equal(env.render().isGoogleLoginLoading, false);
+  assert.match(env.render().googleLoginError, /응답이 지연/);
+
+  const retry = env.render().startGoogleLogin();
+  await flush();
+  env.callbacks[0]({ status: "success" }, "late-google-token");
+  assert.equal(env.requests.length, 0);
+  assert.equal(env.render().isGoogleLoginLoading, true);
+  env.callbacks[1]({ status: "success" }, "current-google-token");
+  await retry;
+  assert.equal(env.requests.length, 1);
+  assert.equal(env.requests[0][0], "/api/auth/oauth/google/native");
+  assert.equal(env.requests[0][1].token, "current-google-token");
+  assert.equal(env.render().isGoogleLoginLoading, false);
+  assert.deepEqual(env.routes, [target]);
+});
+
+test("cancelled Google login cannot exchange a late token or change the current page", async () => {
+  const env = environment({ provider: "google" });
+  const attempt = env.render().startGoogleLogin();
+  await flush();
+  env.render().cancelGoogleLogin();
+  await attempt;
+  env.callbacks[0]({ status: "success" }, "cancelled-google-token");
+  await flush();
+  assert.equal(env.render().isGoogleLoginLoading, false);
+  assert.equal(env.timer.pending(), 0);
+  assert.equal(env.requests.length, 0);
+  assert.deepEqual(env.routes, []);
+});
 
 function clock() {
   let nextId = 0;
@@ -73,6 +115,7 @@ function stateHooks() {
 }
 
 function environment({
+  provider = "kakao",
   sdk = true,
   exchange = async () => success,
   init,
@@ -110,7 +153,7 @@ function environment({
               return init ? init(...args) : Promise.resolve();
             },
             env: { isApp: () => true },
-            kakao: {
+            [provider]: {
               login(callback) {
                 callbacks.push(callback);
               },
@@ -153,7 +196,10 @@ function environment({
         : {}),
     },
   );
-  const useHook = load(hookFile).useKakaoOAuth;
+  const useHook =
+    provider === "google"
+      ? load(googleHookFile).useGoogleOAuth
+      : load(hookFile).useKakaoOAuth;
   const render = () => {
     hooks.reset();
     return useHook(true);

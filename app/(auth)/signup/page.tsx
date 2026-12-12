@@ -67,8 +67,12 @@ const SignupPage: FC = () => {
   const [grade, setGrade] = useState<SignupGrade | "">("");
   const [signupSource, setSignupSource] = useState<SignupSource | "">("");
 
-  const { startGoogleLogin, isGoogleLoginLoading, googleLoginError } =
-    useGoogleOAuth(true);
+  const {
+    startGoogleLogin,
+    cancelGoogleLogin,
+    isGoogleLoginLoading,
+    googleLoginError,
+  } = useGoogleOAuth(true);
   const { startKakaoLogin, isKakaoLoginLoading, kakaoLoginError } =
     useKakaoOAuth(true);
   const apple = useAppleOAuth(true);
@@ -259,10 +263,20 @@ const SignupPage: FC = () => {
                 className="h-[3.625rem] w-full rounded-xl border-border bg-white text-label-large text-foreground shadow-none active:bg-secondary"
                 disabled={socialLoginLoading}
                 onClick={startGoogleSignup}
+                aria-busy={isGoogleLoginLoading}
               >
                 <FcGoogle className="!size-5" />
-                Google로 가입하기
+                {isGoogleLoginLoading ? "Google 인증 중…" : "Google로 가입하기"}
               </Button>
+              {isGoogleLoginLoading && (
+                <button
+                  type="button"
+                  className="min-h-11 text-sm text-muted-foreground underline"
+                  onClick={cancelGoogleLogin}
+                >
+                  Google 인증 취소
+                </button>
+              )}
 
               <Button
                 type="button"

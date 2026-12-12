@@ -43,8 +43,12 @@ export const LoginPageClient: FC = () => {
     },
   });
   const rememberMe = watch("rememberMe");
-  const { startGoogleLogin, isGoogleLoginLoading, googleLoginError } =
-    useGoogleOAuth(rememberMe);
+  const {
+    startGoogleLogin,
+    cancelGoogleLogin,
+    isGoogleLoginLoading,
+    googleLoginError,
+  } = useGoogleOAuth(rememberMe);
   const { startKakaoLogin, isKakaoLoginLoading, kakaoLoginError } =
     useKakaoOAuth(rememberMe);
   const apple = useAppleOAuth(rememberMe);
@@ -204,10 +208,20 @@ export const LoginPageClient: FC = () => {
                 isCheckingAuth
               }
               onClick={startGoogleLoginFromLoginPage}
+              aria-busy={isGoogleLoginLoading}
             >
               <FcGoogle className="!size-5" />
-              Google로 로그인
+              {isGoogleLoginLoading ? "Google 인증 중…" : "Google로 로그인"}
             </Button>
+            {isGoogleLoginLoading && (
+              <button
+                type="button"
+                className="min-h-11 text-sm text-muted-foreground underline"
+                onClick={cancelGoogleLogin}
+              >
+                Google 인증 취소
+              </button>
+            )}
 
             <Button
               type="button"
