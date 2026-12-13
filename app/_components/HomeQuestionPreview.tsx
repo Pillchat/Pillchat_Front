@@ -68,6 +68,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
         : [];
     },
   });
+  const scopeLoading = !!userId && dailyPreview.isPending;
   const questions = [...bundledPreviewQuestions, ...(dailyPreview.data ?? [])];
   const subjects = [...new Set(questions.map((question) => question.subject))];
   const chaptersFor = (subject: string) => [
@@ -252,7 +253,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
   }
 
   function start() {
-    if (!progress || !scope) return;
+    if (!progress || !scope || scopeLoading) return;
     const current =
       progress.studyDate === previewStudyDate()
         ? progress
@@ -404,29 +405,41 @@ function QuestionPreview({ userId }: { userId: string | null }) {
               >
                 학습 범위 선택
               </h3>
-              <HomePreviewScope
-                value={scope}
-                subjects={subjects}
-                chapters={scopeChapters}
-                selectedChapters={selectedChapters}
-                onChange={setScope}
-              />
-              {(scopeChapters.length === 0 || selectedChapters.length > 0) &&
-                !hasUnansweredInScope && (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {dailyPreview.isFetching
-                      ? "학습 범위를 불러오는 중이에요."
-                      : "이 범위에 남은 문제가 없어요. 다른 과목이나 단원을 선택해 주세요."}
-                  </p>
-                )}
-              <Button
-                type="button"
-                className="h-11 w-full rounded-lg bg-brand font-semibold text-brand-foreground hover:bg-brand disabled:bg-muted disabled:text-muted-foreground"
-                disabled={!hasUnansweredInScope}
-                onClick={start}
-              >
-                문제 풀기 시작
-              </Button>
+              {scopeLoading ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  학습 범위를 불러오는 중이에요.
+                </p>
+              ) : (
+                <>
+                  <HomePreviewScope
+                    value={scope}
+                    subjects={subjects}
+                    chapters={scopeChapters}
+                    selectedChapters={selectedChapters}
+                    onChange={setScope}
+                  />
+                  {(scopeChapters.length === 0 ||
+                    selectedChapters.length > 0) &&
+                    !hasUnansweredInScope && (
+                      <p
+                        role="status"
+                        className="text-sm text-muted-foreground"
+                      >
+                        {dailyPreview.isFetching
+                          ? "학습 범위를 불러오는 중이에요."
+                          : "이 범위에 남은 문제가 없어요. 다른 과목이나 단원을 선택해 주세요."}
+                      </p>
+                    )}
+                  <Button
+                    type="button"
+                    className="h-11 w-full rounded-lg bg-brand font-semibold text-brand-foreground hover:bg-brand disabled:bg-muted disabled:text-muted-foreground"
+                    disabled={!hasUnansweredInScope}
+                    onClick={start}
+                  >
+                    문제 풀기 시작
+                  </Button>
+                </>
+              )}
             </div>
           )}
           {isQuestionOpen && progress && attempt && question && userId ? (
