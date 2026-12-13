@@ -47,6 +47,7 @@ function chooseSubject(name: string) {
 }
 
 function chooseUnit(name: string) {
+  preview().find('button[aria-haspopup="dialog"]').should("be.visible");
   preview().then(($section) => {
     if ($section.find('button[aria-label^="단원 변경"]').length) {
       preview().find('button[aria-label^="단원 변경"]').click();
@@ -247,28 +248,41 @@ describe("홈 미리보기 문제", () => {
   });
 
   it("서버에서 받은 과목별 단원만 표시하고 선택한 단원에서 문제를 낸다", () => {
+    let releaseCatalog: () => void = () => {};
+    const catalogReady = new Cypress.Promise<void>((resolve) => {
+      releaseCatalog = () => resolve();
+    });
+    const catalog = [
+      ["약물치료학", "심혈관질환"],
+      ["의약품분석학", "중화적정법"],
+      ["의약품분석학", "분광광도법"],
+    ].map(([subject, chapter], index) => ({
+      id: `bank:${index + 200}`,
+      subject,
+      chapter,
+      stem: `${chapter} 미리보기 문제`,
+      choices: [
+        { id: "A", text: "첫 번째 보기" },
+        { id: "B", text: "두 번째 보기" },
+      ],
+      correctChoiceId: "A",
+      explanation: "미리보기 해설",
+    }));
     cy.intercept(
       "GET",
       "**/api/learning/handcrafted/daily-preview",
-      [
-        ["약물치료학", "심혈관질환"],
-        ["의약품분석학", "중화적정법"],
-        ["의약품분석학", "분광광도법"],
-      ].map(([subject, chapter], index) => ({
-        id: `bank:${index + 200}`,
-        subject,
-        chapter,
-        stem: `${chapter} 미리보기 문제`,
-        choices: [
-          { id: "A", text: "첫 번째 보기" },
-          { id: "B", text: "두 번째 보기" },
-        ],
-        correctChoiceId: "A",
-        explanation: "미리보기 해설",
-      })),
+      (request) => catalogReady.then(() => request.reply(catalog)),
     ).as("previewCatalog");
     cy.viewport(390, 844);
     press("3문제 풀기");
+    preview()
+      .contains('[role="status"]', "학습 범위를 불러오는 중이에요.")
+      .should("be.visible");
+    preview().find('button[aria-haspopup="dialog"]').should("not.exist");
+    preview().contains("button", "내분비").should("not.exist");
+    preview().contains("button", "위장관").should("not.exist");
+    preview().contains("button", "문제 풀기 시작").should("not.exist");
+    cy.then(() => releaseCatalog());
     cy.wait("@previewCatalog");
     preview().contains("button", "심혈관질환").should("be.visible");
     chooseSubject("의약품분석학");
