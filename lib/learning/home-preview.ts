@@ -77,6 +77,27 @@ export type PreviewProgress = {
   attempt: PreviewAttempt | null;
 };
 
+export type AccountPreviewStatus = {
+  studyDate: string;
+  answers: { questionId: string; choiceId: string }[];
+  accountLimit: boolean;
+};
+
+export function reconcileAccountPreview(
+  progress: PreviewProgress,
+  status: AccountPreviewStatus,
+): PreviewProgress {
+  const submitted = status.answers.map((answer) => answer.questionId);
+  if (
+    progress.studyDate === status.studyDate &&
+    submitted.length === progress.submitted.length &&
+    submitted.every((id, index) => id === progress.submitted[index])
+  ) {
+    return progress;
+  }
+  return { ...progress, studyDate: status.studyDate, submitted, attempt: null };
+}
+
 export const DAILY_PREVIEW_LIMIT = 3;
 
 export function previewStudyDate(now = Date.now()) {

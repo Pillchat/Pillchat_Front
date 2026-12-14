@@ -1,6 +1,8 @@
 import TutorialGate from "@/components/learning/TutorialGate";
 import LearningWorkspace from "@/components/learning/LearningWorkspace";
 import LegacyPractice from "./_components/LegacyPractice";
+import HandcraftedPassGate from "./_components/HandcraftedPassGate";
+
 export default async function Page({
   searchParams,
 }: {
@@ -18,5 +20,9 @@ export default async function Page({
         </TutorialGate>
       </>
     );
-  return <LearningWorkspace source="HANDCRAFTED" />;
+  return (
+    <HandcraftedPassGate>
+      <LearningWorkspace source="HANDCRAFTED" />
+    </HandcraftedPassGate>
+  );
 }
