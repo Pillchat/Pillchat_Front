@@ -306,12 +306,15 @@ test("enabled checkout still requires authentication and preserves the return pa
   );
 });
 
-test("only the authenticated approved account can look up a pass or confirm a purchase", async () => {
+test("in sandbox only the authenticated approved account can look up a pass or confirm a purchase", async () => {
   const requests = [];
   const { GET } = loader(
     {
       process: {
-        env: { MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: "approved@example.test" },
+        env: {
+          NEXT_PUBLIC_NACHOCODE_SANDBOX: "true",
+          MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: "approved@example.test",
+        },
       },
     },
     {
@@ -321,9 +324,9 @@ test("only the authenticated approved account can look up a pass or confirm a pu
           assert.equal(path, "/api/profile/me");
           switch (request.headers.get("authorization")) {
             case "Bearer approved-test-token":
-              return { email: "Approved@example.test" };
+              return { id: 42, email: "Approved@example.test" };
             case "Bearer other-test-token":
-              return { email: "other@example.test" };
+              return { id: 43, email: "other@example.test" };
             default:
               throw new Error("No authenticated profile");
           }
@@ -374,7 +377,10 @@ test("the authenticated profile returns an account-bound checkout permission", a
     const { GET } = loader(
       {
         process: {
-          env: { MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: configuredEmail },
+          env: {
+            NEXT_PUBLIC_NACHOCODE_SANDBOX: "true",
+            MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: configuredEmail,
+          },
         },
       },
       {
@@ -394,6 +400,47 @@ test("the authenticated profile returns an account-bound checkout permission", a
     );
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal((await response.json()).membershipCheckoutAllowed, allowed);
+  }
+});
+
+test("production menu and purchase confirmation use the authenticated profile ID", async () => {
+  for (const [profile, allowedEmail, allowed] of [
+    [{ id: 43, email: "other@example.test" }, "tester@example.test", true],
+    [{ id: 44 }, undefined, true],
+    [null, undefined, false],
+    [{ email: "tester@example.test" }, "tester@example.test", false],
+    [{ id: 0 }, undefined, false],
+    [{ id: -1 }, undefined, false],
+    [{ id: 1.5 }, undefined, false],
+    [{ id: "invalid" }, undefined, false],
+  ]) {
+    const load = loader(
+      {
+        process: {
+          env: {
+            NODE_ENV: "production",
+            NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_ENABLED: "true",
+            MEMBERSHIP_CHECKOUT_ALLOWED_EMAIL: allowedEmail,
+          },
+        },
+      },
+      {
+        "@/lib/server/fetch": { serverFetch: async () => profile },
+        "next/server": { NextResponse: { json: Response.json.bind(Response) } },
+        "@/lib/server/backendProxy": {
+          backendProxy: () => Response.json({ purchaseStatus: "SUCCESS" }),
+        },
+      },
+    );
+    const menu = await load("app/api/auth/inquiry-myprofile/route.ts").GET({});
+    assert.equal((await menu.json()).membershipCheckoutAllowed, allowed);
+    const { GET } = load("app/api/subscription/my/route.ts");
+    for (const suffix of ["", "?purchaseId=321"]) {
+      const nextUrl = new URL(
+        "https://pillchat.example/api/subscription/my" + suffix,
+      );
+      assert.equal((await GET({ nextUrl })).status, allowed ? 200 : 404);
+    }
   }
 });
 
