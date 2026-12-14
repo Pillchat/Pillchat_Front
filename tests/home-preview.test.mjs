@@ -101,3 +101,27 @@ test("existing chapter-specific attempts stay resumable after the random UI migr
     progress,
   );
 });
+
+test("daily bank questions replace fixed samples only in the matching subject and chapter", () => {
+  const [first, second] = model.previewChapters;
+  const bank = model.bundledPreviewQuestions.slice(0, 3).map((q, i) => ({
+    ...q,
+    id: "bank:" + (i + 1),
+  }));
+  for (let count = 0; count <= 3; count++) {
+    const questions = model.previewCatalog([
+      ...bank.slice(0, count),
+      { ...bank[0], subject: "Other", id: "bank:4" },
+    ]);
+    const subject = questions.filter(
+      (q) => q.subject === model.DEFAULT_PREVIEW_SUBJECT,
+    );
+    const unit = subject.filter((q) => q.chapter === first);
+    assert.equal(unit.length, 3);
+    assert.equal(unit.filter((q) => q.id.startsWith("bank:")).length, count);
+    assert.deepEqual(
+      plain(subject.filter((q) => q.chapter === second).map((q) => q.id)),
+      catalog[second].map((q) => q.id),
+    );
+  }
+});

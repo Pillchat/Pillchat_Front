@@ -8,13 +8,13 @@ import HomeEventIcon from "@/components/home/HomeEventIcon";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
-import { fetchAPI } from "@/lib/client/fetch";
+import { ApiError, fetchAPI } from "@/lib/client/fetch";
 import { isMembershipActive, readMembership } from "@/lib/client/membership";
 import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
 import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
 import {
   getPreviewQuestion,
-  bundledPreviewQuestions,
+  previewCatalog,
   isBankPreviewQuestion,
   previewChapters,
   previewStudyDate,
@@ -70,7 +70,8 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     queryKey: previewStateKey,
     enabled: checkAccountLimit && !!savedProgress,
     retry: false,
-    queryFn: () => fetchAPI("/api/learning/handcrafted/daily-preview/state", "GET"),
+    queryFn: () =>
+      fetchAPI("/api/learning/handcrafted/daily-preview/state", "GET"),
   });
   const status = accountState.data;
   const accountLimit = checkAccountLimit && status?.accountLimit === true;
@@ -80,9 +81,14 @@ function QuestionPreview({ userId }: { userId: string | null }) {
       : savedProgress && accountLimit && status
         ? reconcileAccountPreview(savedProgress, status)
         : savedProgress;
+  const catalogKey = [
+    "handcrafted-daily-preview",
+    userId,
+    progress?.studyDate,
+  ] as const;
   const dailyPreview = useQuery({
-    queryKey: ["handcrafted-daily-preview", userId],
-    enabled: !!userId && scope !== null,
+    queryKey: catalogKey,
+    enabled: !!userId && !!progress && scope !== null,
     retry: false,
     staleTime: 5 * 60_000,
     queryFn: async () => {
@@ -95,8 +101,8 @@ function QuestionPreview({ userId }: { userId: string | null }) {
         : [];
     },
   });
-  const scopeLoading = !!userId && dailyPreview.isPending;
-  const questions = [...bundledPreviewQuestions, ...(dailyPreview.data ?? [])];
+  const scopeLoading = !!userId && (!progress || dailyPreview.isPending);
+  const questions = previewCatalog(dailyPreview.data);
   const subjects = [...new Set(questions.map((question) => question.subject))];
   const chaptersFor = (subject: string) => [
     ...new Set(
@@ -295,6 +301,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     );
     if (next === current) return;
     save(next);
+    setAnswerError("");
     setScope(null);
     setSelected(null);
     openQuestion();
@@ -401,6 +408,25 @@ function QuestionPreview({ userId }: { userId: string | null }) {
         const recorded = result.data.answers.find(
           (item) => item.questionId === question.id,
         );
+        if (
+          !recorded &&
+          error instanceof ApiError &&
+          error.code === "INVALID_DAILY_PREVIEW_ANSWER" &&
+          question.id.startsWith("bank:")
+        ) {
+          // A publication change may retire an unanswered snapshot mid-day.
+          await queryClient.resetQueries({ queryKey: catalogKey, exact: true });
+          save({
+            ...reconcileAccountPreview(progress, result.data),
+            attempt: null,
+          });
+          setSelected(null);
+          setScope({ subject: question.subject, chapters: [question.chapter] });
+          setAnswerError(
+            "출제 문항이 변경됐어요. 학습 범위를 확인한 뒤 다시 시작해 주세요.",
+          );
+          return;
+        }
         const updated = recorded
           ? submitPreviewAnswer(progress, recorded.choiceId)
           : progress;

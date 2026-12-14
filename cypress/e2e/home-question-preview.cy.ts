@@ -101,21 +101,119 @@ describe("홈 미리보기 문제", () => {
     press("문제 풀기 시작");
   }
 
+  it("기존 문항이 교체되면 제출 수를 보존하고 새 문항을 받는다", () => {
+    cy.viewport(390, 844);
+    const state = {
+      studyDate: "2026-11-20",
+      accountLimit: true,
+      answers: [{ questionId: "gi-041", choiceId: "A" }],
+    };
+    cy.intercept(
+      "GET",
+      "**/api/learning/handcrafted/daily-preview/state",
+      state,
+    );
+    cy.intercept("POST", "**/api/learning/handcrafted/daily-preview/answers", {
+      statusCode: 422,
+      body: { code: "INVALID_DAILY_PREVIEW_ANSWER" },
+    });
+    let generation = 0;
+    cy.intercept("GET", "**/api/learning/handcrafted/daily-preview", (req) => {
+      generation++;
+      req.reply(
+        [1, 2, 3].map((index) => ({
+          id: "bank:" + (generation * 10 + index),
+          subject: "약물치료학",
+          chapter: "내분비",
+          stem: generation + "차 공개 문항 " + index,
+          choices: [
+            { id: "A", text: "보기 A" },
+            { id: "B", text: "보기 B" },
+          ],
+          correctChoiceId: "A",
+          explanation: "해설",
+        })),
+      );
+    });
+    cy.reload();
+    press("2문제 풀기");
+    chooseUnit("내분비");
+    press("문제 풀기 시작");
+    preview().contains("1차 공개 문항").should("be.visible");
+    preview().find('input[value="A"]').check();
+    press("정답 확인");
+    preview().contains("출제 문항이 변경됐어요").should("be.visible");
+    press("문제 풀기 시작");
+    preview().contains("2차 공개 문항").should("be.visible");
+    preview().contains("1 / 2").should("be.visible");
+  });
+
+  it("자정을 넘겨 앱으로 돌아오면 같은 단원의 새 문항을 받는다", () => {
+    cy.viewport(390, 844);
+    let day = 1;
+    cy.intercept("GET", "**/api/learning/handcrafted/daily-preview", (req) => {
+      req.reply([
+        {
+          id: "bank:" + day,
+          subject: "약물치료학",
+          chapter: "순환 단원",
+          stem: day + "일차 문항",
+          choices: [
+            { id: "A", text: "보기 A" },
+            { id: "B", text: "보기 B" },
+          ],
+          correctChoiceId: "A",
+          explanation: "해설",
+        },
+      ]);
+    }).as("dailyPool");
+    press("3문제 풀기");
+    cy.wait("@dailyPool");
+    chooseUnit("순환 단원");
+    press("문제 풀기 시작");
+    preview().contains("1일차 문항").should("be.visible");
+    cy.then(() => {
+      day = 2;
+    });
+    cy.clock().invoke("setSystemTime", Date.UTC(2026, 10, 20, 15, 0));
+    cy.window().then((win) =>
+      win.dispatchEvent(new win.Event("pillchat:resume")),
+    );
+    press("3문제 풀기");
+    cy.wait("@dailyPool");
+    press("문제 풀기 시작");
+    preview().contains("2일차 문항").should("be.visible");
+    preview().contains("1일차 문항").should("not.exist");
+  });
+
   it("서버에 저장된 무료 풀이 한도를 다른 기기에서도 적용한다", () => {
     const studyDate = "2026-11-20";
     const answers = [
       { questionId: "gi-041", choiceId: "A" },
       { questionId: "gi-006", choiceId: "A" },
     ];
-    cy.intercept("GET", "**/api/learning/handcrafted/daily-preview/state", (req) => {
-      req.reply({ studyDate, accountLimit: true, answers });
-    });
-    cy.intercept("POST", "**/api/learning/handcrafted/daily-preview/answers", (req) => {
-      expect(req.body.studyDate).to.equal(studyDate);
-      expect(answers.map((answer) => answer.questionId)).not.to.include(req.body.questionId);
-      answers.push({ questionId: req.body.questionId, choiceId: req.body.choiceId });
-      req.reply({ studyDate, accountLimit: true, answers });
-    }).as("saveDailyAnswer");
+    cy.intercept(
+      "GET",
+      "**/api/learning/handcrafted/daily-preview/state",
+      (req) => {
+        req.reply({ studyDate, accountLimit: true, answers });
+      },
+    );
+    cy.intercept(
+      "POST",
+      "**/api/learning/handcrafted/daily-preview/answers",
+      (req) => {
+        expect(req.body.studyDate).to.equal(studyDate);
+        expect(answers.map((answer) => answer.questionId)).not.to.include(
+          req.body.questionId,
+        );
+        answers.push({
+          questionId: req.body.questionId,
+          choiceId: req.body.choiceId,
+        });
+        req.reply({ studyDate, accountLimit: true, answers });
+      },
+    ).as("saveDailyAnswer");
     cy.viewport(390, 844);
     cy.reload();
     press("1문제 풀기");
