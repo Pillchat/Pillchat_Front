@@ -17,7 +17,13 @@ export function useAppleOAuth(rememberMe: boolean) {
     if (process.env.NEXT_PUBLIC_APPLE_SIGN_IN_ENABLED !== "true") return;
     const checkAvailability = () => {
       const sdk = getNativeApp();
-      setAvailable(Boolean(sdk?.device?.isIOS() && sdk.apple?.login));
+      if (!sdk?.device?.isIOS() || !sdk.apple?.login) return;
+      const version = sdk.app?.getCurrentAppVersion?.();
+      setAvailable(
+        typeof version === "string" &&
+          /^\d+\.\d+\.\d+$/.test(version) &&
+          version.localeCompare("1.0.4", "en", { numeric: true }) >= 0,
+      );
     };
     checkAvailability();
     window.addEventListener(NATIVE_READY, checkAvailability);

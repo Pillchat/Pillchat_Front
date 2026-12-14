@@ -127,6 +127,23 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.intercept("GET", "**/api/subscription/my*", account).as("membership");
   });
 
+  it("직접 이어풀기에서도 조회 실패 시 차단하고 다시 확인한다", () => {
+    cy.intercept("GET", "**/api/learning/handcrafted/access", {
+      statusCode: 404,
+    });
+    cy.setCookie("access_token", "layout-test-only");
+    cy.visit("/questionbank/handcrafted?attempt=123", {
+      onBeforeLoad: prepareStorage,
+    });
+    cy.contains("이용권 상태를 확인하지 못했어요.").should("be.visible");
+    cy.intercept("GET", "**/api/learning/handcrafted/access", {
+      requiresPass: true,
+      hasPass: false,
+    });
+    cy.contains("button", "다시 확인하기").click();
+    cy.contains("필챗 패스로 전문검수문제 풀기").should("be.visible");
+  });
+
   it("이용권이 필요한 전문검수문제에서는 결제와 무료 문제로 안내한다", () => {
     cy.intercept("GET", "**/api/learning/handcrafted/access", {
       requiresPass: true,
@@ -559,7 +576,12 @@ describe("멤버십 UI와 구매 연결", () => {
         }),
       )
       .as("purchase");
-    visit({ native: true, android: false, emptyNativeCallback: true, purchase });
+    visit({
+      native: true,
+      android: false,
+      emptyNativeCallback: true,
+      purchase,
+    });
     checkoutButton().click();
     cy.contains("필챗 앱을 다시 열어주세요").should("be.visible");
     cy.contains("앱 전환 화면에서 필챗을 위로 밀어 종료").should("be.visible");

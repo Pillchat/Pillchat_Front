@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PracticeHeader } from "@/components/molecules/PracticeHeader";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
-import { ApiError, fetchAPI } from "@/lib/client/fetch";
+import { fetchAPI } from "@/lib/client/fetch";
 
 export default function HandcraftedPassGate({
   children,
@@ -15,18 +15,17 @@ export default function HandcraftedPassGate({
   const userId = useAuthIdentity();
   const access = useQuery<{ requiresPass: boolean; hasPass: boolean }>({
     queryKey: ["handcrafted-pass-access", userId],
-    queryFn: async () => {
-      try {
-        return await fetchAPI("/api/learning/handcrafted/access", "GET");
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== 404) throw error;
-        return { requiresPass: false, hasPass: false };
-      }
-    },
+    queryFn: () => fetchAPI("/api/learning/handcrafted/access", "GET"),
+    refetchOnMount: "always",
+    gcTime: 0,
     enabled: !!userId,
     retry: false,
   });
-  if (access.data && (!access.data.requiresPass || access.data.hasPass))
+  if (
+    access.isSuccess &&
+    access.isFetchedAfterMount &&
+    access.data.hasPass === true
+  )
     return children;
 
   return (
@@ -38,7 +37,7 @@ export default function HandcraftedPassGate({
             <p role="alert">이용권 상태를 확인하지 못했어요.</p>
             <Button onClick={() => void access.refetch()}>다시 확인하기</Button>
           </>
-        ) : !access.data || access.isFetching ? (
+        ) : !access.isFetchedAfterMount || access.isFetching ? (
           <p role="status">이용권을 확인하고 있어요.</p>
         ) : (
           <>

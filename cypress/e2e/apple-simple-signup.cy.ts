@@ -43,6 +43,7 @@ appleSuite("iOS Apple 간편가입", () => {
         win.Nachocode = {
           env: { isApp: () => true },
           device: { isIOS: () => true },
+          app: { getCurrentAppVersion: () => "1.0.4" },
           initAsync: async () => {},
           permission: { checkPermission: (_options, callback) => callback(false) },
           push: {
