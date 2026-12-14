@@ -127,6 +127,37 @@ describe("멤버십 UI와 구매 연결", () => {
     cy.intercept("GET", "**/api/subscription/my*", account).as("membership");
   });
 
+  it("직접 이어풀기에서도 조회 실패 시 차단하고 다시 확인한다", () => {
+    cy.intercept("GET", "**/api/learning/handcrafted/access", {
+      statusCode: 404,
+    });
+    cy.setCookie("access_token", "layout-test-only");
+    cy.visit("/questionbank/handcrafted?attempt=123", {
+      onBeforeLoad: prepareStorage,
+    });
+    cy.contains("이용권 상태를 확인하지 못했어요.").should("be.visible");
+    cy.intercept("GET", "**/api/learning/handcrafted/access", {
+      requiresPass: true,
+      hasPass: false,
+    });
+    cy.contains("button", "다시 확인하기").click();
+    cy.contains("필챗 패스로 전문검수문제 풀기").should("be.visible");
+  });
+
+  it("이용권이 필요한 전문검수문제에서는 결제와 무료 문제로 안내한다", () => {
+    cy.intercept("GET", "**/api/learning/handcrafted/access", {
+      requiresPass: true,
+      hasPass: false,
+    });
+    cy.setCookie("access_token", "layout-test-only");
+    cy.visit("/questionbank/handcrafted", { onBeforeLoad: prepareStorage });
+    cy.contains("필챗 패스로 전문검수문제 풀기").should("be.visible");
+    cy.contains("a", "홈에서 무료 문제 풀기").should("have.attr", "href", "/");
+    cy.contains("a", "이용권 보기").click();
+    cy.location("pathname").should("eq", "/membership");
+    checkoutButton().should("have.text", "15일 패스 2,900원 결제하기");
+  });
+
   it("권한이 없는 계정에서는 멤버십 메뉴와 직접 결제 주소를 열 수 없다", () => {
     cy.setCookie("access_token", "layout-test-only");
     cy.intercept("GET", "**/api/subscription/my*", {
@@ -526,6 +557,53 @@ describe("멤버십 UI와 구매 연결", () => {
     assertNoCheckout();
     cy.intercept("GET", "**/api/subscription/my*", account);
     recover().click();
+    checkoutButton().should("not.be.disabled");
+    cy.get("@purchase").should("have.been.calledOnce");
+  });
+
+  it("iOS 결제 응답이 비어 있으면 이전 주문 확인 후에만 재시도할 수 있다", () => {
+    const purchase = cy
+      .stub()
+      .callsFake(async (_key, _user, done) =>
+        done({
+          os: "ios",
+          status: {
+            success: false,
+            error: {
+              message: "Failed to get the purchase result from native layer.",
+            },
+          },
+        }),
+      )
+      .as("purchase");
+    visit({
+      native: true,
+      android: false,
+      emptyNativeCallback: true,
+      purchase,
+    });
+    checkoutButton().click();
+    cy.contains("필챗 앱을 다시 열어주세요").should("be.visible");
+    cy.contains("앱 전환 화면에서 필챗을 위로 밀어 종료").should("be.visible");
+    cy.contains("App Store에 완료되거나 대기 중인").should("be.visible");
+    assertNoCheckout();
+    cy.window().then((win) => {
+      expect(
+        win.localStorage.getItem("pillchat:pending-iap:v1:layout-user"),
+      ).to.equal("ios-billing-busy");
+      const sdk = win.Nachocode;
+      cy.once("window:before:load", (nextWindow) => {
+        nextWindow.Nachocode = sdk;
+      });
+    });
+    cy.reload();
+    cy.contains("필챗 앱을 다시 열어주세요").should("be.visible");
+    cy.intercept("GET", "**/api/subscription/my*", { statusCode: 503 });
+    cy.contains("button", "앱을 다시 열었고 주문이 없어요").click();
+    cy.contains("이용권 상태를 다시 확인하지 못했어요.").should("be.visible");
+    assertNoCheckout();
+    cy.intercept("GET", "**/api/subscription/my*", account);
+    cy.contains("button", "앱을 다시 열었고 주문이 없어요").click();
     checkoutButton().should("not.be.disabled");
     cy.get("@purchase").should("have.been.calledOnce");
   });
