@@ -8,7 +8,7 @@ import HomeEventIcon from "@/components/home/HomeEventIcon";
 import { Button } from "@/components/ui/button";
 import { useAuthIdentity } from "@/hooks/useAuthIdentity";
 import { usePointerAwareFocus } from "@/hooks/usePointerAwareFocus";
-import { ApiError, fetchAPI } from "@/lib/client/fetch";
+import { fetchAPI } from "@/lib/client/fetch";
 import { isMembershipActive, readMembership } from "@/lib/client/membership";
 import { MEMBERSHIP_CHECKOUT_ENABLED } from "@/constants/membership";
 import { APP_BACKGROUND, APP_RESUME } from "@/lib/client/nativeApp";
@@ -70,18 +70,7 @@ function QuestionPreview({ userId }: { userId: string | null }) {
     queryKey: previewStateKey,
     enabled: checkAccountLimit && !!savedProgress,
     retry: false,
-    queryFn: async () => {
-      try {
-        return await fetchAPI(
-          "/api/learning/handcrafted/daily-preview/state",
-          "GET",
-        );
-      } catch (error) {
-        // Older deployments do not have the account-based preview API.
-        if (!(error instanceof ApiError) || error.status !== 404) throw error;
-        return { studyDate: previewStudyDate(), answers: [], accountLimit: false };
-      }
-    },
+    queryFn: () => fetchAPI("/api/learning/handcrafted/daily-preview/state", "GET"),
   });
   const status = accountState.data;
   const accountLimit = checkAccountLimit && status?.accountLimit === true;

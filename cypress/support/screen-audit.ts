@@ -14,8 +14,8 @@ export function mockScreenApis() {
     marketingEmail: false,
   });
   cy.intercept("GET", "**/api/learning/handcrafted/access", {
-    requiresPass: false,
-    hasPass: false,
+    requiresPass: true,
+    hasPass: true,
   });
   cy.intercept("GET", "**/api/learning/handcrafted/daily-preview/state", {
     accountLimit: false,
