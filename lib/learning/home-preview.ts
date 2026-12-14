@@ -100,6 +100,19 @@ export function reconcileAccountPreview(
 
 export const DAILY_PREVIEW_LIMIT = 3;
 
+export function previewCatalog(bank: PreviewQuestion[] = []) {
+  // Built-in questions only fill gaps in the server's daily sample.
+  const fallback = previewChapters.flatMap((chapter) => {
+    const count = bank.filter(
+      (q) => q.subject === DEFAULT_PREVIEW_SUBJECT && q.chapter === chapter,
+    ).length;
+    return bundledPreviewQuestions
+      .filter((q) => q.chapter === chapter)
+      .slice(0, Math.max(0, DAILY_PREVIEW_LIMIT - count));
+  });
+  return [...fallback, ...bank];
+}
+
 export function previewStudyDate(now = Date.now()) {
   return new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
